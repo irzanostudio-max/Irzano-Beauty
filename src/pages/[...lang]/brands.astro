@@ -1,0 +1,21 @@
+---
+import '../../styles/home.css';
+import '../../styles/pages.css';
+import BrandLineup from '../../components/BrandLineup.astro';
+import Base from '../../layouts/Base.astro';
+import { t } from '../../i18n/ui';
+import { BRANDS } from '../../lib/catalog';
+import { langPaths } from '../../lib/routes';
+
+export function getStaticPaths() {
+  return langPaths();
+}
+
+const { lang } = Astro.props;
+const s = t(lang);
+---
+<Base lang={lang} title={s.brands.heading} description={`${BRANDS.map((b) => b.name).slice(0, 12).join(', ')}…`}>
+  <div class="brands-page">
+    <BrandLineup lang={lang} as="h1" />
+  </div>
+</Base>

@@ -1,0 +1,35 @@
+---
+import { FEATURED, SITE } from '../../config';
+import { t } from '../../i18n/ui';
+import { images, productById } from '../../lib/catalog';
+import { whatsappLink } from '../../lib/basket';
+import { inkOn } from '../../lib/media';
+import type { Lang } from '../../lib/types';
+import Img from '../Img.astro';
+
+interface Props {
+  lang: Lang;
+}
+
+const LIGHT_INK = '#ecebe7';
+const DARK_INK = '#38450f';
+
+const { lang } = Astro.props;
+const s = t(lang);
+const product = productById(FEATURED.closing.id);
+const image = images(product)[FEATURED.closing.image];
+if (!image) throw new Error(`Closing picture ${FEATURED.closing.id} #${FEATURED.closing.image} is missing`);
+const ink = inkOn(image.color, LIGHT_INK, DARK_INK);
+const onLight = ink === DARK_INK;
+const greeting = lang === 'ru' ? 'Здравствуйте! У меня вопрос.' : lang === 'en' ? 'Hello! I have a question.' : 'Salam! Sualım var.';
+---
+<section class:list={['closing', { 'closing--light': onLight }]} aria-labelledby="closing-title" style={`background-color:${image.color};color:${ink}`}>
+  <div class="pic closing__pic" style={`background-color:${image.color}`}>
+    <Img image={image} alt={`${product.brand}: Plein Air`} sizes="100vw" position="50% 45%" placeholder={false} />
+  </div>
+  <div class="closing__text" data-reveal-group>
+    <h2 id="closing-title" data-reveal>{s.closing.line}</h2>
+    <p data-reveal style="--i:1">{s.closing.text}</p>
+    <a class:list={['btn', { 'btn--light': !onLight }]} href={whatsappLink(SITE.whatsapp, greeting)} rel="noopener" target="_blank" data-reveal style="--i:2">{s.closing.cta}</a>
+  </div>
+</section>

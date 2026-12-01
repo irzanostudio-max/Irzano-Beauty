@@ -1,0 +1,14 @@
+---
+import '../styles/pages.css';
+import Base from '../layouts/Base.astro';
+import { localePath, t } from '../i18n/ui';
+
+const s = t('az');
+---
+<Base lang="az" title={s.notFound.title}>
+  <section class="not-found wrap" aria-labelledby="nf-title">
+    <h1 id="nf-title">{s.notFound.title}</h1>
+    <p>{s.notFound.text}</p>
+    <a class="btn" href={localePath('az', '/catalog')}>{s.nav.catalog}</a>
+  </section>
+</Base>

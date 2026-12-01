@@ -1,0 +1,26 @@
+---
+import '../../../styles/pages.css';
+import ProductDetail from '../../../components/ProductDetail.astro';
+import Base from '../../../layouts/Base.astro';
+import { GUIDES, coverImage, guideTitle } from '../../../lib/catalog';
+import { imageSrc } from '../../../lib/media';
+import { langPathsFor } from '../../../lib/routes';
+import type { Lang, Product } from '../../../lib/types';
+
+export function getStaticPaths() {
+  return langPathsFor(GUIDES, 'slug', (g) => g.slug);
+}
+
+interface Props {
+  lang: Lang;
+  item: Product;
+}
+
+const { lang, item } = Astro.props;
+const title = guideTitle(item, lang);
+const cover = coverImage(item);
+const summary = item.summary[lang] || item.summary.az;
+---
+<Base lang={lang} title={title} description={summary.slice(0, 158)} image={cover ? imageSrc(cover, 1200) : undefined}>
+  <ProductDetail item={item} lang={lang} title={title} buyable={false} />
+</Base>

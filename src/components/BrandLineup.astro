@@ -1,0 +1,40 @@
+---
+import { localePath, t } from '../i18n/ui';
+import { brandsByCategory, categoryLabel } from '../lib/catalog';
+import { formatRange } from '../lib/price';
+import type { Lang } from '../lib/types';
+
+interface Props {
+  lang: Lang;
+  /** Heading level of the section title: h1 on the brands page, h2 on the home page. */
+  as?: 'h1' | 'h2';
+}
+
+const { lang, as: Heading = 'h2' } = Astro.props;
+const s = t(lang);
+const groups = brandsByCategory();
+const total = groups.reduce((n, g) => n + g.brands.length, 0);
+---
+<section class="lineup" aria-labelledby="lineup-title">
+  <Heading class="lineup__title" id="lineup-title">{`${s.brands.heading} `}<span class="num">{total}</span></Heading>
+  <table class="lineup__table">
+    <colgroup><col class="lineup__c1" /><col class="lineup__c2" /><col class="lineup__c3" /><col class="lineup__c4" /></colgroup>
+    {groups.map((group) => (
+      <tbody data-reveal-group>
+        <tr class="lineup__group" data-reveal>
+          <th colspan="4" scope="colgroup">
+            <a href={`${localePath(lang, '/catalog')}?category=${group.category}`}>{categoryLabel(group.category, lang)}</a>
+          </th>
+        </tr>
+        {group.brands.map((brand, i) => (
+          <tr class="lineup__row" data-reveal style={`--i:${Math.min(i + 1, 5)}`}>
+            <th scope="row"><a href={localePath(lang, `/brand/${brand.slug}`)}>{brand.name}</a></th>
+            <td class="lineup__cats">{brand.categories.map((c) => categoryLabel(c, lang)).join(', ')}</td>
+            <td class="lineup__count num">{s.brands.products(brand.products.length)}</td>
+            <td class="lineup__price num">{formatRange(brand.price) ?? s.brands.onRequest}</td>
+          </tr>
+        ))}
+      </tbody>
+    ))}
+  </table>
+</section>

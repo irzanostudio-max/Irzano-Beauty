@@ -1,0 +1,32 @@
+---
+import '../../styles/home.css';
+import BrandLineup from '../../components/BrandLineup.astro';
+import About from '../../components/home/About.astro';
+import Closing from '../../components/home/Closing.astro';
+import Hero from '../../components/home/Hero.astro';
+import InBaku from '../../components/home/InBaku.astro';
+import Showcase from '../../components/home/Showcase.astro';
+import Steps from '../../components/home/Steps.astro';
+import { FEATURED } from '../../config';
+import Base from '../../layouts/Base.astro';
+import { coverImage, foundPicture, productById } from '../../lib/catalog';
+import { imageSrc } from '../../lib/media';
+import { langPaths } from '../../lib/routes';
+
+export function getStaticPaths() {
+  return langPaths();
+}
+
+const { lang } = Astro.props;
+const credits = [foundPicture(FEATURED.buyPicture), foundPicture(FEATURED.bringPicture)];
+const ogImage = coverImage(productById(FEATURED.heroReel[0]));
+---
+<Base lang={lang} tallFooter credits={credits} image={ogImage ? imageSrc(ogImage, 1200) : undefined}>
+  <Hero lang={lang} />
+  <Showcase lang={lang} />
+  <Steps lang={lang} />
+  <BrandLineup lang={lang} />
+  <InBaku lang={lang} />
+  <About lang={lang} />
+  <Closing lang={lang} />
+</Base>

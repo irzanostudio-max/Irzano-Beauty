@@ -1,0 +1,29 @@
+{
+  "name": "irzano-beauty-studio-site",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Irzano Beauty Studio storefront: static Astro site built from the Obsidian vault catalogue, with a WhatsApp basket.",
+  "scripts": {
+    "sync": "node scripts/sync-catalog.mjs",
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@fontsource-variable/bodoni-moda": "^5.3.0",
+    "@fontsource-variable/jost": "^5.3.0",
+    "@fontsource/playfair-display": "^5.3.0",
+    "astro": "^7.4.13"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/node": "^26.6.11",
+    "sharp": "^0.35.6",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,19 @@
+# Build output and dependencies
+node_modules/
+dist/
+.astro/
+.cache/
+.env
+.env.*
+!.env.example
+
+# Design-skill working files (screenshots, inspector runs)
+.taste-skill/inspect/
+.taste-skill/before/
+.taste-skill/after/
+
+# The vault's root .gitignore excludes every image and video. This site ships its own
+# optimised copies (about 15 MB), so they are re-included here for deployment.
+!public/media/
+!public/media/**
+!assets/*.jpg

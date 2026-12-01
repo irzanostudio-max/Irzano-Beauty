@@ -1,0 +1,48 @@
+---
+import { FEATURED } from '../../config';
+import { localePath, t } from '../../i18n/ui';
+import { coverImage, productById } from '../../lib/catalog';
+import { inkOn } from '../../lib/media';
+import { formatRange, priceRange } from '../../lib/price';
+import { shortName } from '../../lib/text';
+import type { Lang } from '../../lib/types';
+import Img from '../Img.astro';
+
+interface Props {
+  lang: Lang;
+}
+
+const LIGHT_INK = '#ecebe7';
+const DARK_INK = '#1f2608';
+
+const { lang } = Astro.props;
+const s = t(lang);
+const chapters = FEATURED.showcase.map((id) => {
+  const product = productById(id);
+  const image = coverImage(product);
+  if (!image) throw new Error(`Showcase product ${id} has no image`);
+  return {
+    product,
+    image,
+    name: shortName(product.name, product.brand),
+    price: formatRange(priceRange(product)) ?? s.product.priceOnRequest,
+    field: image.dark,
+    ink: inkOn(image.dark, LIGHT_INK, DARK_INK),
+  };
+});
+---
+<section class="showcase" aria-labelledby="showcase-title">
+  <h2 class="sr-only" id="showcase-title">{s.showcase.title}</h2>
+  {chapters.map((c) => (
+    <article class="chapter" data-chapter style={`--chapter-bg:${c.field};--chapter-ink:${c.ink};background-color:${c.field};color:${c.ink}`}>
+      <h3 class="chapter__title" data-reveal>{c.product.brand}</h3>
+      <div class="pic chapter__portrait">
+        <Img image={c.image} alt={`${c.product.brand}: ${c.name}`} sizes="(max-width: 760px) 80vw, 36vw" placeholder={false} />
+      </div>
+      <p class="chapter__name" data-reveal style="--i:1">{c.name}</p>
+      <a class="chapter__link text-link" href={localePath(lang, `/product/${c.product.slug}`)} data-reveal style="--i:2">
+        {s.showcase.more}<span class="sr-only">: {c.product.brand} {c.name}</span>, <span class="num">{c.price}</span>
+      </a>
+    </article>
+  ))}
+</section>

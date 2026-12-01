@@ -1,0 +1,43 @@
+---
+import '../../../styles/pages.css';
+import ProductCard from '../../../components/ProductCard.astro';
+import ProductDetail from '../../../components/ProductDetail.astro';
+import Base from '../../../layouts/Base.astro';
+import { t } from '../../../i18n/ui';
+import { PRODUCTS, coverImage } from '../../../lib/catalog';
+import { imageSrc } from '../../../lib/media';
+import { langPathsFor } from '../../../lib/routes';
+import { shortName } from '../../../lib/text';
+import type { Lang, Product } from '../../../lib/types';
+
+export function getStaticPaths() {
+  return langPathsFor(PRODUCTS, 'slug', (p) => p.slug);
+}
+
+interface Props {
+  lang: Lang;
+  item: Product;
+}
+
+const { lang, item } = Astro.props;
+const s = t(lang);
+const related = PRODUCTS.filter((p) => p.brandKey === item.brandKey && p.id !== item.id).slice(0, 4);
+const cover = coverImage(item);
+const summary = item.summary[lang] || item.summary.az;
+---
+<Base
+  lang={lang}
+  title={`${item.brand} ${shortName(item.name, item.brand)}`}
+  description={summary.slice(0, 158)}
+  image={cover ? imageSrc(cover, 1200) : undefined}
+>
+  <ProductDetail item={item} lang={lang} />
+  {related.length > 0 && (
+    <section class="related wrap" aria-labelledby="related-title">
+      <h2 id="related-title" data-reveal>{s.product.more(item.brand)}</h2>
+      <div class="grid-products">
+        {related.map((p) => <ProductCard product={p} lang={lang} />)}
+      </div>
+    </section>
+  )}
+</Base>

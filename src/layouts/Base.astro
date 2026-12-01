@@ -1,0 +1,69 @@
+---
+import '@fontsource-variable/bodoni-moda/opsz.css';
+import '@fontsource-variable/jost';
+import '@fontsource/playfair-display/cyrillic-500.css';
+import '../styles/global.css';
+
+import BasketDrawer from '../components/BasketDrawer.astro';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import { SITE } from '../config';
+import { HTML_LANG, localePath, stripLocale, t } from '../i18n/ui';
+import type { FoundPicture } from '../lib/catalog';
+import { LANGS, type Lang } from '../lib/types';
+
+interface Props {
+  lang: Lang;
+  title?: string;
+  description?: string;
+  image?: string;
+  tallFooter?: boolean;
+  credits?: readonly FoundPicture[];
+}
+
+const { lang, title, description, image, tallFooter = false, credits = [] } = Astro.props;
+const s = t(lang);
+const fullTitle = title ? `${title} | ${SITE.name}` : `${SITE.name} | ${s.hero.a} ${s.hero.b}`;
+const metaDescription = description ?? s.meta.description;
+const here = stripLocale(Astro.url.pathname);
+const site = Astro.site;
+const absolute = (path: string) => (site ? new URL(path, site).href : undefined);
+---
+<!doctype html>
+<html lang={HTML_LANG[lang]}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={metaDescription} />
+    <meta name="theme-color" content="#ecebe7" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {site && <link rel="canonical" href={absolute(localePath(lang, here))} />}
+    {site && LANGS.map((l) => <link rel="alternate" hreflang={l} href={absolute(localePath(l, here))} />)}
+    {site && <link rel="alternate" hreflang="x-default" href={absolute(localePath('az', here))} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={metaDescription} />
+    {image && <meta property="og:image" content={site ? absolute(image) : image} />}
+    <script is:inline>
+      // Hidden-until-revealed content must never stay hidden: if the motion script has not
+      // started within three seconds (blocked, failed, old browser), show everything.
+      document.documentElement.classList.add('js');
+      setTimeout(function () { if (!window.__irzanoMotion) document.documentElement.classList.remove('js'); }, 3000);
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">{lang === 'ru' ? 'К содержанию' : lang === 'en' ? 'Skip to content' : 'Məzmuna keç'}</a>
+    <Header lang={lang} />
+    <main id="main">
+      <slot />
+    </main>
+    <Footer lang={lang} tall={tallFooter} credits={credits} />
+    <BasketDrawer lang={lang} />
+    <script>
+      import '../scripts/basket-client';
+      import '../scripts/motion';
+    </script>
+  </body>
+</html>

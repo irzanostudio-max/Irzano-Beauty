@@ -1,0 +1,43 @@
+---
+import { coverImage } from '../lib/catalog';
+import { localePath, t } from '../i18n/ui';
+import { formatRange, priceRange } from '../lib/price';
+import { shortName } from '../lib/text';
+import type { Lang, Product } from '../lib/types';
+import Img from './Img.astro';
+
+interface Props {
+  product: Product;
+  lang: Lang;
+  sizes?: string;
+}
+
+const { product, lang, sizes = '(max-width: 760px) 50vw, (max-width: 1100px) 33vw, 25vw' } = Astro.props;
+const s = t(lang);
+const cover = coverImage(product);
+const range = priceRange(product);
+const price = formatRange(range);
+const name = shortName(product.name, product.brand);
+---
+<article
+  class="card"
+  data-card
+  data-id={product.id}
+  data-category={product.category}
+  data-brand={product.brandSlug}
+  data-baku={product.inStockBaku ? '1' : '0'}
+  data-price={range ? String(range.min) : ''}
+  data-date={product.postedAt}
+  data-search={`${product.brand} ${product.name}`.toLowerCase()}
+>
+  <div class="pic card__pic">
+    {cover && <Img image={cover} alt={`${product.brand}: ${name}`} sizes={sizes} />}
+  </div>
+  <p class="card__brand">{product.brand}</p>
+  <h3 class="card__name"><a href={localePath(lang, `/product/${product.slug}`)}>{name}</a></h3>
+  <div class="card__meta">
+    {price ? <p class="card__price num">{price}</p> : <p class="card__price card__price--ask">{s.product.priceOnRequest}</p>}
+    {product.inStockBaku && <p class="card__flag">{s.product.inBaku}</p>}
+  </div>
+  <button type="button" class="card__add" data-add-to-basket={product.id}>{s.product.add}</button>
+</article>

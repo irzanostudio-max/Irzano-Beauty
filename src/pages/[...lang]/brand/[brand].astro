@@ -1,0 +1,40 @@
+---
+import '../../../styles/pages.css';
+import ProductCard from '../../../components/ProductCard.astro';
+import Base from '../../../layouts/Base.astro';
+import { localePath, t } from '../../../i18n/ui';
+import { BRANDS, categoryLabel, type Brand } from '../../../lib/catalog';
+import { formatRange } from '../../../lib/price';
+import { langPathsFor } from '../../../lib/routes';
+import type { Lang } from '../../../lib/types';
+
+export function getStaticPaths() {
+  return langPathsFor(BRANDS, 'brand', (b) => b.slug);
+}
+
+interface Props {
+  lang: Lang;
+  item: Brand;
+}
+
+const { lang, item: brand } = Astro.props;
+const s = t(lang);
+const price = formatRange(brand.price);
+const cats = brand.categories.map((c) => categoryLabel(c, lang)).join(', ');
+---
+<Base lang={lang} title={brand.name} description={`${brand.name}: ${s.brandPage.lead(brand.products.length)}. ${cats}.`}>
+  <section class="brand-page wrap" aria-labelledby="brand-title">
+    <header class="page-head page-head--split" data-reveal-group>
+      <h1 id="brand-title" data-reveal>{brand.name}</h1>
+      <div class="page-head__facts" data-reveal style="--i:1">
+        <p>{s.brandPage.lead(brand.products.length)}</p>
+        <p>{cats}</p>
+        <p class="num">{price ?? s.brands.onRequest}</p>
+        <p><a class="text-link" href={localePath(lang, '/brands')}>{s.brands.all}</a></p>
+      </div>
+    </header>
+    <div class="grid-products">
+      {brand.products.map((p) => <ProductCard product={p} lang={lang} />)}
+    </div>
+  </section>
+</Base>

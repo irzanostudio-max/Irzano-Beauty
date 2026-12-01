@@ -1,0 +1,7 @@
+# Text files use LF everywhere; media is binary.
+* text=auto eol=lf
+*.webp binary
+*.jpg binary
+*.png binary
+*.mp4 binary
+*.woff2 binary

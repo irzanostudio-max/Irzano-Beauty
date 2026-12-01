@@ -1,0 +1,41 @@
+---
+import '../../styles/pages.css';
+import Img from '../../components/Img.astro';
+import Base from '../../layouts/Base.astro';
+import { localePath, t } from '../../i18n/ui';
+import { GUIDES, coverImage, guideTitle } from '../../lib/catalog';
+import { langPaths } from '../../lib/routes';
+
+export function getStaticPaths() {
+  return langPaths();
+}
+
+const { lang } = Astro.props;
+const s = t(lang);
+const guides = [...GUIDES].sort((a, b) => (b.postedAt || '').localeCompare(a.postedAt || ''));
+---
+<Base lang={lang} title={s.guides.title} description={s.guides.lead}>
+  <section class="guides wrap" aria-labelledby="guides-title">
+    <header class="page-head" data-reveal-group>
+      <h1 id="guides-title" data-reveal>{s.guides.title}</h1>
+      <p data-reveal style="--i:1">{s.guides.lead}</p>
+    </header>
+    <ul class="guides__list">
+      {guides.map((g) => {
+        const cover = coverImage(g);
+        const summary = g.summary[lang] || g.summary.az;
+        return (
+          <li class="guide-row" data-reveal-group>
+            <a class="guide-row__pic pic" href={localePath(lang, `/guide/${g.slug}`)} tabindex="-1" aria-hidden="true">
+              {cover && <Img image={cover} alt="" sizes="(max-width: 760px) 40vw, 18vw" />}
+            </a>
+            <div class="guide-row__text">
+              <h2 data-reveal><a href={localePath(lang, `/guide/${g.slug}`)}>{guideTitle(g, lang)}</a></h2>
+              <p data-reveal style="--i:1">{summary}</p>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  </section>
+</Base>
