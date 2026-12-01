@@ -1,4 +1,4 @@
-/** Placeholder until the real number is set in .env as PUBLIC_WHATSAPP_NUMBER. */
+/** The studio's WhatsApp number; PUBLIC_WHATSAPP_NUMBER in .env overrides it. */
 const PLACEHOLDER_WHATSAPP = '994997270599';
 
 /** Reads a build-time variable from .env (import.meta.env) or from the shell (process.env). */
@@ -8,7 +8,7 @@ function buildEnv(name: string): string {
   return (fromVite ?? fromShell ?? '').trim();
 }
 
-const whatsapp = buildEnv('PUBLIC_WHATSAPP_NUMBER').replace(/\D/g, '');
+const whatsapp = (buildEnv('PUBLIC_WHATSAPP_NUMBER') || PLACEHOLDER_WHATSAPP).replace(/\D/g, '');
 
 // A production build without a real number would send every order nowhere. Fail loudly unless
 // the build is explicitly a review build (ALLOW_PLACEHOLDER_WHATSAPP=1).
