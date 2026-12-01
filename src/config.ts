@@ -1,5 +1,5 @@
 /** Placeholder until the real number is set in .env as PUBLIC_WHATSAPP_NUMBER. */
-const PLACEHOLDER_WHATSAPP = '994000000000';
+const PLACEHOLDER_WHATSAPP = '994997270599';
 
 /** Reads a build-time variable from .env (import.meta.env) or from the shell (process.env). */
 function buildEnv(name: string): string {
