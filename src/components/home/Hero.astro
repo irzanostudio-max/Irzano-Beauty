@@ -32,7 +32,7 @@ const frames = FEATURED.heroReel.map((id) => {
     <div class="hero__column">
       <div class="hero__reel" data-reel>
         {frames.map((f, i) => (
-          <a class="hero__frame" href={f.href} data-frame data-caption={f.caption} data-href={f.href}>
+          <a class="hero__frame" href={f.href} data-morph data-frame data-caption={f.caption} data-href={f.href}>
             <span class="pic hero__pic">
               <Img image={f.image} alt={`${f.product.brand}: ${f.name}`} sizes="(max-width: 899px) 78vw, 38vw" eager={i === 0} />
             </span>

@@ -1,0 +1,98 @@
+/* Accordion slider. Widths are set by [data-d] (a size rank) and animate with
+   flex-basis; each picture keeps the active slide's width and is only clipped, never resampled. */
+
+.accordion {
+  /* Six slides fill the row exactly: 62.5 + 18.5 + 7.5 + 3.5 + 1 + 1 + five gaps of 1.2 = 100. */
+  --acc-visible: 6;
+  --acc-gap: 1.2cqw;
+  --acc-active: 62.5cqw;
+  --acc-w1: 18.5cqw;
+  --acc-w2: 7.5cqw;
+  --acc-w3: 3.5cqw;
+  --acc-w4: 1cqw;
+  --acc-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --acc-dur: 760ms;
+  padding: calc(var(--section) * 0.6) var(--margin) calc(var(--section) * 0.7);
+}
+
+.accordion__head {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
+  margin-bottom: clamp(28px, 3.4vw, 56px);
+}
+.accordion__title, .accordion__lead {
+  font-family: var(--font-display); font-optical-sizing: auto; font-weight: 500;
+  font-size: var(--step-lead); line-height: 1.2; letter-spacing: -0.015em;
+}
+.accordion__lead { color: var(--muted); margin-top: 0.1em; }
+
+.accordion__nav { display: flex; gap: 8px; flex: none; }
+.accordion__arrow {
+  display: grid; place-items: center; width: 48px; height: 48px;
+  border: 0; border-radius: 0; background: var(--surface); color: var(--ink); cursor: pointer;
+  transition: background-color 200ms ease, color 200ms ease, transform 160ms var(--acc-ease), opacity 200ms ease;
+}
+.accordion__arrow:hover:not(:disabled) { background: var(--ink); color: var(--bg); }
+.accordion__arrow:active:not(:disabled) { transform: scale(0.94); }
+.accordion__arrow:disabled { opacity: 0.38; cursor: default; }
+
+/* Without script: a plain row that scrolls sideways, and no arrows that could not work. */
+.accordion:not(.is-live) .accordion__nav { display: none; }
+.accordion__track {
+  container-type: inline-size;
+  display: flex; gap: var(--gutter);
+  height: clamp(320px, 34vw, 540px);
+  overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+}
+.accordion__track::-webkit-scrollbar { display: none; }
+.accordion__slide {
+  position: relative; display: block; overflow: hidden;
+  flex: 0 0 min(82%, 640px); scroll-snap-align: start;
+  background: var(--surface);
+}
+.accordion__img {
+  position: absolute; top: 0; left: 50%; height: 100%;
+  width: max(100%, var(--acc-active)); max-width: none;
+  transform: translateX(-50%);
+  object-fit: cover;
+}
+
+/* With script: the accordion. [data-d] is a size rank (0 = active, then by nearness); 'x' is collapsed. */
+.accordion.is-live .accordion__track { gap: 0; overflow: hidden; scroll-snap-type: none; touch-action: pan-y; }
+.accordion.is-live .accordion__slide {
+  flex: 0 0 0; margin-inline-end: 0; cursor: pointer;
+  transition: flex-basis var(--acc-dur) var(--acc-ease), margin var(--acc-dur) var(--acc-ease);
+}
+.accordion.is-live .accordion__slide:not([data-d='x'], [data-last]) { margin-inline-end: var(--acc-gap); }
+.accordion.is-live .accordion__slide[data-d='0'] { flex: 1 1 var(--acc-active); cursor: default; }
+.accordion.is-live .accordion__slide[data-d='1'] { flex-basis: var(--acc-w1); }
+.accordion.is-live .accordion__slide[data-d='2'] { flex-basis: var(--acc-w2); }
+.accordion.is-live .accordion__slide[data-d='3'] { flex-basis: var(--acc-w3); }
+.accordion.is-live .accordion__slide:is([data-d='4'], [data-d='5']) { flex-basis: var(--acc-w4); }
+.accordion.is-live .accordion__slide[data-d='0']:hover .accordion__img { transform: translateX(-50%) scale(1.025); }
+.accordion.is-live .accordion__img { transition: transform 1200ms var(--acc-ease); }
+.accordion__slide:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.accordion__slide:focus-visible .accordion__img { opacity: 0.92; }
+
+.accordion__caption {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 32px;
+  margin-top: 28px;
+  transition: opacity 170ms ease, transform 170ms ease;
+}
+.accordion__caption.is-swapping { opacity: 0; transform: translateY(6px); }
+.accordion__text { max-width: 62ch; font-size: var(--step-body); line-height: 1.45; color: var(--muted); }
+.accordion__text strong { color: var(--ink); font-weight: 500; }
+.accordion__action { display: flex; align-items: center; gap: 20px; flex: none; }
+.accordion__price { font-weight: 500; white-space: nowrap; }
+
+@media (max-width: 760px) {
+  /* Three on a phone: 78 + 14 + 4 + two gaps of 2 = 100. */
+  .accordion { --acc-visible: 3; --acc-gap: 2cqw; --acc-active: 78cqw; --acc-w1: 14cqw; --acc-w2: 4cqw; }
+  .accordion__nav .accordion__arrow { width: 44px; height: 44px; }
+  .accordion__track { height: min(112vw, 460px); }
+  .accordion__caption { flex-direction: column; gap: 18px; }
+  .accordion__action { width: 100%; justify-content: space-between; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .accordion.is-live .accordion__slide, .accordion__caption, .accordion.is-live .accordion__img { transition: none; }
+}

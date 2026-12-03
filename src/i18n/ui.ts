@@ -30,6 +30,15 @@ const az = {
     cta: 'Kataloqa baxın',
   },
   showcase: { title: 'Seçilmiş məhsullar', more: 'Ətraflı' },
+  slider: {
+    newTitle: 'Yeni məhsullar',
+    newLead: 'Kataloqa son əlavə olunanlar.',
+    prev: 'Əvvəlki',
+    next: 'Növbəti',
+    more: 'Ətraflı',
+    of: (i: number, n: number) => `${i} / ${n}`,
+  },
+  breadcrumb: 'Naviqasiya zənciri',
   stepsTitle: 'Sifariş necə verilir',
   aboutTitle: 'Haqqımızda',
   steps: [
@@ -70,7 +79,6 @@ const az = {
     follow: 'Instagram-da izləyin',
     rights: 'Bakı',
     pictures: 'Şəkillər',
-    placeholderWarning: 'WhatsApp nömrəsi hələ təyin edilməyib.',
   },
   catalog: {
     title: 'Kataloq',
@@ -154,6 +162,15 @@ const ru: Strings = {
     cta: 'Смотреть каталог',
   },
   showcase: { title: 'Избранное', more: 'Подробнее' },
+  slider: {
+    newTitle: 'Новинки',
+    newLead: 'Недавно добавлены в каталог.',
+    prev: 'Назад',
+    next: 'Вперёд',
+    more: 'Подробнее',
+    of: (i, n) => `${i} из ${n}`,
+  },
+  breadcrumb: 'Навигационная цепочка',
   stepsTitle: 'Как сделать заказ',
   aboutTitle: 'О нас',
   steps: [
@@ -194,7 +211,6 @@ const ru: Strings = {
     follow: 'Подписаться в Instagram',
     rights: 'Баку',
     pictures: 'Фотографии',
-    placeholderWarning: 'Номер WhatsApp ещё не указан.',
   },
   catalog: {
     title: 'Каталог',
@@ -276,6 +292,15 @@ const en: Strings = {
     cta: 'See the catalogue',
   },
   showcase: { title: 'Selected pieces', more: 'Details' },
+  slider: {
+    newTitle: 'New in',
+    newLead: 'The latest additions to the catalogue.',
+    prev: 'Previous',
+    next: 'Next',
+    more: 'Details',
+    of: (i, n) => `${i} of ${n}`,
+  },
+  breadcrumb: 'Breadcrumb',
   stepsTitle: 'How ordering works',
   aboutTitle: 'About us',
   steps: [
@@ -316,7 +341,6 @@ const en: Strings = {
     follow: 'Follow on Instagram',
     rights: 'Baku',
     pictures: 'Pictures',
-    placeholderWarning: 'The WhatsApp number is not set yet.',
   },
   catalog: {
     title: 'Catalogue',

@@ -5,6 +5,7 @@ import { whatsappLink } from '../lib/basket';
 import { categoryLabel } from '../lib/catalog';
 import { imageSrc, imageSrcset } from '../lib/media';
 import { formatRange, priceRange } from '../lib/price';
+import type { Crumb } from '../lib/seo';
 import { shortName } from '../lib/text';
 import type { Lang, Product } from '../lib/types';
 
@@ -14,9 +15,11 @@ interface Props {
   /** Guides are read, not bought: no price, no basket. */
   title?: string;
   buyable?: boolean;
+  /** Breadcrumb trail; the last entry is this page. */
+  crumbs?: readonly Crumb[];
 }
 
-const { item, lang, title, buyable = true } = Astro.props;
+const { item, lang, title, buyable = true, crumbs = [] } = Astro.props;
 const s = t(lang);
 const name = title ?? shortName(item.name, item.brand);
 const price = formatRange(priceRange(item));
@@ -52,7 +55,9 @@ const askHref = whatsappLink(SITE.whatsapp, s.product.askMessage(`${item.brand} 
             alt={`${item.brand}: ${name}${i > 0 ? `, ${i + 1}` : ''}`}
             loading={i === 0 ? 'eager' : 'lazy'}
             decoding="async"
-            style={`background-color:${m.color}`}
+            style={`background-color:${m.color}${i === 0 ? ';view-transition-name:product-hero' : ''}`}
+            data-vt-marked={i === 0 ? '' : undefined}
+            data-vt-own={i === 0 ? '' : undefined}
           />
         ) : (
           <video class="product__media" data-media={i} hidden={i > 0} src={`/media/${m.src}`} controls muted playsinline preload="metadata" aria-label={`${item.brand}: ${name}, video`} />
@@ -73,9 +78,16 @@ const askHref = whatsappLink(SITE.whatsapp, s.product.askMessage(`${item.brand} 
   </div>
 
   <div class="product__info">
+    {crumbs.length > 0 && (
+      <nav class="crumbs" aria-label={s.breadcrumb}>
+        <ol>
+          {crumbs.map((c, i) => (i < crumbs.length - 1 ? <li><a href={c.url}>{c.name}</a></li> : <li aria-current="page">{c.name}</li>))}
+        </ol>
+      </nav>
+    )}
     <p class="product__brand">
       {buyable ? <a href={localePath(lang, `/brand/${item.brandSlug}`)}>{item.brand}</a> : <a href={localePath(lang, '/guides')}>{s.guides.title}</a>}
-      <span class="product__cat"> · {categoryLabel(item.category, lang)}</span>
+      <span class="product__cat">{categoryLabel(item.category, lang)}</span>
     </p>
     <h1 class="product__name">{name}</h1>
 

@@ -45,9 +45,6 @@ const strings = {
       <p class="basket__total" aria-live="polite"><span data-basket-total-label>{s.basket.total}</span><span class="num" data-basket-total></span></p>
       <p class="basket__ask" data-basket-ask hidden></p>
       <a class="btn" data-basket-send href={`https://wa.me/${SITE.whatsapp}`} rel="noopener" target="_blank">{s.basket.send}</a>
-      {SITE.whatsappIsPlaceholder && import.meta.env.DEV && (
-        <p class="basket__dev">{s.footer.placeholderWarning} (.env: PUBLIC_WHATSAPP_NUMBER)</p>
-      )}
     </div>
   </div>
   <script type="application/json" id="basket-strings" set:html={JSON.stringify(strings)} />

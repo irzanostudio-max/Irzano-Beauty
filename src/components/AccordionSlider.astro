@@ -1,0 +1,98 @@
+---
+/**
+ * Accordion slider: the active slide is wide, the ones after it narrow into slivers, as on stripe.com.
+ * Without script it is a plain horizontal row that scrolls; src/scripts/slider.ts turns it into the accordion.
+ */
+import '../styles/accordion.css';
+import { localePath, t } from '../i18n/ui';
+import { coverImage } from '../lib/catalog';
+import { formatRange, priceRange } from '../lib/price';
+import { firstSentence } from '../lib/slider';
+import { shortName } from '../lib/text';
+import type { Lang, Product } from '../lib/types';
+import Img from './Img.astro';
+
+interface Props {
+  lang: Lang;
+  /** Used to tie the heading, the slides and the caption together. */
+  id: string;
+  title: string;
+  lead?: string;
+  products: readonly Product[];
+}
+
+const SUMMARY_LENGTH = 170;
+
+const { lang, id, title, lead, products } = Astro.props;
+const s = t(lang);
+const slides = products.flatMap((product) => {
+  const image = coverImage(product);
+  if (!image) return [];
+  const name = `${product.brand} ${shortName(product.name, product.brand)}`;
+  return [
+    {
+      product,
+      image,
+      name,
+      text: firstSentence(product.summary[lang] || product.summary.az, SUMMARY_LENGTH),
+      price: formatRange(priceRange(product)) ?? s.product.priceOnRequest,
+      href: localePath(lang, `/product/${product.slug}`),
+    },
+  ];
+});
+const first = slides[0];
+---
+{first && (
+  <section class="accordion" data-accordion aria-roledescription={lang === 'az' ? 'karusel' : lang === 'ru' ? 'карусель' : 'carousel'} aria-labelledby={`${id}-title`}>
+    <div class="accordion__head">
+      <div class="accordion__heading">
+        <h2 class="accordion__title" id={`${id}-title`}>{title}</h2>
+        {lead && <p class="accordion__lead">{lead}</p>}
+      </div>
+      {slides.length > 1 && (
+        <div class="accordion__nav">
+          <button type="button" class="accordion__arrow" data-prev aria-label={s.slider.prev} aria-controls={`${id}-track`}>
+            <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M16 10H4m5-5-5 5 5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" /></svg>
+          </button>
+          <button type="button" class="accordion__arrow" data-next aria-label={s.slider.next} aria-controls={`${id}-track`}>
+            <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" /></svg>
+          </button>
+        </div>
+      )}
+    </div>
+
+    <div class="accordion__track" id={`${id}-track`} data-track>
+      {slides.map((slide, i) => (
+        <a
+          class="accordion__slide"
+          href={slide.href}
+          data-slide
+          data-morph
+          data-d={i < 6 ? String(i) : 'x'}
+          data-title={slide.name}
+          data-text={slide.text}
+          data-price={slide.price}
+          aria-label={`${slide.name}, ${s.slider.of(i + 1, slides.length)}`}
+        >
+          <Img image={slide.image} alt="" sizes="(max-width: 760px) 80vw, 64vw" class="accordion__img" placeholder={false} />
+        </a>
+      ))}
+    </div>
+
+    <div class="accordion__caption" data-caption>
+      <p class="accordion__text" aria-live="polite">
+        <strong data-caption-title>{first.name}.</strong> <span data-caption-text>{first.text}</span>
+      </p>
+      <div class="accordion__action">
+        <span class="accordion__price num" data-caption-price>{first.price}</span>
+        <a class="btn btn--soft" href={first.href} data-caption-link>
+          {s.slider.more}
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m8 5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" /></svg>
+        </a>
+      </div>
+    </div>
+  </section>
+)}
+<script>
+  import '../scripts/slider';
+</script>

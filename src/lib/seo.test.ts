@@ -1,0 +1,64 @@
+import { describe, expect, test } from 'vitest';
+import { breadcrumbJsonLd, productJsonLd, type JsonLdProductInput } from './seo';
+
+const base: JsonLdProductInput = {
+  id: 'DfQPN-3jZCm',
+  name: 'Couture Mini Clutch Eyeshadow Palette',
+  brand: 'Yves Saint Laurent',
+  description: 'A compact eyeshadow palette.',
+  image: '/media/p/DfQPN-3jZCm/1-1226.webp',
+  url: '/product/ysl-palette',
+  priceMin: 125,
+  priceMax: 125,
+  inStockBaku: false,
+};
+
+describe('productJsonLd', () => {
+  test('gives a single priced product one AZN offer', () => {
+    const ld = productJsonLd(base, 'https://irzano.example');
+    expect(ld['@type']).toBe('Product');
+    expect(ld.brand).toEqual({ '@type': 'Brand', name: 'Yves Saint Laurent' });
+    expect(ld.image).toEqual(['https://irzano.example/media/p/DfQPN-3jZCm/1-1226.webp']);
+    expect(ld.offers).toEqual({
+      '@type': 'Offer',
+      price: '125',
+      priceCurrency: 'AZN',
+      url: 'https://irzano.example/product/ysl-palette',
+    });
+  });
+
+  test('describes a price range as an aggregate offer', () => {
+    const ld = productJsonLd({ ...base, priceMin: 105, priceMax: 110 }, '');
+    expect(ld.offers).toEqual({ '@type': 'AggregateOffer', lowPrice: '105', highPrice: '110', priceCurrency: 'AZN' });
+  });
+
+  test('never invents an offer for a product without a verified price', () => {
+    const ld = productJsonLd({ ...base, priceMin: null, priceMax: null }, '');
+    expect(ld.offers).toBeUndefined();
+  });
+
+  test('marks availability only when the vault says the product is in Baku', () => {
+    expect(productJsonLd({ ...base, inStockBaku: true }, '').offers).toMatchObject({ availability: 'https://schema.org/InStock' });
+    expect(productJsonLd(base, '').offers).not.toHaveProperty('availability');
+  });
+
+  test('keeps paths relative when the site address is unknown', () => {
+    expect(productJsonLd(base, '').image).toEqual(['/media/p/DfQPN-3jZCm/1-1226.webp']);
+  });
+});
+
+describe('breadcrumbJsonLd', () => {
+  test('lists the trail in order with positions', () => {
+    const ld = breadcrumbJsonLd(
+      [
+        { name: 'Kataloq', url: '/catalog' },
+        { name: 'Dior', url: '/brand/dior' },
+      ],
+      'https://irzano.example',
+    );
+    expect(ld.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Kataloq', item: 'https://irzano.example/catalog' },
+      { '@type': 'ListItem', position: 2, name: 'Dior', item: 'https://irzano.example/brand/dior' },
+    ]);
+  });
+});

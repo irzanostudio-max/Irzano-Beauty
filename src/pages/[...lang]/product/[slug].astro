@@ -1,12 +1,13 @@
 ---
 import '../../../styles/pages.css';
-import ProductCard from '../../../components/ProductCard.astro';
+import AccordionSlider from '../../../components/AccordionSlider.astro';
 import ProductDetail from '../../../components/ProductDetail.astro';
 import Base from '../../../layouts/Base.astro';
-import { t } from '../../../i18n/ui';
+import { localePath, t } from '../../../i18n/ui';
 import { PRODUCTS, coverImage } from '../../../lib/catalog';
 import { imageSrc } from '../../../lib/media';
 import { langPathsFor } from '../../../lib/routes';
+import { breadcrumbJsonLd, productJsonLd } from '../../../lib/seo';
 import { shortName } from '../../../lib/text';
 import type { Lang, Product } from '../../../lib/types';
 
@@ -19,25 +20,42 @@ interface Props {
   item: Product;
 }
 
+const RELATED_LIMIT = 8;
+
 const { lang, item } = Astro.props;
 const s = t(lang);
-const related = PRODUCTS.filter((p) => p.brandKey === item.brandKey && p.id !== item.id).slice(0, 4);
+const related = PRODUCTS.filter((p) => p.brandKey === item.brandKey && p.id !== item.id).slice(0, RELATED_LIMIT);
 const cover = coverImage(item);
 const summary = item.summary[lang] || item.summary.az;
+const name = shortName(item.name, item.brand);
+const base = Astro.site?.href ?? '';
+const url = localePath(lang, `/product/${item.slug}`);
+const crumbs = [
+  { name: s.nav.catalog, url: localePath(lang, '/catalog') },
+  { name: item.brand, url: localePath(lang, `/brand/${item.brandSlug}`) },
+  { name, url },
+];
+const jsonLd = [
+  productJsonLd(
+    {
+      id: item.id,
+      name: `${item.brand} ${name}`,
+      brand: item.brand,
+      description: summary,
+      image: cover ? imageSrc(cover, 1200) : null,
+      url,
+      priceMin: item.priceMin,
+      priceMax: item.priceMax,
+      inStockBaku: item.inStockBaku,
+    },
+    base,
+  ),
+  breadcrumbJsonLd(crumbs, base),
+];
 ---
-<Base
-  lang={lang}
-  title={`${item.brand} ${shortName(item.name, item.brand)}`}
-  description={summary.slice(0, 158)}
-  image={cover ? imageSrc(cover, 1200) : undefined}
->
-  <ProductDetail item={item} lang={lang} />
+<Base lang={lang} title={`${item.brand} ${name}`} description={summary.slice(0, 158)} image={cover ? imageSrc(cover, 1200) : undefined} jsonLd={jsonLd}>
+  <ProductDetail item={item} lang={lang} crumbs={crumbs} />
   {related.length > 0 && (
-    <section class="related wrap" aria-labelledby="related-title">
-      <h2 id="related-title" data-reveal>{s.product.more(item.brand)}</h2>
-      <div class="grid-products">
-        {related.map((p) => <ProductCard product={p} lang={lang} />)}
-      </div>
-    </section>
+    <AccordionSlider lang={lang} id="related" title={s.product.more(item.brand)} products={related} />
   )}
 </Base>

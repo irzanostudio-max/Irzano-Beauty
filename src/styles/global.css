@@ -120,6 +120,11 @@ h1, h2, h3, h4 {
 .btn--light { background: var(--bg); color: var(--ink); }
 .btn--light:hover { background: var(--surface); }
 .btn--small { min-height: 40px; padding: 0 16px; font-size: var(--step-small); }
+/* A quiet secondary action: a tone step, not an outline. */
+.btn--soft { background: var(--surface); color: var(--ink); }
+.btn--soft:hover { background: var(--ink); color: var(--bg); }
+.btn svg { flex: none; transition: transform 200ms var(--ease-out); }
+.btn:hover svg { transform: translateX(2px); }
 .btn[disabled], .btn[aria-disabled='true'] { opacity: 0.55; cursor: not-allowed; }
 
 .text-link {
@@ -223,8 +228,23 @@ h1, h2, h3, h4 {
 
 .card { display: grid; gap: 12px; align-content: start; text-decoration: none; position: relative; }
 .card__pic { aspect-ratio: 4 / 5; }
-.card__pic img { transition: transform 900ms var(--ease-out); }
+.card__pic img { transition: transform 900ms var(--ease-out), opacity 450ms ease; }
 .card:hover .card__pic img { transform: scale(1.035); }
+/* A second photograph, fetched on first hover, shows another side of the product. */
+.card__alt { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+@media (hover: hover) and (pointer: fine) {
+  .card:hover .card__alt[src] { opacity: 1; }
+}
+/* Off-screen cards skip layout and paint until they come near (the catalogue has 176). */
+.grid-products .card { content-visibility: auto; contain-intrinsic-size: auto 520px; }
+
+/* ---------- Breadcrumb ---------- */
+
+.crumbs ol { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: var(--step-small); color: var(--muted); }
+.crumbs li + li::before { content: '/'; margin-right: 10px; color: var(--muted); }
+.crumbs a { text-decoration: none; color: var(--ink); }
+.crumbs a:hover { text-decoration: underline; }
+.crumbs [aria-current] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 36ch; }
 .card__brand { font-size: var(--step-small); color: var(--muted); font-weight: 500; }
 .card__name {
   font-size: var(--step-body); line-height: 1.35;
@@ -233,7 +253,9 @@ h1, h2, h3, h4 {
 .card__name a { text-decoration: none; }
 .card__name a::after { content: ''; position: absolute; inset: 0; }
 .card__name a:focus-visible { outline: none; }
-.card:has(.card__name a:focus-visible) { outline: 2px solid var(--ink); outline-offset: 4px; }
+/* Inset, so the paint containment of content-visibility cannot clip it. */
+.card:has(.card__name a:focus-visible) .card__pic { outline: 3px solid var(--ink); outline-offset: -3px; }
+.card:has(.card__name a:focus-visible) .card__name { text-decoration: underline; }
 .card__meta { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .card__price { font-weight: 500; }
 .card__price--ask { font-weight: 400; color: var(--muted); }
@@ -308,7 +330,6 @@ h1, h2, h3, h4 {
 .basket__total { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-weight: 500; }
 .basket__ask { font-size: var(--step-small); color: var(--muted); }
 .basket__foot .btn { width: 100%; }
-.basket__dev { font-size: var(--step-small); }
 
 /* The order slip: the message as it will be sent. */
 .slip { background: var(--bg); color: var(--ink); }
@@ -334,3 +355,24 @@ h1, h2, h3, h4 {
 }
 
 } /* @layer base */
+
+/* ---------- Page transitions ----------
+   Cross-document view transitions: the browser cross-fades between pages with no script, and the
+   photograph named product-hero travels from the card that was clicked into the product page.
+   Browsers without support simply navigate. Outside the layer: at-rules cannot live inside it. */
+
+@view-transition { navigation: auto; }
+
+.site-header { view-transition-name: site-header; }
+
+::view-transition-old(root) { animation: 220ms ease both vt-fade-out; }
+::view-transition-new(root) { animation: 320ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both vt-fade-in; }
+::view-transition-group(product-hero) { animation-duration: 560ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+::view-transition-old(product-hero), ::view-transition-new(product-hero) { height: 100%; object-fit: cover; }
+
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-fade-in { from { opacity: 0; transform: translateY(10px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

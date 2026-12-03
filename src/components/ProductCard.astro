@@ -1,6 +1,7 @@
 ---
-import { coverImage } from '../lib/catalog';
+import { coverImage, images } from '../lib/catalog';
 import { localePath, t } from '../i18n/ui';
+import { imageSrc } from '../lib/media';
 import { formatRange, priceRange } from '../lib/price';
 import { shortName } from '../lib/text';
 import type { Lang, Product } from '../lib/types';
@@ -18,10 +19,13 @@ const cover = coverImage(product);
 const range = priceRange(product);
 const price = formatRange(range);
 const name = shortName(product.name, product.brand);
+/** The second photograph is only fetched when a mouse first rests on the card (src/scripts/cards.ts). */
+const second = images(product)[1];
 ---
 <article
   class="card"
   data-card
+  data-morph-root
   data-id={product.id}
   data-category={product.category}
   data-brand={product.brandSlug}
@@ -32,9 +36,12 @@ const name = shortName(product.name, product.brand);
 >
   <div class="pic card__pic">
     {cover && <Img image={cover} alt={`${product.brand}: ${name}`} sizes={sizes} />}
+    {second && (
+      <img class="card__alt" alt="" aria-hidden="true" data-src={imageSrc(second, 640)} width={second.w} height={second.h} decoding="async" />
+    )}
   </div>
   <p class="card__brand">{product.brand}</p>
-  <h3 class="card__name"><a href={localePath(lang, `/product/${product.slug}`)}>{name}</a></h3>
+  <h3 class="card__name"><a href={localePath(lang, `/product/${product.slug}`)} data-morph>{name}</a></h3>
   <div class="card__meta">
     {price ? <p class="card__price num">{price}</p> : <p class="card__price card__price--ask">{s.product.priceOnRequest}</p>}
     {product.inStockBaku && <p class="card__flag">{s.product.inBaku}</p>}

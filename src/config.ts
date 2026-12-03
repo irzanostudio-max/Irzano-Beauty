@@ -1,5 +1,5 @@
-/** The studio's WhatsApp number; PUBLIC_WHATSAPP_NUMBER in .env overrides it. */
-const PLACEHOLDER_WHATSAPP = '994997270599';
+/** The studio's WhatsApp number for orders. PUBLIC_WHATSAPP_NUMBER (in .env or the host's settings) overrides it. */
+const DEFAULT_WHATSAPP = '994997270599';
 
 /** Reads a build-time variable from .env (import.meta.env) or from the shell (process.env). */
 function buildEnv(name: string): string {
@@ -8,22 +8,13 @@ function buildEnv(name: string): string {
   return (fromVite ?? fromShell ?? '').trim();
 }
 
-const whatsapp = (buildEnv('PUBLIC_WHATSAPP_NUMBER') || PLACEHOLDER_WHATSAPP).replace(/\D/g, '');
-
-// A production build without a real number would send every order nowhere. Fail loudly unless
-// the build is explicitly a review build (ALLOW_PLACEHOLDER_WHATSAPP=1).
-if (import.meta.env.PROD && !whatsapp && buildEnv('ALLOW_PLACEHOLDER_WHATSAPP') !== '1') {
-  throw new Error(
-    'PUBLIC_WHATSAPP_NUMBER is not set. Add it to .env (digits only, e.g. 994501234567), ' +
-      'or build a review copy with ALLOW_PLACEHOLDER_WHATSAPP=1.',
-  );
-}
+// Digits only; a variable with no digits in it falls back to the studio number instead of an empty link.
+const whatsapp = buildEnv('PUBLIC_WHATSAPP_NUMBER').replace(/\D/g, '') || DEFAULT_WHATSAPP;
 
 export const SITE = {
   name: 'Irzano Beauty Studio',
   wordmark: 'Irzano Beauty',
-  whatsapp: whatsapp || PLACEHOLDER_WHATSAPP,
-  whatsappIsPlaceholder: !whatsapp,
+  whatsapp,
   instagram: (import.meta.env.PUBLIC_INSTAGRAM_HANDLE ?? 'irzano_beauty').replace(/^@/, ''),
 } as const;
 
@@ -34,6 +25,11 @@ export const SITE = {
 export const FEATURED = {
   /** Frames that pass between the two halves of the hero sentence. */
   heroReel: ['DfQPN-3jZCm', 'DemBpczjdW3', 'Ddjd15_jdms', 'DdLglk_jUgg'],
+  /**
+   * "New in": the newest catalogue additions whose cover is a clean product photograph
+   * (newest first; infographic covers left out). Each is a real vault listing.
+   */
+  newIn: ['DgK1kIPjV5i', 'Df_ti7dDQVP', 'Df9Iwz8Fqyx', 'Df2tqbajZXT', 'DfxS9I-DY_u', 'Dft82p9NVxN', 'DfsVI3tjVL7', 'DfmWhk_DWXx'],
   /** Chapters of the showcase, each on the darkest tone of its own photograph; a listing with a clip plays it. */
   showcase: ['DbarZo5DYKw', 'Dcd2YnptlHp', 'DcqUF0qiqy1', 'Dc_4JRFDTKX'],
   /** Photographs behind the first two verbs of "how it works". */

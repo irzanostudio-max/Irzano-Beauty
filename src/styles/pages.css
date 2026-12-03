@@ -69,6 +69,7 @@ video.product__media { background: #111; }
 .product__brand { font-size: var(--step-small); font-weight: 500; }
 .product__brand a { text-decoration: none; }
 .product__brand a:hover { text-decoration: underline; }
+.product__brand { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
 .product__cat { color: var(--muted); font-weight: 400; }
 .product__name { font-size: var(--step-lead); line-height: 1.12; text-wrap: pretty; }
 .product__price { font-family: var(--font-display); font-size: var(--step-lead); }
@@ -92,8 +93,6 @@ video.product__media { background: #111; }
   .product__stage { max-height: none; }
 }
 
-.related { padding-bottom: var(--section); }
-.related h2 { font-size: var(--step-lead); margin-bottom: 40px; }
 
 /* ---------- Brands and brand ---------- */
 

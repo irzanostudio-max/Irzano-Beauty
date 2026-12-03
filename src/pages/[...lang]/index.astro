@@ -1,5 +1,6 @@
 ---
 import '../../styles/home.css';
+import AccordionSlider from '../../components/AccordionSlider.astro';
 import BrandLineup from '../../components/BrandLineup.astro';
 import About from '../../components/home/About.astro';
 import Closing from '../../components/home/Closing.astro';
@@ -7,7 +8,8 @@ import Hero from '../../components/home/Hero.astro';
 import InBaku from '../../components/home/InBaku.astro';
 import Showcase from '../../components/home/Showcase.astro';
 import Steps from '../../components/home/Steps.astro';
-import { FEATURED } from '../../config';
+import { FEATURED, SITE } from '../../config';
+import { t } from '../../i18n/ui';
 import Base from '../../layouts/Base.astro';
 import { coverImage, foundPicture, productById } from '../../lib/catalog';
 import { imageSrc } from '../../lib/media';
@@ -18,11 +20,25 @@ export function getStaticPaths() {
 }
 
 const { lang } = Astro.props;
+const s = t(lang);
 const credits = [foundPicture(FEATURED.buyPicture), foundPicture(FEATURED.bringPicture)];
 const ogImage = coverImage(productById(FEATURED.heroReel[0]));
+const newIn = FEATURED.newIn.map(productById);
+
+/** Only facts the studio states itself: name, city, Instagram, the order number on every page. */
+const store = {
+  '@context': 'https://schema.org',
+  '@type': 'Store',
+  name: SITE.name,
+  address: { '@type': 'PostalAddress', addressLocality: 'Baku', addressCountry: 'AZ' },
+  telephone: `+${SITE.whatsapp}`,
+  sameAs: [`https://www.instagram.com/${SITE.instagram}/`],
+  ...(Astro.site ? { url: new URL('/', Astro.site).href } : {}),
+};
 ---
-<Base lang={lang} tallFooter credits={credits} image={ogImage ? imageSrc(ogImage, 1200) : undefined}>
+<Base lang={lang} tallFooter credits={credits} image={ogImage ? imageSrc(ogImage, 1200) : undefined} jsonLd={[store]}>
   <Hero lang={lang} />
+  <AccordionSlider lang={lang} id="new-in" title={s.slider.newTitle} lead={s.slider.newLead} products={newIn} />
   <Showcase lang={lang} />
   <Steps lang={lang} />
   <BrandLineup lang={lang} />

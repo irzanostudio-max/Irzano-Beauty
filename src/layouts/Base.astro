@@ -4,12 +4,21 @@ import '@fontsource-variable/jost';
 import '@fontsource/playfair-display/cyrillic-500.css';
 import '../styles/global.css';
 
+// The faces the first screen is set in, preloaded so the headline does not swap fonts mid-view.
+// Vite emits these once; they are the same files the @font-face rules above point to.
+import bodoniLatin from '@fontsource-variable/bodoni-moda/files/bodoni-moda-latin-opsz-normal.woff2?url';
+import bodoniLatinExt from '@fontsource-variable/bodoni-moda/files/bodoni-moda-latin-ext-opsz-normal.woff2?url';
+import jostLatin from '@fontsource-variable/jost/files/jost-latin-wght-normal.woff2?url';
+import jostCyrillic from '@fontsource-variable/jost/files/jost-cyrillic-wght-normal.woff2?url';
+import playfairCyrillic from '@fontsource/playfair-display/files/playfair-display-cyrillic-500-normal.woff2?url';
+
 import BasketDrawer from '../components/BasketDrawer.astro';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 import { SITE } from '../config';
 import { HTML_LANG, localePath, stripLocale, t } from '../i18n/ui';
 import type { FoundPicture } from '../lib/catalog';
+import { jsonLdScript } from '../lib/seo';
 import { LANGS, type Lang } from '../lib/types';
 
 interface Props {
@@ -19,15 +28,22 @@ interface Props {
   image?: string;
   tallFooter?: boolean;
   credits?: readonly FoundPicture[];
+  /** Structured data for this page (schema.org objects). */
+  jsonLd?: readonly Record<string, unknown>[];
 }
 
-const { lang, title, description, image, tallFooter = false, credits = [] } = Astro.props;
+const { lang, title, description, image, tallFooter = false, credits = [], jsonLd = [] } = Astro.props;
 const s = t(lang);
 const fullTitle = title ? `${title} | ${SITE.name}` : `${SITE.name} | ${s.hero.a} ${s.hero.b}`;
 const metaDescription = description ?? s.meta.description;
 const here = stripLocale(Astro.url.pathname);
 const site = Astro.site;
 const absolute = (path: string) => (site ? new URL(path, site).href : undefined);
+const preloads: Record<Lang, string[]> = {
+  az: [bodoniLatin, bodoniLatinExt, jostLatin],
+  ru: [playfairCyrillic, jostCyrillic, jostLatin],
+  en: [bodoniLatin, jostLatin],
+};
 ---
 <!doctype html>
 <html lang={HTML_LANG[lang]}>
@@ -38,6 +54,7 @@ const absolute = (path: string) => (site ? new URL(path, site).href : undefined)
     <meta name="description" content={metaDescription} />
     <meta name="theme-color" content="#ecebe7" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {preloads[lang].map((href) => <link rel="preload" as="font" type="font/woff2" href={href} crossorigin />)}
     {site && <link rel="canonical" href={absolute(localePath(lang, here))} />}
     {site && LANGS.map((l) => <link rel="alternate" hreflang={l} href={absolute(localePath(l, here))} />)}
     {site && <link rel="alternate" hreflang="x-default" href={absolute(localePath('az', here))} />}
@@ -45,7 +62,10 @@ const absolute = (path: string) => (site ? new URL(path, site).href : undefined)
     <meta property="og:site_name" content={SITE.name} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={metaDescription} />
+    <meta property="og:locale" content={lang === 'az' ? 'az_AZ' : lang === 'ru' ? 'ru_RU' : 'en_GB'} />
     {image && <meta property="og:image" content={site ? absolute(image) : image} />}
+    <meta name="twitter:card" content="summary_large_image" />
+    {jsonLd.map((data) => <script type="application/ld+json" set:html={jsonLdScript(data)} />)}
     <script is:inline>
       // Hidden-until-revealed content must never stay hidden: if the motion script has not
       // started within three seconds (blocked, failed, old browser), show everything.
@@ -64,6 +84,8 @@ const absolute = (path: string) => (site ? new URL(path, site).href : undefined)
     <script>
       import '../scripts/basket-client';
       import '../scripts/motion';
+      import '../scripts/transitions';
+      import '../scripts/cards';
     </script>
   </body>
 </html>

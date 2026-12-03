@@ -23,11 +23,10 @@ On the exFAT drive this vault lives on, `npm` works as is (no symlinks needed).
 
 ## Before going live
 
-1. Copy `.env.example` to `.env` and set `PUBLIC_WHATSAPP_NUMBER` (digits only, e.g. `994501234567`).
-   `npm run build` stops with an error until it is set, so a live site can never send orders to a placeholder.
-   `npm run dev` works without it. For a review copy built without the number, set `ALLOW_PLACEHOLDER_WHATSAPP=1`
-   (PowerShell: `$env:ALLOW_PLACEHOLDER_WHATSAPP='1'; npm run build`).
-2. Set `SITE_URL` once the domain is known; it adds canonical and hreflang links.
+1. Orders go to the studio's WhatsApp number in `src/config.ts`. To use another number without editing code,
+   set `PUBLIC_WHATSAPP_NUMBER` (digits only) in `.env` or in the host's environment settings.
+2. Set `SITE_URL` once the domain is known; it adds canonical and hreflang links and absolute URLs in the
+   structured data.
 
 ## Updating from the vault
 
@@ -45,8 +44,8 @@ from the repository alone. The vault's root `.gitignore` excludes all images; th
 
 ## Deploy
 
-Any static host. On Vercel or Netlify: root directory `website-claude`, build command `npm run build`,
-output directory `dist`, environment variable `PUBLIC_WHATSAPP_NUMBER`.
+Any static host. On Vercel or Netlify, import the GitHub repository: the site is at the repository root,
+build command `npm run build`, output directory `dist`. No environment variables are required.
 
 ## Where things are
 
