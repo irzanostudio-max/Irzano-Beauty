@@ -13,12 +13,16 @@ No database, no server, no checkout: the site is plain files and can be hosted a
 ```bash
 npm install
 npm run dev        # http://localhost:4321
-npm run build      # writes .vercel/output (needs Linux or NTFS; see Deploy)
-npm test           # unit tests (basket, prices, slugs, media)
+npm run build:local  # production build into .vercel/output (use this one on the exFAT drive)
+npm test           # unit tests (basket, prices, slugs, media, admin auth)
 npm run check      # TypeScript and Astro diagnostics
 ```
 
-On the exFAT drive this vault lives on, `npm` works as is (no symlinks needed).
+Requires Node 24 (`engines` in `package.json`). `npm run build` is what Vercel runs. On an exFAT drive, such as the
+external SSD this vault lives on, use `npm run build:local` instead: exFAT reports a different error for
+`readlink` and `@vercel/nft` (which packs the serverless function) fails on it. `scripts/exfat-readlink-shim.cjs`
+maps that error back; it is loaded only by `build:local`, never on Vercel. `npm run preview` is not available with
+the Vercel adapter; use `npm run dev`.
 
 ## Before going live
 
@@ -71,7 +75,12 @@ output) and add these Environment Variables before the first deploy:
 | `SITE_URL` | Canonical and hreflang links (optional, once the domain is known) |
 
 Seed the admin accounts once from your own machine (`npm run db:seed`, with the Turso variables in `.env`).
-`npm run preview` is not supported by the Vercel adapter; use `npm run dev` locally.
+Choose strong `ADMIN_OWNER_PASSWORD` / `ADMIN_PARTNER_PASSWORD` values first: the admin sign-in is public on the
+internet once deployed.
+
+`vercel.json` pins the function region to `fra1` (Frankfurt), next to the Turso database in AWS eu-central-1, so
+each admin query is a short hop instead of a trip across the Atlantic. `astro.config.mjs` raises the function limit
+to 60 s for the AI studio. Admin pages and `/api/admin/*` answer with `Cache-Control: private, no-store`.
 
 **Not yet on Vercel:** admin image upload. Vercel's filesystem is read-only and request bodies are capped at
 4.5 MB, so uploads return a clear 503 until an object-storage driver (e.g. Vercel Blob) is wired in

@@ -10,10 +10,10 @@
     "export-vault": "tsx scripts/export-vault.ts",
     "dev": "astro dev",
     "build": "astro build",
-    "preview": "astro preview",
     "check": "astro check",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "build:local": "node --require ./scripts/exfat-readlink-shim.cjs ./node_modules/astro/bin/astro.mjs build"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
@@ -32,5 +32,8 @@
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": "24.x"
   }
 }

@@ -9,7 +9,8 @@ import { defineConfig } from 'astro/config';
 export default defineConfig({
   site: process.env.SITE_URL || undefined,
   output: 'static',
-  adapter: vercel(),
+  // maxDuration: the AI description studio calls Claude, which can take longer than a function's short default.
+  adapter: vercel({ maxDuration: 60 }),
   trailingSlash: 'ignore',
   build: { format: 'directory' },
   devToolbar: { enabled: false },

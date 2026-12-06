@@ -4,13 +4,10 @@
     {
       "name": "irzano-claude-dev",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
-      "port": 4321
-    },
-    {
-      "name": "irzano-claude-preview",
-      "runtimeExecutable": "node",
-      "runtimeArgs": ["./dist/server/entry.mjs"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 4321
     }
   ]
