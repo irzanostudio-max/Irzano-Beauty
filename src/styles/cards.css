@@ -11,7 +11,14 @@
   position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden;
   background: var(--surface);
 }
-.bcard__pic img { width: 100%; height: 100%; object-fit: cover; transition: transform 900ms var(--ease-out); }
+/* Covers come from Instagram and differ wildly in treatment; a touch off the saturation at
+   rest settles them into one row, and the hover gives the picture back. */
+.bcard__pic img {
+  width: 100%; height: 100%; object-fit: cover;
+  filter: saturate(0.9) contrast(1.02);
+  transition: transform 900ms var(--ease-out), filter 500ms ease;
+}
+.bcard:hover .bcard__pic img, .bcard:focus-visible .bcard__pic img { filter: none; }
 .bcard:hover .bcard__pic img, .bcard:focus-visible .bcard__pic img { transform: scale(1.045); }
 .bcard__flag {
   position: absolute; top: 14px; left: 14px;
@@ -57,44 +64,66 @@
   display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--gutter);
 }
 .catgrid--wide { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Most category covers are Instagram cards with their own headlines printed into them. Taken
+   down far enough they stop competing and become texture, and the name is what is read. */
 .ccard {
   position: relative; display: flex; flex-direction: column; justify-content: flex-end;
-  aspect-ratio: 3 / 4; overflow: hidden; padding: 22px;
+  aspect-ratio: 2 / 3; overflow: hidden; padding: 20px;
   text-decoration: none; color: var(--bg); background: var(--deep);
 }
 .ccard img {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-  filter: brightness(0.74); transition: transform 1000ms var(--ease-out), filter 500ms ease;
+  filter: brightness(0.42) saturate(0.72);
+  transition: transform 1000ms var(--ease-out), filter 600ms ease;
 }
-.ccard:hover img, .ccard:focus-visible img { transform: scale(1.06); filter: brightness(0.64); }
-.ccard__scrim { position: absolute; inset: 0; background: linear-gradient(to top, rgba(12, 14, 6, 0.72), rgba(12, 14, 6, 0) 62%); } /* taste-skill-ignore: neutral scrim under text on a photo */
+.ccard:hover img, .ccard:focus-visible img { transform: scale(1.05); filter: brightness(0.55) saturate(0.9); }
+.ccard__scrim { position: absolute; inset: 0; background: linear-gradient(to top, rgba(12, 14, 6, 0.78), rgba(12, 14, 6, 0.1) 70%); } /* taste-skill-ignore: neutral scrim under text on a photo */
 .ccard__name {
   position: relative; font-family: var(--font-display); font-optical-sizing: auto; font-weight: 500;
-  font-size: clamp(1.125rem, 0.9rem + 0.9vw, 1.6rem); line-height: 1.05; letter-spacing: -0.015em;
+  font-size: clamp(1.1875rem, 0.95rem + 0.85vw, 1.625rem); line-height: 1.04; letter-spacing: var(--track-lead);
 }
-.ccard__count { position: relative; margin-top: 6px; font-size: var(--step-small); opacity: 0.86; }
+.ccard__count {
+  position: relative; margin-top: 10px;
+  font-size: var(--step-eyebrow); font-weight: 500;
+  letter-spacing: var(--track-eyebrow); text-transform: uppercase; opacity: 0.78;
+}
 .ccard:focus-visible { outline: 3px solid var(--bg); outline-offset: -3px; }
 
+@media (max-width: 1100px) { .catgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) {
   .catgrid, .catgrid--wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ccard { aspect-ratio: 4 / 3; }
+  .ccard { aspect-ratio: 3 / 4; }
 }
 
-/* ---------- Stats band ---------- */
+/* ---------- The ledger ----------
+   Four counted facts under the hero. A hairline rule, not a coloured slab: the page keeps its
+   ground and the numbers do the work. Each number is countable in the catalogue. */
 
 .stats {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gutter);
-  padding: clamp(40px, 5vw, 72px) var(--margin);
-  background: var(--field-1); color: var(--field-1-ink);
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: var(--gutter);
+  padding: clamp(36px, 4vw, 56px) var(--margin) clamp(44px, 5vw, 72px);
+  border-block: 1px solid var(--line);
 }
-.stat { display: grid; gap: 6px; }
+.stat {
+  display: grid; gap: 10px; align-content: start;
+  padding-left: clamp(14px, 1.6vw, 24px);
+  border-left: 1px solid var(--line);
+}
+.stat:first-child { padding-left: 0; border-left: 0; }
 .stat__value {
   font-family: var(--font-display); font-optical-sizing: auto; font-weight: 500;
-  font-size: clamp(2.5rem, 1.5rem + 3vw, 4.25rem); line-height: 0.95; letter-spacing: -0.02em;
+  font-size: clamp(2.75rem, 1.6rem + 3.4vw, 4.75rem);
+  line-height: 0.9; letter-spacing: var(--track-display);
 }
-.stat__label { font-size: var(--step-small); opacity: 0.84; max-width: 18ch; }
+.stat__label {
+  font-size: var(--step-eyebrow); font-weight: 500;
+  letter-spacing: var(--track-eyebrow); text-transform: uppercase;
+  color: var(--muted); max-width: 16ch; line-height: 1.5;
+}
 @media (max-width: 760px) {
   .stats { grid-template-columns: repeat(2, 1fr); gap: 32px var(--gutter); }
+  .stat:nth-child(odd) { padding-left: 0; border-left: 0; }
 }
 
 /* ---------- Section heading shared by the new blocks ---------- */
@@ -103,13 +132,15 @@
 .band--tight { padding-block: clamp(56px, 7vw, 112px); }
 .band__head {
   display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
+  padding-top: clamp(20px, 2.2vw, 32px);
+  border-top: 1px solid var(--line-strong);
   margin-bottom: clamp(32px, 4vw, 64px);
 }
 .band__title {
-  font-family: var(--font-display); font-weight: 500; letter-spacing: -0.015em;
+  font-family: var(--font-display); font-weight: 500; letter-spacing: var(--track-head);
   font-size: var(--step-head); line-height: 1; max-width: 16ch;
 }
-.band__lead { color: var(--muted); max-width: 42ch; margin-top: 14px; }
+.band__lead { color: var(--ink-soft); max-width: 42ch; margin-top: 16px; }
 .band__link { flex: none; font-weight: 500; text-decoration: underline; text-underline-offset: 0.22em; white-space: nowrap; }
 .band__link:hover { text-underline-offset: 0.36em; }
 @media (max-width: 640px) {
@@ -120,9 +151,10 @@
 
 .catfilter { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-bottom: clamp(32px, 4vw, 56px); }
 .catfilter button {
-  padding: 10px 18px; border: 0; cursor: pointer;
+  padding: 11px 18px; border: 0; cursor: pointer;
   background: var(--surface); color: var(--muted);
-  font-family: var(--font-text); font-size: var(--step-small); font-weight: 500; line-height: 1;
+  font-family: var(--font-text); font-size: var(--step-eyebrow); font-weight: 500; line-height: 1;
+  letter-spacing: var(--track-eyebrow); text-transform: uppercase;
   transition: background-color 200ms ease, color 200ms ease;
 }
 .catfilter button:hover { color: var(--ink); }

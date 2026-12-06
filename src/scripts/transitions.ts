@@ -19,7 +19,7 @@ function isPlainClick(event: MouseEvent): boolean {
 }
 
 // Links marked data-morph carry their picture along: the image inside the link, or inside the
-// nearest [data-morph-root] (a product card, a showcase chapter).
+// nearest [data-morph-root] (a product card, a brand card).
 document.addEventListener('click', (event) => {
   if (event.defaultPrevented || !isPlainClick(event)) return;
   const link = (event.target as Element).closest<HTMLAnchorElement>('a[data-morph]');

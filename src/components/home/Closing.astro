@@ -24,11 +24,11 @@ const onLight = ink === DARK_INK;
 const greeting = lang === 'ru' ? 'Здравствуйте! У меня вопрос.' : lang === 'en' ? 'Hello! I have a question.' : 'Salam! Sualım var.';
 ---
 <section class:list={['closing', { 'closing--light': onLight }]} aria-labelledby="closing-title" style={`background-color:${image.color};color:${ink}`}>
-  <div class="pic closing__pic" style={`background-color:${image.color}`}>
+  <div class="pic closing__pic" data-rise style={`background-color:${image.color}`}>
     <Img image={image} alt={`${product.brand}: Plein Air`} sizes="100vw" position="50% 45%" placeholder={false} />
   </div>
   <div class="closing__text" data-reveal-group>
-    <h2 id="closing-title" data-reveal>{s.closing.line}</h2>
+    <h2 id="closing-title" data-lines>{s.closing.line}</h2>
     <p data-reveal style="--i:1">{s.closing.text}</p>
     <a class:list={['btn', { 'btn--light': !onLight }]} href={whatsappLink(SITE.whatsapp, greeting)} rel="noopener" target="_blank" data-reveal style="--i:2">{s.closing.cta}</a>
   </div>

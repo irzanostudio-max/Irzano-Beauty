@@ -1,10 +1,11 @@
 /* Irzano Beauty Studio: tokens, base, shared components.
-   Direction: the pinned poster. Palette: olive on bone. Type: Bodoni Moda over Jost. */
+   Direction: the pinned poster. Palette: olive on bone. Type: Bodoni Moda over Onest. */
 
 /* Everything here sits in the base layer, so page styles win whatever order the bundler emits. */
 @layer base {
 
 :root {
+  /* The brand pair, unchanged: olive on bone. Everything else is a tone of the same two. */
   --bg: #ecebe7;
   --surface: #e1dfd9;
   --ink: #38450f;
@@ -15,28 +16,46 @@
   --field-1: #38450f;
   --field-1-ink: #ecebe7;
 
-  --font-display: 'Bodoni Moda Variable', 'Playfair Display', 'Didot', 'Times New Roman', serif;
-  --font-text: 'Jost Variable', 'Helvetica Neue', Arial, sans-serif;
+  /* Tonal depth: a second ground for alternating bands, and a hairline. Rules at this
+     weight are what separate an editorial page from boxes stacked on a background. */
+  --ground: #e7e5df;
+  --line: color-mix(in srgb, var(--ink) 14%, transparent);
+  --line-strong: color-mix(in srgb, var(--ink) 26%, transparent);
+  /* 80% of the ink, not less: at 72% this lands on 4.2:1 against the bone and fails AA for body text. */
+  --ink-soft: color-mix(in srgb, var(--ink) 80%, var(--bg));
 
-  /* Five sizes, no more. */
-  --step-small: clamp(0.875rem, 0.85rem + 0.1vw, 0.9375rem);
-  --step-body: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
-  --step-lead: clamp(1.375rem, 1.05rem + 1vw, 2.25rem);
+  --font-display: 'Bodoni Moda Variable', 'Playfair Display', 'Didot', 'Times New Roman', serif;
+  --font-text: 'Onest Variable', 'Helvetica Neue', Arial, sans-serif;
+
+  /* Six sizes. Each carries its own tracking: display type tightens, small type opens.
+     Setting tracking per size, rather than once for the page, is most of the craft here. */
+  --step-eyebrow: 0.6875rem;
+  --step-small: clamp(0.8125rem, 0.79rem + 0.12vw, 0.875rem);
+  --step-body: clamp(1rem, 0.96rem + 0.2vw, 1.0625rem);
+  --step-lead: clamp(1.3125rem, 1.02rem + 0.9vw, 2.0625rem);
   --step-head: clamp(2.25rem, 1.2rem + 3.4vw, 3.75rem);
   --step-display: clamp(5.5rem, 17vw, 18.75rem);
 
+  --track-eyebrow: 0.18em;
+  --track-small: 0.012em;
+  --track-body: 0.004em;
+  --track-lead: -0.014em;
+  --track-head: -0.026em;
+  --track-display: -0.042em;
+
   --margin: clamp(16px, 2.2vw, 32px);
   --gutter: 24px;
-  --section: clamp(112px, 12vw, 200px);
-  --header-h: 64px;
+  --section: clamp(96px, 10vw, 168px);
+  --header-h: 72px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-soft: cubic-bezier(0.33, 1, 0.68, 1);
   --dur: 700ms;
 
   color-scheme: light;
 }
 
 @media (max-width: 760px) {
-  :root { --header-h: 56px; --gutter: 16px; --step-display: 24vw; }
+  :root { --header-h: 60px; --gutter: 16px; --step-display: 24vw; }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -45,6 +64,7 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scroll-padding-top: calc(var(--header-h) + 16px);
+  hanging-punctuation: first last;
 }
 
 body {
@@ -54,12 +74,17 @@ body {
   font-family: var(--font-text);
   font-size: var(--step-body);
   font-weight: 400;
-  line-height: 1.55;
-  letter-spacing: 0.005em;
-  font-feature-settings: 'kern', 'liga';
+  line-height: 1.6;
+  letter-spacing: var(--track-body);
+  font-feature-settings: 'kern', 'liga', 'calt';
+  font-variant-numeric: lining-nums;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
+
+/* Paragraphs set themselves: no single word left alone on the last line. */
+p, li, dd, figcaption, blockquote { text-wrap: pretty; }
 
 img, video { display: block; max-width: 100%; height: auto; }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
@@ -72,10 +97,33 @@ h1, h2, h3, h4 {
   font-family: var(--font-display);
   font-optical-sizing: auto;
   font-weight: 500;
-  line-height: 0.98;
-  letter-spacing: -0.02em;
+  line-height: 1;
+  letter-spacing: var(--track-head);
   text-wrap: balance;
 }
+/* Tracking follows size, not tag: a heading set at lead size must not keep display tracking. */
+h1 { letter-spacing: var(--track-head); }
+h3, h4 { letter-spacing: var(--track-lead); line-height: 1.08; }
+
+/* ---------- Eyebrow: the small tracked label that heads a section ----------
+   A rule, then the label. Used once per section, never twice in the same view. */
+.eyebrow {
+  display: flex; align-items: center; gap: 14px;
+  margin: 0 0 18px;
+  font-family: var(--font-text);
+  font-size: var(--step-eyebrow);
+  font-weight: 500;
+  letter-spacing: var(--track-eyebrow);
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.eyebrow::before {
+  content: ''; flex: none;
+  width: 32px; height: 1px;
+  background: currentColor; opacity: 0.55;
+}
+.eyebrow--bare::before { display: none; }
 
 ::selection { background: var(--ink); color: var(--bg); }
 
@@ -102,27 +150,37 @@ h1, h2, h3, h4 {
 .skip:focus { top: 8px; }
 
 .wrap { padding-inline: var(--margin); }
-.num { font-variant-numeric: tabular-nums lining-nums; }
+.num { font-variant-numeric: tabular-nums lining-nums; font-feature-settings: 'tnum', 'lnum'; }
+.rule { border: 0; height: 1px; background: var(--line); margin: 0; }
 
 /* ---------- Buttons and links ---------- */
 
 .btn {
+  --btn-sweep: var(--deep);
+  position: relative; isolation: isolate; overflow: hidden;
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   min-height: 52px; padding: 0 28px;
   border: 0; border-radius: 0;
   background: var(--accent); color: var(--accent-ink);
-  font-family: var(--font-text); font-size: var(--step-body); font-weight: 500; line-height: 1;
+  font-family: var(--font-text); font-size: var(--step-small); font-weight: 500; line-height: 1;
+  letter-spacing: var(--track-small);
   text-decoration: none; cursor: pointer;
-  transition: transform 160ms var(--ease-out), background-color 200ms ease, color 200ms ease;
+  transition: transform 160ms var(--ease-out), color 260ms ease;
 }
-.btn:hover { background: var(--deep); }
-.btn:active { transform: scale(0.97); }
-.btn--light { background: var(--bg); color: var(--ink); }
-.btn--light:hover { background: var(--surface); }
-.btn--small { min-height: 40px; padding: 0 16px; font-size: var(--step-small); }
+/* The hover is a solid block rising from the foot of the button, not a colour fade. */
+.btn::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: var(--btn-sweep);
+  transform: scaleY(0); transform-origin: bottom center;
+  transition: transform 420ms var(--ease-out);
+}
+.btn:hover::before, .btn:focus-visible::before { transform: none; }
+.btn:active { transform: scale(0.98); }
+.btn--light { background: var(--bg); color: var(--ink); --btn-sweep: var(--surface); }
+.btn--small { min-height: 40px; padding: 0 16px; }
 /* A quiet secondary action: a tone step, not an outline. */
-.btn--soft { background: var(--surface); color: var(--ink); }
-.btn--soft:hover { background: var(--ink); color: var(--bg); }
+.btn--soft { background: var(--surface); color: var(--ink); --btn-sweep: var(--ink); }
+.btn--soft:hover, .btn--soft:focus-visible { color: var(--bg); }
 .btn svg { flex: none; transition: transform 200ms var(--ease-out); }
 .btn:hover svg { transform: translateX(2px); }
 .btn[disabled], .btn[aria-disabled='true'] { opacity: 0.55; cursor: not-allowed; }
@@ -141,18 +199,45 @@ h1, h2, h3, h4 {
   display: flex; align-items: center; gap: 24px;
   padding-inline: var(--margin);
   background: var(--bg);
+  transition: transform 460ms var(--ease-out);
 }
+/* The rule under the header arrives only once the page has moved, so the first screen stays open. */
+.site-header::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+  background: var(--line);
+  opacity: 0; transition: opacity 320ms ease;
+}
+.site-header.is-stuck::after { opacity: 1; }
+/* Reading downwards, the header steps out of the way; it returns the moment the page goes back up. */
+.site-header.is-away { transform: translateY(-101%); }
 .site-header__mark {
   font-family: var(--font-display); font-optical-sizing: auto; font-weight: 500;
-  font-size: var(--step-lead); letter-spacing: -0.02em; line-height: 1;
+  font-size: clamp(1.25rem, 1.05rem + 0.6vw, 1.6rem);
+  letter-spacing: var(--track-lead); line-height: 1;
   text-decoration: none; white-space: nowrap;
 }
-.site-header__nav { margin-left: auto; display: flex; align-items: center; gap: 28px; }
-.site-header__nav a { text-decoration: none; font-size: var(--step-small); font-weight: 500; }
-.site-header__nav a:hover, .site-header__nav a[aria-current='page'] { text-decoration: underline; }
-.lang { display: flex; gap: 12px; font-size: var(--step-small); }
-.lang a { text-decoration: none; color: var(--muted); }
-.lang a[aria-current='true'] { color: var(--ink); text-decoration: underline; }
+.site-header__nav { margin-left: auto; display: flex; align-items: center; gap: clamp(20px, 2.4vw, 34px); }
+.site-header__nav > a {
+  position: relative; text-decoration: none;
+  font-size: var(--step-eyebrow); font-weight: 500;
+  letter-spacing: var(--track-eyebrow); text-transform: uppercase;
+  padding-block: 6px;
+}
+/* A rule that draws itself from the left, rather than an underline that blinks on. */
+.site-header__nav > a::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+  background: currentColor;
+  transform: scaleX(0); transform-origin: left center;
+  transition: transform 360ms var(--ease-out);
+}
+.site-header__nav > a:hover::after,
+.site-header__nav > a[aria-current='page']::after { transform: none; }
+
+.lang { display: flex; gap: 10px; font-size: var(--step-eyebrow); letter-spacing: var(--track-eyebrow); }
+.lang a { text-decoration: none; color: var(--muted); transition: color 200ms ease; }
+.lang a:hover { color: var(--ink); }
+.lang a[aria-current='true'] { color: var(--ink); }
+.basket-btn { letter-spacing: var(--track-eyebrow); text-transform: uppercase; font-size: var(--step-eyebrow); }
 .basket-btn .basket-btn__count { font-variant-numeric: tabular-nums; }
 
 .menu { display: none; }
@@ -355,16 +440,60 @@ h1, h2, h3, h4 {
 
 .js [data-reveal] {
   opacity: 0;
-  transform: translateY(24px);
+  transform: translateY(20px);
   transition: opacity 800ms var(--ease-out), transform 900ms var(--ease-out);
   transition-delay: calc(var(--i, 0) * 80ms);
 }
 .js .is-in [data-reveal], .js [data-reveal].is-in { opacity: 1; transform: none; }
 
+/* Headings arrive a line at a time, each rising from behind the one above it.
+   motion.ts measures where the lines actually broke and wraps each one. */
+.js [data-lines][data-split] .ln {
+  display: block;
+  overflow: hidden;
+  /* Room for descenders (ğ, ş, ç, y, р) so the mask never crops them. */
+  padding-block: 0.06em 0.2em;
+  margin-block: -0.06em -0.2em;
+}
+.js [data-lines][data-split] .ln__i {
+  display: block;
+  transform: translateY(110%);
+  transition: transform 1000ms var(--ease-out);
+  transition-delay: calc(var(--l, 0) * 90ms);
+}
+.js [data-lines][data-split].is-in .ln__i { transform: none; }
+
+/* A photograph is uncovered from the top down; the frame opens, the picture itself holds still. */
+.js [data-rise] {
+  clip-path: inset(0 0 100% 0);
+  transition: clip-path 1100ms var(--ease-out);
+}
+.js [data-rise].is-in { clip-path: inset(0 0 0 0); }
+
+/* Parallax, where the browser can drive it from scroll position itself: no script, no
+   scroll listener, and the work stays off the main thread. The clip above is on the frame
+   and this transform is on the picture, so the two never fight over one property. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .route__pic img, .closing__pic img {
+      animation: picture-drift linear both;
+      animation-timeline: view();
+      animation-range: entry 0% exit 100%;
+    }
+    @keyframes picture-drift {
+      from { transform: translate3d(0, -4.5%, 0) scale(1.1); }
+      to { transform: translate3d(0, 4.5%, 0) scale(1.1); }
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
   .js [data-reveal] { transform: none; transition: opacity 300ms linear; }
+  .js [data-rise] { clip-path: none; }
+  .js [data-lines][data-split] .ln__i { transform: none; transition: none; }
   .card:hover .card__pic img { transform: none; }
+  .site-header.is-away { transform: none; }
 }
 
 } /* @layer base */

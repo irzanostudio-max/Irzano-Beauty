@@ -1,6 +1,6 @@
 ---
 import '@fontsource-variable/bodoni-moda/opsz.css';
-import '@fontsource-variable/jost';
+import '@fontsource-variable/onest';
 import '@fontsource/playfair-display/cyrillic-500.css';
 import '../styles/global.css';
 
@@ -8,8 +8,9 @@ import '../styles/global.css';
 // Vite emits these once; they are the same files the @font-face rules above point to.
 import bodoniLatin from '@fontsource-variable/bodoni-moda/files/bodoni-moda-latin-opsz-normal.woff2?url';
 import bodoniLatinExt from '@fontsource-variable/bodoni-moda/files/bodoni-moda-latin-ext-opsz-normal.woff2?url';
-import jostLatin from '@fontsource-variable/jost/files/jost-latin-wght-normal.woff2?url';
-import jostCyrillic from '@fontsource-variable/jost/files/jost-cyrillic-wght-normal.woff2?url';
+import onestLatin from '@fontsource-variable/onest/files/onest-latin-wght-normal.woff2?url';
+import onestLatinExt from '@fontsource-variable/onest/files/onest-latin-ext-wght-normal.woff2?url';
+import onestCyrillic from '@fontsource-variable/onest/files/onest-cyrillic-wght-normal.woff2?url';
 import playfairCyrillic from '@fontsource/playfair-display/files/playfair-display-cyrillic-500-normal.woff2?url';
 
 import BasketDrawer from '../components/BasketDrawer.astro';
@@ -40,9 +41,9 @@ const here = stripLocale(Astro.url.pathname);
 const site = Astro.site;
 const absolute = (path: string) => (site ? new URL(path, site).href : undefined);
 const preloads: Record<Lang, string[]> = {
-  az: [bodoniLatin, bodoniLatinExt, jostLatin],
-  ru: [playfairCyrillic, jostCyrillic, jostLatin],
-  en: [bodoniLatin, jostLatin],
+  az: [bodoniLatin, bodoniLatinExt, onestLatin, onestLatinExt],
+  ru: [playfairCyrillic, onestCyrillic, onestLatin],
+  en: [bodoniLatin, onestLatin],
 };
 ---
 <!doctype html>

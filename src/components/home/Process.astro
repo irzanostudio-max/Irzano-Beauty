@@ -1,0 +1,62 @@
+---
+// How an order is placed. Four steps read as a numbered list against a hairline rule, with the
+// live order slip beside them: as products go into the basket, the exact WhatsApp message is
+// written here. Below, the two ends of the route as one wide diptych.
+import { FEATURED, SITE } from '../../config';
+import { t } from '../../i18n/ui';
+import { foundPicture } from '../../lib/catalog';
+import type { Lang } from '../../lib/types';
+import Img from '../Img.astro';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const s = t(lang);
+
+const route = [
+  { image: foundPicture(FEATURED.buyPicture), caption: s.routeFrom, position: '50% 42%' },
+  { image: foundPicture(FEATURED.bringPicture), caption: s.routeTo, position: '58% 50%' },
+];
+---
+<section class="process" aria-labelledby="process-title">
+  <header class="process__head" data-reveal-group>
+    <p class="eyebrow" data-reveal>{s.stepsTitle}</p>
+    <h2 class="process__line" id="process-title" data-lines>{s.processLine}</h2>
+  </header>
+
+  <div class="process__body">
+    <ol class="process__steps" data-reveal-group>
+      {s.steps.map((step, i) => (
+        <li class="pstep" data-reveal style={`--i:${i}`}>
+          <span class="pstep__n num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+          <h3 class="pstep__verb">{step.verb}</h3>
+          <p class="pstep__text">{step.text}</p>
+        </li>
+      ))}
+    </ol>
+
+    <aside class="process__aside" data-reveal-group>
+      <div class="slip process__slip" aria-live="polite" data-reveal>
+        <p class="slip__title">{s.slip.title}</p>
+        <p class="slip__text" data-slip-text data-empty-text={s.slip.empty}>{s.slip.empty}</p>
+        <div class="slip__actions">
+          <button type="button" class="btn btn--small" data-add-to-basket={FEATURED.heroReel[0]} data-slip-try>{s.slip.tryIt}</button>
+          <a class="btn btn--small" data-slip-send hidden href={`https://wa.me/${SITE.whatsapp}`} rel="noopener" target="_blank">{s.basket.send}</a>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="process__route" data-reveal-group>
+    {route.map((r, i) => (
+      <figure class="route">
+        <span class="pic route__pic" data-rise>
+          <Img image={r.image} alt={r.caption} sizes="(max-width: 760px) 100vw, 50vw" position={r.position} placeholder={false} />
+        </span>
+        <figcaption class="route__caption" data-reveal style={`--i:${i}`}>{r.caption}</figcaption>
+      </figure>
+    ))}
+  </div>
+</section>

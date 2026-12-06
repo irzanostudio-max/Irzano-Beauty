@@ -17,7 +17,7 @@ const featured = [...BRANDS].sort((a, b) => b.products.length - a.products.lengt
 <section class="band" aria-labelledby="brands-home-title">
   <header class="band__head" data-reveal-group>
     <div data-reveal>
-      <h2 class="band__title" id="brands-home-title">{s.home.brandsTitle}</h2>
+      <h2 class="band__title" id="brands-home-title" data-lines>{s.home.brandsTitle}</h2>
       <p class="band__lead">{s.home.brandsLead}</p>
     </div>
     <a class="band__link" href={localePath(lang, '/brands')} data-reveal style="--i:1">{s.home.brandsAll}</a>
