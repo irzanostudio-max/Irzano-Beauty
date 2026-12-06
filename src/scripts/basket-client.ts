@@ -177,12 +177,14 @@ function commit(next: BasketLine[]): void {
 }
 
 function flashAdded(button: HTMLElement): void {
-  const original = button.dataset.label ?? button.textContent ?? '';
-  button.dataset.label = original;
-  button.textContent = strings.added;
+  // Change only the label element when there is one, so an icon beside it survives the swap.
+  const target = button.querySelector<HTMLElement>('[data-flash]') ?? button;
+  const original = target.dataset.label ?? target.textContent ?? '';
+  target.dataset.label = original;
+  target.textContent = strings.added;
   button.classList.add('is-added');
   window.setTimeout(() => {
-    button.textContent = original;
+    target.textContent = original;
     button.classList.remove('is-added');
   }, ADDED_FEEDBACK_MS);
 }

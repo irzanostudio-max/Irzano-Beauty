@@ -1,0 +1,49 @@
+---
+import { localePath, t } from '../i18n/ui';
+import { brandCard, categoryLabel, type Brand } from '../lib/catalog';
+import { priceBar } from '../lib/brand';
+import { formatRange } from '../lib/price';
+import type { Lang } from '../lib/types';
+import Img from './Img.astro';
+
+interface Props {
+  brand: Brand;
+  lang: Lang;
+  sizes?: string;
+}
+
+const { brand, lang, sizes = '(max-width: 760px) 50vw, (max-width: 1100px) 33vw, 25vw' } = Astro.props;
+const s = t(lang);
+const { hero, count, inBaku } = brandCard(brand);
+const price = formatRange(brand.price);
+const bar = brand.price ? priceBar(brand.price.min, brand.price.max) : null;
+const cats = brand.categories.map((c) => categoryLabel(c, lang));
+---
+<a
+  class="bcard"
+  href={localePath(lang, `/brand/${brand.slug}`)}
+  data-morph
+  data-morph-root
+  data-brand-card
+  data-category={brand.mainCategory}
+  aria-label={s.brandsPage.view(brand.name)}
+>
+  <span class="pic bcard__pic">
+    {hero && <Img image={hero} alt="" sizes={sizes} placeholder={false} />}
+    {inBaku > 0 && <span class="bcard__flag">{s.brandsPage.inBaku}</span>}
+    <span class="bcard__go" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" /></svg>
+    </span>
+  </span>
+  <span class="bcard__body">
+    <span class="bcard__name">{brand.name}</span>
+    <span class="bcard__meta">
+      <span class="bcard__count">{s.brands.products(count)}</span>
+      <span class={`bcard__price num${price ? '' : ' bcard__price--ask'}`}>{price ?? s.brands.onRequest}</span>
+    </span>
+    {bar && (
+      <span class="bcard__bar" aria-hidden="true"><span style={`left:${bar.left}%;width:${bar.width}%`}></span></span>
+    )}
+    <span class="bcard__cats">{cats.join(' · ')}</span>
+  </span>
+</a>

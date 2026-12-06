@@ -1,0 +1,19 @@
+---
+import { t } from '../../i18n/ui';
+import type { Lang } from '../../lib/types';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const s = t(lang);
+---
+<section class="stats" aria-label={s.home.statsTitle} data-reveal-group>
+  {s.home.stats.map((stat, i) => (
+    <div class="stat" data-reveal style={`--i:${i}`}>
+      <span class="stat__value num">{stat.value}</span>
+      <span class="stat__label">{stat.label}</span>
+    </div>
+  ))}
+</section>

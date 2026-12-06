@@ -7,6 +7,11 @@ dist/
 .env.*
 !.env.example
 
+# Local database and uploaded media (dev); production uses Turso + object storage
+local.db
+local.db-*
+public/uploads/
+
 # Design-skill working files (screenshots, inspector runs)
 .taste-skill/inspect/
 .taste-skill/before/
@@ -17,3 +22,9 @@ dist/
 !public/media/
 !public/media/**
 !assets/*.jpg
+
+# ...but admin-uploaded media (public/media/u/**) is runtime data, never committed.
+public/media/u/
+
+# Generated vault-export artifacts
+exports/

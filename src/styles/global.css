@@ -259,15 +259,28 @@ h1, h2, h3, h4 {
 .card__meta { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .card__price { font-weight: 500; }
 .card__price--ask { font-weight: 400; color: var(--muted); }
-.card__flag { font-size: var(--step-small); font-weight: 500; }
-.card__add {
-  position: relative; z-index: 2; justify-self: start;
-  padding: 0; border: 0; background: none; cursor: pointer;
-  font-size: var(--step-small); font-weight: 500; text-decoration: underline; text-underline-offset: 0.25em;
-  min-height: 32px;
+/* In-Baku marker, on the image like the brand cards. */
+.card__baku {
+  position: absolute; top: 12px; left: 12px; z-index: 2;
+  padding: 5px 11px; background: var(--accent); color: var(--accent-ink);
+  font-size: var(--step-small); font-weight: 500; line-height: 1;
 }
-.card__add:hover { text-underline-offset: 0.4em; }
-.card__add.is-added { text-decoration: none; }
+/* Quick-add: a bar that rises from the foot of the image on hover or focus; above the card's own link. */
+.card__quick {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 16px; border: 0; cursor: pointer;
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-text); font-size: var(--step-small); font-weight: 500; line-height: 1;
+}
+.card__quick svg { transition: transform 200ms var(--ease-out); }
+.card__quick:hover svg { transform: rotate(90deg); }
+.card__quick.is-added { background: var(--accent); color: var(--accent-ink); }
+@media (hover: hover) and (pointer: fine) {
+  .card__quick { transform: translateY(100%); opacity: 0; transition: transform 380ms var(--ease-out), opacity 300ms ease, background-color 200ms ease; }
+  .card:hover .card__quick, .card:focus-within .card__quick { transform: none; opacity: 1; }
+}
+.card__quick:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
 
 .grid-products {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));

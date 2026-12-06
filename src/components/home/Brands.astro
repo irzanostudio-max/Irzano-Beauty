@@ -1,0 +1,30 @@
+---
+import { localePath, t } from '../../i18n/ui';
+import { BRANDS } from '../../lib/catalog';
+import type { Lang } from '../../lib/types';
+import BrandCard from '../BrandCard.astro';
+
+interface Props {
+  lang: Lang;
+  /** How many brand cards to show. */
+  limit?: number;
+}
+
+const { lang, limit = 8 } = Astro.props;
+const s = t(lang);
+const featured = [...BRANDS].sort((a, b) => b.products.length - a.products.length).slice(0, limit);
+---
+<section class="band" aria-labelledby="brands-home-title">
+  <header class="band__head" data-reveal-group>
+    <div data-reveal>
+      <h2 class="band__title" id="brands-home-title">{s.home.brandsTitle}</h2>
+      <p class="band__lead">{s.home.brandsLead}</p>
+    </div>
+    <a class="band__link" href={localePath(lang, '/brands')} data-reveal style="--i:1">{s.home.brandsAll}</a>
+  </header>
+  <div class="grid-brands" data-reveal-group>
+    {featured.map((brand, i) => (
+      <div data-reveal style={`--i:${Math.min(i, 4)}`}><BrandCard brand={brand} lang={lang} sizes="(max-width: 760px) 50vw, (max-width: 1100px) 33vw, 22vw" /></div>
+    ))}
+  </div>
+</section>

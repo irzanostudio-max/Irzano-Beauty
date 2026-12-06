@@ -52,6 +52,23 @@ function sampleColours(rgb) {
   return { color: toHex(sr / n, sg / n, sb / n), dark: toHex(darkest.r, darkest.g, darkest.b) };
 }
 
+/**
+ * How busy a picture is (0..1): the average brightness change between neighbouring pixels of a 64x64
+ * grayscale. Text-heavy infographic covers score high; clean product shots on calm grounds score low.
+ * @param {Buffer} g raw grayscale bytes
+ */
+function busyness(g, w, h) {
+  let sum = 0, n = 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (x + 1 < w) { sum += Math.abs(g[i] - g[i + 1]); n++; }
+      if (y + 1 < h) { sum += Math.abs(g[i] - g[i + w]); n++; }
+    }
+  }
+  return n ? Math.round((sum / n / 255) * 1000) / 1000 : 0;
+}
+
 /** Smallest share of a picture a trim may keep; letterboxed phone screenshots are often half black bars. */
 const MIN_KEPT_AFTER_TRIM = 0.25;
 
@@ -106,7 +123,8 @@ async function processImage(input, outBase, { clean = true, widths: targetWidths
     await base.clone().resize({ width: w }).webp({ quality: QUALITY }).toFile(path.join(MEDIA_OUT, `${outBase}-${w}.webp`));
   }
   const small = await base.clone().resize(32, 32, { fit: 'fill' }).removeAlpha().raw().toBuffer();
-  const entry = { kind: 'image', base: outBase, w: crop.width, h: crop.height, widths, ...sampleColours(small) };
+  const gray = await base.clone().resize(64, 64, { fit: 'fill' }).greyscale().raw().toBuffer();
+  const entry = { kind: 'image', base: outBase, w: crop.width, h: crop.height, widths, ...sampleColours(small), busy: busyness(gray, 64, 64) };
   await writeFile(metaFile, JSON.stringify({ ...entry, source }));
   return entry;
 }

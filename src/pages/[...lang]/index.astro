@@ -1,12 +1,14 @@
 ---
 import '../../styles/home.css';
+import '../../styles/cards.css';
 import AccordionSlider from '../../components/AccordionSlider.astro';
-import BrandLineup from '../../components/BrandLineup.astro';
 import About from '../../components/home/About.astro';
+import Brands from '../../components/home/Brands.astro';
+import Categories from '../../components/home/Categories.astro';
 import Closing from '../../components/home/Closing.astro';
 import Hero from '../../components/home/Hero.astro';
 import InBaku from '../../components/home/InBaku.astro';
-import Showcase from '../../components/home/Showcase.astro';
+import Stats from '../../components/home/Stats.astro';
 import Steps from '../../components/home/Steps.astro';
 import { FEATURED, SITE } from '../../config';
 import { t } from '../../i18n/ui';
@@ -38,11 +40,12 @@ const store = {
 ---
 <Base lang={lang} tallFooter credits={credits} image={ogImage ? imageSrc(ogImage, 1200) : undefined} jsonLd={[store]}>
   <Hero lang={lang} />
+  <Stats lang={lang} />
   <AccordionSlider lang={lang} id="new-in" title={s.slider.newTitle} lead={s.slider.newLead} products={newIn} />
-  <Showcase lang={lang} />
-  <Steps lang={lang} />
-  <BrandLineup lang={lang} />
+  <Categories lang={lang} />
+  <Brands lang={lang} />
   <InBaku lang={lang} />
+  <Steps lang={lang} />
   <About lang={lang} />
   <Closing lang={lang} />
 </Base>

@@ -1,6 +1,7 @@
 import catalogData from '../data/catalog.json';
 import foundData from '../data/found.json';
 import { CATEGORY_LABELS, GUIDE_TITLES, label } from '../i18n/ui';
+import { pickCleanest } from './brand';
 import { priceRange, type PriceRange } from './price';
 import { brandName, cleanName, productSlug, slugify } from './text';
 import type { ImageMedia, Lang, Product, RawItem } from './types';
@@ -132,4 +133,39 @@ export function images(product: Product): ImageMedia[] {
 
 export function coverImage(product: Product): ImageMedia | null {
   return images(product)[0] ?? null;
+}
+
+export interface BrandCardData {
+  readonly brand: Brand;
+  readonly hero: ImageMedia | null;
+  readonly count: number;
+  readonly inBaku: number;
+}
+
+const MIN_HERO_WIDTH = 400;
+
+/** The single cleanest product photograph across a set of products, to front a brand or category. */
+export function cleanestImage(products: readonly Product[]): ImageMedia | null {
+  const candidates = products.flatMap((p, index) =>
+    images(p)
+      .filter((img) => img.w >= MIN_HERO_WIDTH)
+      .map((img) => ({ img, priced: p.priceMin !== null, busy: img.busy, area: img.w * img.h, index })),
+  );
+  return pickCleanest(candidates)?.img ?? null;
+}
+
+/** A representative photograph and the product count for a category card. */
+export function categoryCard(category: string): { hero: ImageMedia | null; count: number } {
+  const products = PRODUCTS.filter((p) => p.category === category);
+  return { hero: cleanestImage(products), count: products.length };
+}
+
+/** Everything a brand card shows, with the cleanest product photograph fronting it. */
+export function brandCard(brand: Brand): BrandCardData {
+  return {
+    brand,
+    hero: cleanestImage(brand.products),
+    count: brand.products.length,
+    inBaku: brand.products.reduce((n, p) => n + (p.inStockBaku ? 1 : 0), 0),
+  };
 }

@@ -28,6 +28,24 @@ On the exFAT drive this vault lives on, `npm` works as is (no symlinks needed).
 2. Set `SITE_URL` once the domain is known; it adds canonical and hreflang links and absolute URLs in the
    structured data.
 
+## Database & admin (Phase 1)
+
+The site is **hybrid**: the public catalogue, product, brand and guide pages stay prerendered (static, fast),
+while `/admin`, `/api/*`, `/checkout` and `/track` run on a Node server (`@astrojs/node`, `output: 'static'`
+with `prerender = false` per server route).
+
+- **Database: Turso (libSQL) with Drizzle ORM.** Local dev uses a local SQLite file (`file:local.db`) — the same
+  engine as Turso, so there are no surprises in production. Set `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` in
+  `.env` to point at a cloud Turso database; no code change is needed.
+- **Seed once:** `npm run db:seed` creates the schema and imports the 176 products + 13 guides from
+  `src/data/catalog.json`, plus default settings and the two admin accounts. It is idempotent.
+- **Admin:** `/admin` (sign in at `/admin/login`). Two roles — `owner` (Baku) sees everything; `denmark_partner`
+  (Denmark) sees products and orders only. Passwords are scrypt-hashed; sessions are HTTP-only cookies with a
+  login lockout. Set `ADMIN_OWNER_PASSWORD` / `ADMIN_PARTNER_PASSWORD` before seeding, or use the printed ones.
+
+The local database and `public/uploads/` are gitignored. Turso holds the data in production; uploaded media will
+use object storage (S3/R2/Vercel Blob) via the storage provider added in Phase 2.
+
 ## Updating from the vault
 
 The site does not read the vault at build time. `npm run sync` copies what it needs:

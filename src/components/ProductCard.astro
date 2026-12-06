@@ -39,12 +39,15 @@ const second = images(product)[1];
     {second && (
       <img class="card__alt" alt="" aria-hidden="true" data-src={imageSrc(second, 640)} width={second.w} height={second.h} decoding="async" />
     )}
+    {product.inStockBaku && <span class="card__baku">{s.product.inBaku}</span>}
+    <button type="button" class="card__quick" data-add-to-basket={product.id} aria-label={`${s.product.add}: ${product.brand} ${name}`}>
+      <span class="card__quick-label" data-flash>{s.product.add}</span>
+      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" /></svg>
+    </button>
   </div>
   <p class="card__brand">{product.brand}</p>
   <h3 class="card__name"><a href={localePath(lang, `/product/${product.slug}`)} data-morph>{name}</a></h3>
   <div class="card__meta">
     {price ? <p class="card__price num">{price}</p> : <p class="card__price card__price--ask">{s.product.priceOnRequest}</p>}
-    {product.inStockBaku && <p class="card__flag">{s.product.inBaku}</p>}
   </div>
-  <button type="button" class="card__add" data-add-to-basket={product.id}>{s.product.add}</button>
 </article>

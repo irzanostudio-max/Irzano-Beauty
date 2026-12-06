@@ -1,0 +1,28 @@
+---
+import type { AdminUser } from '../../lib/admin-auth';
+
+interface Props {
+  user: AdminUser;
+  back?: { href: string; label: string };
+}
+
+const { user, back } = Astro.props;
+const roleLabel = user.role === 'owner' ? 'Sahib' : 'Partnyor';
+---
+<div class="admin">
+  <header class="admin__bar">
+    <a class="admin__brand" href="/admin">Irzano Admin</a>
+    <div class="admin__who">
+      <span>{user.name}</span>
+      <span class="admin__role">{roleLabel}</span>
+      <form method="POST" action="/api/admin/auth">
+        <input type="hidden" name="action" value="logout" />
+        <button type="submit" class="admin__logout">Çıxış</button>
+      </form>
+    </div>
+  </header>
+  <main class="admin__main">
+    {back && <a class="admin__back" href={back.href}>← {back.label}</a>}
+    <slot />
+  </main>
+</div>

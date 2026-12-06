@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { contrastRatio, imageSrc, imageSrcset, inkOn } from './media';
 import type { ImageMedia } from './types';
 
-const image: ImageMedia = { kind: 'image', base: 'p/X/1', w: 1226, h: 1300, widths: [640, 1226], color: '#888888', dark: '#222222' };
+const image: ImageMedia = { kind: 'image', base: 'p/X/1', w: 1226, h: 1300, widths: [640, 1226], color: '#888888', dark: '#222222', busy: 0.03 };
 
 describe('image urls', () => {
   test('picks the smallest stored width that covers the wanted width', () => {

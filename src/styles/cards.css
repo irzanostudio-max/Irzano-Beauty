@@ -1,0 +1,130 @@
+/* Premium card system: brand cards, category cards, the stats band. Olive on bone, square corners,
+   one quiet move per card (image zoom + an arrow that slides in). No rules, gradients or shadows at rest. */
+
+/* ---------- Brand card ---------- */
+
+.bcard {
+  display: grid; gap: 16px; align-content: start;
+  text-decoration: none; color: var(--ink);
+}
+.bcard__pic {
+  position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden;
+  background: var(--surface);
+}
+.bcard__pic img { width: 100%; height: 100%; object-fit: cover; transition: transform 900ms var(--ease-out); }
+.bcard:hover .bcard__pic img, .bcard:focus-visible .bcard__pic img { transform: scale(1.045); }
+.bcard__flag {
+  position: absolute; top: 14px; left: 14px;
+  padding: 6px 12px; background: var(--accent); color: var(--accent-ink);
+  font-size: var(--step-small); font-weight: 500; line-height: 1;
+}
+.bcard__go {
+  position: absolute; right: 14px; bottom: 14px;
+  display: grid; place-items: center; width: 44px; height: 44px;
+  background: var(--bg); color: var(--ink);
+  opacity: 0; transform: translateY(8px);
+  transition: opacity 320ms var(--ease-out), transform 320ms var(--ease-out);
+}
+.bcard:hover .bcard__go, .bcard:focus-visible .bcard__go { opacity: 1; transform: none; }
+.bcard__body { display: grid; gap: 10px; }
+.bcard__name {
+  font-family: var(--font-display); font-optical-sizing: auto; font-weight: 500;
+  font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem); line-height: 1.05; letter-spacing: -0.015em;
+}
+.bcard__meta { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: var(--step-small); }
+.bcard__count { color: var(--muted); }
+.bcard__price { font-weight: 500; }
+.bcard__price--ask { font-weight: 400; color: var(--muted); }
+/* The price-range bar: where this brand sits within 35–365 AZN. */
+.bcard__bar { position: relative; height: 3px; background: var(--surface); overflow: hidden; }
+.bcard__bar > span { position: absolute; top: 0; bottom: 0; background: var(--accent); min-width: 6px; }
+.bcard__cats { font-size: var(--step-small); color: var(--muted); line-height: 1.4; }
+.bcard:focus-visible { outline: none; }
+.bcard:focus-visible .bcard__pic { outline: 3px solid var(--ink); outline-offset: -3px; }
+.bcard:focus-visible .bcard__name { text-decoration: underline; text-underline-offset: 0.18em; }
+
+.grid-brands {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 56px var(--gutter);
+}
+.grid-brands .bcard { content-visibility: auto; contain-intrinsic-size: auto 480px; }
+@media (max-width: 1100px) { .grid-brands { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .grid-brands { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 12px; } }
+
+/* ---------- Category card ---------- */
+
+.catgrid {
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--gutter);
+}
+.catgrid--wide { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ccard {
+  position: relative; display: flex; flex-direction: column; justify-content: flex-end;
+  aspect-ratio: 3 / 4; overflow: hidden; padding: 22px;
+  text-decoration: none; color: var(--bg); background: var(--deep);
+}
+.ccard img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  filter: brightness(0.74); transition: transform 1000ms var(--ease-out), filter 500ms ease;
+}
+.ccard:hover img, .ccard:focus-visible img { transform: scale(1.06); filter: brightness(0.64); }
+.ccard__scrim { position: absolute; inset: 0; background: linear-gradient(to top, rgba(12, 14, 6, 0.72), rgba(12, 14, 6, 0) 62%); } /* taste-skill-ignore: neutral scrim under text on a photo */
+.ccard__name {
+  position: relative; font-family: var(--font-display); font-optical-sizing: auto; font-weight: 500;
+  font-size: clamp(1.125rem, 0.9rem + 0.9vw, 1.6rem); line-height: 1.05; letter-spacing: -0.015em;
+}
+.ccard__count { position: relative; margin-top: 6px; font-size: var(--step-small); opacity: 0.86; }
+.ccard:focus-visible { outline: 3px solid var(--bg); outline-offset: -3px; }
+
+@media (max-width: 900px) {
+  .catgrid, .catgrid--wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ccard { aspect-ratio: 4 / 3; }
+}
+
+/* ---------- Stats band ---------- */
+
+.stats {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gutter);
+  padding: clamp(40px, 5vw, 72px) var(--margin);
+  background: var(--field-1); color: var(--field-1-ink);
+}
+.stat { display: grid; gap: 6px; }
+.stat__value {
+  font-family: var(--font-display); font-optical-sizing: auto; font-weight: 500;
+  font-size: clamp(2.5rem, 1.5rem + 3vw, 4.25rem); line-height: 0.95; letter-spacing: -0.02em;
+}
+.stat__label { font-size: var(--step-small); opacity: 0.84; max-width: 18ch; }
+@media (max-width: 760px) {
+  .stats { grid-template-columns: repeat(2, 1fr); gap: 32px var(--gutter); }
+}
+
+/* ---------- Section heading shared by the new blocks ---------- */
+
+.band { padding: var(--section) var(--margin); }
+.band--tight { padding-block: clamp(56px, 7vw, 112px); }
+.band__head {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
+  margin-bottom: clamp(32px, 4vw, 64px);
+}
+.band__title {
+  font-family: var(--font-display); font-weight: 500; letter-spacing: -0.015em;
+  font-size: var(--step-head); line-height: 1; max-width: 16ch;
+}
+.band__lead { color: var(--muted); max-width: 42ch; margin-top: 14px; }
+.band__link { flex: none; font-weight: 500; text-decoration: underline; text-underline-offset: 0.22em; white-space: nowrap; }
+.band__link:hover { text-underline-offset: 0.36em; }
+@media (max-width: 640px) {
+  .band__head { flex-direction: column; align-items: flex-start; gap: 14px; }
+}
+
+/* ---------- Brand filter bar ---------- */
+
+.catfilter { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-bottom: clamp(32px, 4vw, 56px); }
+.catfilter button {
+  padding: 10px 18px; border: 0; cursor: pointer;
+  background: var(--surface); color: var(--muted);
+  font-family: var(--font-text); font-size: var(--step-small); font-weight: 500; line-height: 1;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+.catfilter button:hover { color: var(--ink); }
+.catfilter button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
+.bcard[hidden] { display: none; }

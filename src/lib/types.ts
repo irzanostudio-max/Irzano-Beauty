@@ -14,6 +14,8 @@ export interface ImageMedia {
   readonly color: string;
   /** The darkest large tone of the picture, used for colour fields. */
   readonly dark: string;
+  /** How text-heavy the picture is, 0..1; low means a clean product shot (see sync-catalog.mjs). */
+  readonly busy: number;
 }
 
 export interface VideoMedia {

@@ -1,0 +1,47 @@
+---
+import AdminShell from '../../../components/admin/AdminShell.astro';
+import ProductForm from '../../../components/admin/ProductForm.astro';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { validateProductInput, type ProductInput } from '../../../lib/product-input';
+import { createProduct } from '../../../lib/product-write';
+
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/admin/login');
+
+let errors: Record<string, string> = {};
+let values: Record<string, string> = {};
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const get = (k: string) => String(form.get(k) ?? '');
+  const raw: ProductInput = {
+    name: get('name'), brandKey: get('brandKey'), category: get('category'), subcategory: get('subcategory'),
+    priceInput: get('priceInput'), costEur: get('costEur'), costDkk: get('costDkk'), weightGrams: get('weightGrams'),
+    sourceCountry: get('sourceCountry'), cargoClass: get('cargoClass'), fulfillmentMode: get('fulfillmentMode'),
+    bakuStockQty: get('bakuStockQty'), safety: get('safety'),
+  };
+  const status = get('status') === 'draft' ? 'draft' : 'published';
+  const result = validateProductInput(raw);
+  if (result.ok) {
+    const id = await createProduct(result.value, status, user.id);
+    return Astro.redirect(`/admin/products/${id}?saved=1`);
+  }
+  errors = result.errors;
+  // Re-render the form with the submitted strings (all fields are strings from the form).
+  values = {
+    name: get('name'), brandKey: get('brandKey'), category: get('category'), subcategory: get('subcategory'),
+    priceInput: get('priceInput'), costEur: get('costEur'), costDkk: get('costDkk'), weightGrams: get('weightGrams'),
+    sourceCountry: get('sourceCountry'), cargoClass: get('cargoClass'), fulfillmentMode: get('fulfillmentMode'),
+    bakuStockQty: get('bakuStockQty'), safety: get('safety'),
+  };
+}
+---
+<AdminLayout title="Yeni məhsul">
+  <AdminShell user={user} back={{ href: '/admin/products', label: 'Məhsullar' }}>
+    <h1 class="admin__title">Yeni məhsul</h1>
+    <p class="admin__lead">Əsas məlumatları daxil edin. Foto və AI təsviri növbəti addımda.</p>
+    <ProductForm action="/admin/products/new" values={values} errors={errors} submitLabel="Yarat" />
+  </AdminShell>
+</AdminLayout>
