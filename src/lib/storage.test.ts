@@ -8,6 +8,7 @@ const dirs: string[] = [];
 afterEach(async () => {
   setStorage(null);
   delete process.env.STORAGE_DRIVER;
+  delete process.env.VERCEL;
   await Promise.all(dirs.splice(0).map((d) => rm(d, { recursive: true, force: true })));
 });
 
@@ -57,5 +58,10 @@ describe('getStorage', () => {
   test('fails loudly for an unwired cloud driver', () => {
     process.env.STORAGE_DRIVER = 's3';
     expect(() => getStorage()).toThrow(/not wired/);
+  });
+
+  test('refuses local disk storage on Vercel, whose filesystem is read-only', () => {
+    process.env.VERCEL = '1';
+    expect(() => getStorage()).toThrow(/read-only/);
   });
 });

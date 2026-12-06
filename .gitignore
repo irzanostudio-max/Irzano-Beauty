@@ -28,3 +28,6 @@ public/media/u/
 
 # Generated vault-export artifacts
 exports/
+
+# Vercel build output
+.vercel/

@@ -52,7 +52,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const files = form.getAll('file').filter((f): f is File => f instanceof File && f.size > 0);
   if (files.length === 0) return json({ success: false, error: 'no files' }, 400);
 
-  const storage = getStorage();
+  let storage: ReturnType<typeof getStorage>;
+  try {
+    storage = getStorage();
+  } catch (err) {
+    return json({ success: false, error: err instanceof Error ? err.message : 'storage unavailable' }, 503);
+  }
   const saved: unknown[] = [];
   for (const file of files) {
     if (!isAllowedType(file.type)) {
@@ -95,7 +100,12 @@ export const DELETE: APIRoute = async ({ request, locals }) => {
   // Remove the bytes first (best-effort), then the row.
   if (row.base) {
     const widths = JSON.parse(row.widthsJson || '[]') as number[];
-    const storage = getStorage();
+    let storage: ReturnType<typeof getStorage>;
+    try {
+      storage = getStorage();
+    } catch (err) {
+      return json({ success: false, error: err instanceof Error ? err.message : 'storage unavailable' }, 503);
+    }
     await Promise.all(widths.map((w) => storage.del(derivativeKey(row.base as string, w))));
   }
   await deleteProductMedia(mediaId);

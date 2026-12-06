@@ -55,6 +55,13 @@ export function getStorage(): StorageProvider {
   if (cached) return cached;
   const driver = (process.env.STORAGE_DRIVER ?? 'local').toLowerCase();
   if (driver === 'local') {
+    // Vercel functions run on a read-only filesystem, so writing uploads to disk would crash mid-request.
+    if (process.env.VERCEL) {
+      throw new Error(
+        'Local media storage is unavailable on Vercel (read-only filesystem). ' +
+          'Wire an object-storage driver (e.g. @vercel/blob) and set STORAGE_DRIVER before uploading.',
+      );
+    }
     cached = new LocalStorageProvider();
     return cached;
   }

@@ -13,8 +13,7 @@ No database, no server, no checkout: the site is plain files and can be hosted a
 ```bash
 npm install
 npm run dev        # http://localhost:4321
-npm run build      # writes dist/
-npm run preview    # serves dist/ at http://localhost:4321
+npm run build      # writes .vercel/output (needs Linux or NTFS; see Deploy)
 npm test           # unit tests (basket, prices, slugs, media)
 npm run check      # TypeScript and Astro diagnostics
 ```
@@ -31,8 +30,8 @@ On the exFAT drive this vault lives on, `npm` works as is (no symlinks needed).
 ## Database & admin (Phase 1)
 
 The site is **hybrid**: the public catalogue, product, brand and guide pages stay prerendered (static, fast),
-while `/admin`, `/api/*`, `/checkout` and `/track` run on a Node server (`@astrojs/node`, `output: 'static'`
-with `prerender = false` per server route).
+while `/admin`, `/api/*`, `/checkout` and `/track` run as Vercel serverless functions (`@astrojs/vercel`,
+`output: 'static'` with `prerender = false` per server route).
 
 - **Database: Turso (libSQL) with Drizzle ORM.** Local dev uses a local SQLite file (`file:local.db`) — the same
   engine as Turso, so there are no surprises in production. Set `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN` in
@@ -62,8 +61,21 @@ from the repository alone. The vault's root `.gitignore` excludes all images; th
 
 ## Deploy
 
-Any static host. On Vercel or Netlify, import the GitHub repository: the site is at the repository root,
-build command `npm run build`, output directory `dist`. No environment variables are required.
+Vercel. Import the GitHub repository (Framework Preset: Astro, Root Directory: `./`, defaults for build and
+output) and add these Environment Variables before the first deploy:
+
+| Variable | Needed for |
+| --- | --- |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Admin, orders, checkout (without them the app falls back to a local file, which does not exist on Vercel) |
+| `ANTHROPIC_API_KEY` | AI description studio (optional; the button reports "not configured" without it) |
+| `SITE_URL` | Canonical and hreflang links (optional, once the domain is known) |
+
+Seed the admin accounts once from your own machine (`npm run db:seed`, with the Turso variables in `.env`).
+`npm run preview` is not supported by the Vercel adapter; use `npm run dev` locally.
+
+**Not yet on Vercel:** admin image upload. Vercel's filesystem is read-only and request bodies are capped at
+4.5 MB, so uploads return a clear 503 until an object-storage driver (e.g. Vercel Blob) is wired in
+`src/lib/storage.ts`.
 
 ## Where things are
 
