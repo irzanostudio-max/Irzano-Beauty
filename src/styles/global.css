@@ -110,13 +110,13 @@ h1, h2, h3, h4 {
   font-family: var(--font-display);
   font-optical-sizing: auto;
   font-weight: 500;
-  line-height: 1;
+  line-height: 1.12;
   letter-spacing: var(--track-head);
   text-wrap: balance;
 }
 /* Tracking follows size, not tag: a heading set at lead size must not keep display tracking. */
 h1 { letter-spacing: var(--track-head); }
-h3, h4 { letter-spacing: var(--track-lead); line-height: 1.08; }
+h3, h4 { letter-spacing: var(--track-lead); line-height: 1.14; }
 
 /* ---------- Eyebrow: the small tracked label that heads a section ----------
    A rule, then the label. Used once per section, never twice in the same view. */
@@ -212,7 +212,7 @@ h3, h4 { letter-spacing: var(--track-lead); line-height: 1.08; }
   letter-spacing: var(--track-lead); line-height: 1;
   text-decoration: none; white-space: nowrap;
 }
-.site-header__nav { margin-left: auto; display: flex; align-items: center; gap: clamp(20px, 2.4vw, 34px); }
+.site-header__nav { margin-left: auto; display: flex; align-items: center; gap: clamp(14px, 1.8vw, 28px); }
 .site-header__nav > a {
   position: relative; text-decoration: none;
   font-size: var(--step-label); font-weight: 500;
@@ -297,7 +297,7 @@ h3, h4 { letter-spacing: var(--track-lead); line-height: 1.08; }
 
 .menu { display: none; }
 
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .site-header { gap: 12px; }
   .site-header__nav { display: none; }
   .menu { display: block; margin-left: auto; }
@@ -316,16 +316,16 @@ h3, h4 { letter-spacing: var(--track-lead); line-height: 1.08; }
   .menu__panel .lang a { font-family: var(--font-text); font-size: var(--step-body); }
 }
 
-/* ---------- Footer: invitation over a cropped name ---------- */
+/* ---------- Footer ---------- */
 
 .site-footer {
   position: relative; overflow: hidden;
-  min-height: 78svh;
+  min-height: 68svh;
   display: flex; flex-direction: column;
-  padding: clamp(56px, 8vw, 120px) var(--margin) 0;
+  padding: clamp(56px, 8vw, 120px) var(--margin) clamp(28px, 4vw, 48px);
   background: var(--field-1); color: var(--field-1-ink);
 }
-.site-footer--tall { min-height: 100svh; }
+.site-footer--tall { min-height: 82svh; }
 .site-footer__top {
   display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter);
   align-items: start;
@@ -344,12 +344,11 @@ h3, h4 { letter-spacing: var(--track-lead); line-height: 1.08; }
 .site-footer__legal a { color: inherit; }
 .site-footer__credits { max-width: 80ch; }
 .site-footer__wordmark {
-  margin: 0 0 0 -0.04em;
+  margin: 20px 0 0;
   font-family: var(--font-display); font-optical-sizing: auto; font-weight: 500;
-  font-size: var(--step-display); line-height: 0.8; letter-spacing: -0.035em;
+  font-size: clamp(2.1rem, 8.4vw, 7.2rem); line-height: 1.08; letter-spacing: -0.03em;
   white-space: nowrap;
-  transform: translateY(24%);
-  margin-bottom: -0.12em;
+  transform: none;
 }
 
 @media (max-width: 760px) {
@@ -358,10 +357,9 @@ h3, h4 { letter-spacing: var(--track-lead); line-height: 1.08; }
   .site-footer__invite .btn { width: 100%; }
   .site-footer__links { display: flex; flex-wrap: wrap; gap: 8px 20px; }
   .site-footer__wordmark {
-    font-size: clamp(2.35rem, 11.4vw, 3.6rem);
-    margin-left: 0;
-    transform: translateY(16%);
-    margin-bottom: -0.06em;
+    font-size: clamp(2rem, 10.6vw, 3.4rem);
+    margin: 16px 0 0;
+    transform: none;
   }
 }
 
@@ -392,7 +390,7 @@ h3, h4 { letter-spacing: var(--track-lead); line-height: 1.08; }
 .crumbs li + li::before { content: '/'; margin-right: 10px; color: var(--muted); }
 .crumbs a { text-decoration: none; color: var(--ink); }
 .crumbs a:hover { text-decoration: underline; }
-.crumbs [aria-current] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 36ch; }
+.crumbs [aria-current] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: min(36ch, 65vw); }
 .card__brand { font-size: var(--step-small); color: var(--muted); font-weight: 500; }
 .card__name {
   font-size: var(--step-body); line-height: 1.35;

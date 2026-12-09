@@ -36,7 +36,7 @@
 .bcard__body { display: grid; gap: 10px; }
 .bcard__name {
   font-family: var(--font-display); font-optical-sizing: auto; font-weight: 500;
-  font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem); line-height: 1.05; letter-spacing: -0.015em;
+  font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem); line-height: 1.14; letter-spacing: -0.015em;
 }
 .bcard__meta { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: var(--step-small); }
 .bcard__count { color: var(--muted); }
@@ -80,7 +80,7 @@
 .ccard__scrim { position: absolute; inset: 0; background: linear-gradient(to top, rgba(12, 14, 6, 0.78), rgba(12, 14, 6, 0.1) 70%); } /* Neutral scrim under card title */
 .ccard__name {
   position: relative; font-family: var(--font-display); font-optical-sizing: auto; font-weight: 500;
-  font-size: clamp(1.1875rem, 0.95rem + 0.85vw, 1.625rem); line-height: 1.04; letter-spacing: var(--track-lead);
+  font-size: clamp(1.1875rem, 0.95rem + 0.85vw, 1.625rem); line-height: 1.14; letter-spacing: var(--track-lead);
 }
 .ccard__count {
   position: relative; margin-top: 10px;
@@ -111,7 +111,7 @@
 .stat__value {
   font-family: var(--font-display); font-optical-sizing: auto; font-weight: 500;
   font-size: clamp(2.75rem, 1.6rem + 3.4vw, 4.75rem);
-  line-height: 0.9; letter-spacing: var(--track-display);
+  line-height: 1.06; letter-spacing: var(--track-display);
 }
 .stat__label {
   font-size: var(--step-label); font-weight: 500;
@@ -133,7 +133,7 @@
 }
 .band__title {
   font-family: var(--font-display); font-weight: 500; letter-spacing: var(--track-head);
-  font-size: var(--step-head); line-height: 1; max-width: 16ch;
+  font-size: var(--step-head); line-height: 1.12; max-width: 16ch;
 }
 .band__lead { color: var(--ink-soft); max-width: 42ch; margin-top: 16px; }
 .band__link { flex: none; font-weight: 500; text-decoration: underline; text-underline-offset: 0.22em; white-space: nowrap; }
