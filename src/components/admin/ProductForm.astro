@@ -1,0 +1,126 @@
+---
+import { CARGO_CLASSES, FULFILLMENT_MODES, PRODUCT_CATEGORIES, SOURCE_COUNTRIES } from '../../lib/product-input';
+import { categoryLabel } from '../../lib/catalog';
+
+/** Form values as strings, numbers or nulls — from the DB row or the re-rendered submission. */
+type Values = Record<string, string | number | null | undefined>;
+
+interface Props {
+  action: string;
+  values?: Values;
+  errors?: Record<string, string>;
+  submitLabel?: string;
+  /** Owner only. Without it the cost fields are never rendered, so their values never leave the server. */
+  canEditCost: boolean;
+}
+
+const { action, values = {}, errors = {}, submitLabel = 'Yadda saxla', canEditCost } = Astro.props;
+const CARGO_LABEL: Record<string, string> = {
+  standard_cosmetics_bags: 'Kosmetika / quru məhsullar (Aser, Colibri, Expargo, Postlink · 5–10 gün)',
+  supplements_vitamins: 'Vitamin / BFMQƏ (Aser, Colibri, Expargo, Postlink · 7–14 gün)',
+  perfume_aerosol_liquid: 'Ətir / sprey / maye (Aser, Colibri, Expargo · ayda 1 dəfə xüsusi reys)',
+};
+const COUNTRY_LABEL: Record<string, string> = {
+  DK: 'Danimarka (Aİ → Almaniya anbarı)',
+  DE: 'Almaniya (Aİ → Almaniya anbarı)',
+  GB: 'Böyük Britaniya (UK anbarı — Almaniyaya yollamayın!)',
+  NO: 'Norveç (Qeyri-Aİ — MOMS/Zoll riski)',
+  CH: 'İsveçrə (Qeyri-Aİ — Zoll riski)',
+};
+const v = values;
+---
+<form class="studio" method="POST" action={action}>
+  <div class="studio__grid">
+    <label class="field field--wide">
+      <span>Məhsulun adı *</span>
+      <input type="text" name="name" value={v.name ?? ''} required />
+      {errors.name && <small class="field__err">{errors.name}</small>}
+    </label>
+
+    <label class="field">
+      <span>Brend *</span>
+      <input type="text" name="brandKey" value={v.brandKey ?? ''} required />
+      {errors.brandKey && <small class="field__err">{errors.brandKey}</small>}
+    </label>
+
+    <label class="field">
+      <span>Kateqoriya *</span>
+      <select name="category" required>
+        {PRODUCT_CATEGORIES.map((c) => <option value={c} selected={v.category === c}>{categoryLabel(c, 'az')}</option>)}
+      </select>
+      {errors.category && <small class="field__err">{errors.category}</small>}
+    </label>
+
+    <label class="field field--wide">
+      <span>Alt-kateqoriya</span>
+      <input type="text" name="subcategory" value={v.subcategory ?? ''} />
+    </label>
+
+    <label class="field">
+      <span>Satış qiyməti (AZN) — boş buraxsanız «Sorğu ilə»</span>
+      <input type="text" name="priceInput" value={v.priceInput ?? ''} placeholder="165 · 77-112 · Sorğu ilə" />
+    </label>
+
+    <label class="field">
+      <span>Çatdırılma</span>
+      <select name="fulfillmentMode">
+        {FULFILLMENT_MODES.map((m) => (
+          <option value={m} selected={(v.fulfillmentMode ?? 'europe_preorder') === m}>
+            {m === 'baku_stock' ? 'Bakıda stokda' : 'Avropadan sifarişlə'}
+          </option>
+        ))}
+      </select>
+      {errors.fulfillmentMode && <small class="field__err">{errors.fulfillmentMode}</small>}
+    </label>
+
+    <label class="field">
+      <span>Bakı stoku (sayı)</span>
+      <input type="number" name="bakuStockQty" min="0" value={v.bakuStockQty ?? 0} />
+      {errors.bakuStockQty && <small class="field__err">{errors.bakuStockQty}</small>}
+    </label>
+
+    <label class="field">
+      <span>Mənşə ölkəsi</span>
+      <select name="sourceCountry">
+        {SOURCE_COUNTRIES.map((c) => <option value={c} selected={(v.sourceCountry ?? 'DK') === c}>{COUNTRY_LABEL[c]}</option>)}
+      </select>
+    </label>
+
+    <label class="field field--wide">
+      <span>Cargo sinfi</span>
+      <select name="cargoClass">
+        {CARGO_CLASSES.map((c) => <option value={c} selected={(v.cargoClass ?? 'standard_cosmetics_bags') === c}>{CARGO_LABEL[c]}</option>)}
+      </select>
+    </label>
+
+    <label class="field">
+      <span>Çəki (qram)</span>
+      <input type="number" name="weightGrams" min="0" value={v.weightGrams ?? 0} />
+    </label>
+
+    {canEditCost && (
+      <>
+        <label class="field">
+          <span>Maya — EUR (yalnız sahib)</span>
+          <input type="text" name="costEur" value={v.costEur ?? ''} inputmode="decimal" />
+        </label>
+
+        <label class="field">
+          <span>Maya — DKK (yalnız sahib)</span>
+          <input type="text" name="costDkk" value={v.costDkk ?? ''} inputmode="decimal" />
+        </label>
+      </>
+    )}
+
+    <label class="field field--wide">
+      <span>Təhlükəsizlik qeydi (qida əlavələri üçün avtomatik əlavə olunur)</span>
+      <textarea name="safety">{v.safety ?? ''}</textarea>
+    </label>
+  </div>
+
+  <div class="studio__actions">
+    <button type="submit" name="status" value="published" class="btn">{submitLabel} və dərc et</button>
+    <button type="submit" name="status" value="draft" class="btn btn--ghost">Qaralama saxla</button>
+  </div>
+  <p class="notice">Foto yükləmə və «AI ilə Təkmilləşdir» (3 dildə təsvir) növbəti addımda əlavə olunur.</p>
+</form>

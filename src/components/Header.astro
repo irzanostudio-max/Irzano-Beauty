@@ -1,0 +1,43 @@
+---
+import { LANG_LABEL, localePath, stripLocale, t } from '../i18n/ui';
+import { LANGS, type Lang } from '../lib/types';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const s = t(lang);
+const here = stripLocale(Astro.url.pathname);
+const links = [
+  { href: '/catalog', label: s.nav.catalog },
+  { href: '/brands', label: s.nav.brands },
+  { href: '/guides', label: s.nav.guides },
+  { href: '/track', label: s.nav.track },
+];
+const isCurrent = (href: string) => here === href || here === `${href}/` || here.startsWith(`${href}/`);
+---
+<header class="site-header">
+  <a class="site-header__mark" href={localePath(lang, '/')} aria-label={`Irzano Beauty Studio, ${s.nav.home}`}>Irzano Beauty</a>
+
+  <nav class="site-header__nav" aria-label={s.nav.menu}>
+    {links.map((l) => <a href={localePath(lang, l.href)} aria-current={isCurrent(l.href) ? 'page' : undefined}>{l.label}</a>)}
+    <div class="lang" role="group" aria-label={s.nav.language}>
+      {LANGS.map((l) => <a href={localePath(l, here)} hreflang={l} lang={l} aria-current={l === lang ? 'true' : undefined}>{LANG_LABEL[l]}</a>)}
+    </div>
+  </nav>
+
+  <details class="menu">
+    <summary>{s.nav.menu}</summary>
+    <div class="menu__panel">
+      {links.map((l) => <a href={localePath(lang, l.href)}>{l.label}</a>)}
+      <div class="lang" role="group" aria-label={s.nav.language}>
+        {LANGS.map((l) => <a href={localePath(l, here)} hreflang={l} lang={l} aria-current={l === lang ? 'true' : undefined}>{LANG_LABEL[l]}</a>)}
+      </div>
+    </div>
+  </details>
+
+  <button type="button" class="btn btn--small basket-btn" data-basket-open aria-haspopup="dialog">
+    {s.nav.basket} <span class="basket-btn__count" data-basket-count>0</span>
+  </button>
+</header>

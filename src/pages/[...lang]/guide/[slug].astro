@@ -1,0 +1,28 @@
+---
+import '../../../styles/pages.css';
+import ProductDetail from '../../../components/ProductDetail.astro';
+import Base from '../../../layouts/Base.astro';
+import { coverImage, guideTitle } from '../../../lib/catalog';
+import { getLiveCatalog } from '../../../lib/live-catalog';
+import { imageSrc } from '../../../lib/media';
+import { resolveLang } from '../../../lib/routes';
+
+export const prerender = false;
+
+const lang = resolveLang(Astro.params.lang);
+const slug = Astro.params.slug ?? '';
+if (!lang || !slug) return new Response('Not found', { status: 404 });
+
+const live = await getLiveCatalog();
+const item = live.guideBySlug(slug);
+if (!item) return new Response('Not found', { status: 404 });
+
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+
+const title = guideTitle(item, lang);
+const cover = coverImage(item);
+const summary = item.summary[lang] || item.summary.az;
+---
+<Base lang={lang} title={title} description={summary.slice(0, 158)} image={cover ? imageSrc(cover, 1200) : undefined}>
+  <ProductDetail item={item} lang={lang} title={title} buyable={false} />
+</Base>

@@ -1,0 +1,57 @@
+---
+import '../../styles/home.css';
+import '../../styles/cards.css';
+import AccordionSlider from '../../components/AccordionSlider.astro';
+import About from '../../components/home/About.astro';
+import Brands from '../../components/home/Brands.astro';
+import Categories from '../../components/home/Categories.astro';
+import Closing from '../../components/home/Closing.astro';
+import Hero from '../../components/home/Hero.astro';
+import InBaku from '../../components/home/InBaku.astro';
+import Stats from '../../components/home/Stats.astro';
+import Process from '../../components/home/Process.astro';
+import { FEATURED, SITE } from '../../config';
+import { t } from '../../i18n/ui';
+import Base from '../../layouts/Base.astro';
+import { coverImage, foundPicture, productById as staticProductById } from '../../lib/catalog';
+import { getLiveCatalog } from '../../lib/live-catalog';
+import { imageSrc } from '../../lib/media';
+import { resolveLang } from '../../lib/routes';
+
+export const prerender = false;
+
+const lang = resolveLang(Astro.params.lang);
+if (!lang) return new Response('Not found', { status: 404 });
+
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+
+const live = await getLiveCatalog();
+const s = t(lang);
+const credits = [foundPicture(FEATURED.buyPicture), foundPicture(FEATURED.bringPicture)];
+const heroLead = live.productById(FEATURED.heroReel[0]) ?? staticProductById(FEATURED.heroReel[0]);
+const ogImage = coverImage(heroLead);
+const newIn = FEATURED.newIn
+  .map((id) => live.productById(id) ?? staticProductById(id))
+  .filter((p) => p.type === 'product');
+
+const store = {
+  '@context': 'https://schema.org',
+  '@type': 'Store',
+  name: SITE.name,
+  address: { '@type': 'PostalAddress', addressLocality: 'Baku', addressCountry: 'AZ' },
+  telephone: `+${SITE.whatsapp}`,
+  sameAs: [`https://www.instagram.com/${SITE.instagram}/`],
+  ...(Astro.site ? { url: new URL('/', Astro.site).href } : {}),
+};
+---
+<Base lang={lang} tallFooter credits={credits} image={ogImage ? imageSrc(ogImage, 1200) : undefined} jsonLd={[store]}>
+  <Hero lang={lang} lookupById={(id) => live.productById(id)} />
+  <Stats lang={lang} productsCount={live.products.length} brandsCount={live.brands.length} guidesCount={live.guides.length} />
+  <AccordionSlider lang={lang} id="new-in" title={s.slider.newTitle} lead={s.slider.newLead} products={newIn} />
+  <Categories lang={lang} products={live.products} />
+  <Brands lang={lang} brands={live.brands} />
+  <InBaku lang={lang} inBaku={live.inBaku} />
+  <Process lang={lang} />
+  <About lang={lang} productsCount={live.products.length} brandsCount={live.brands.length} allGuides={live.guides} />
+  <Closing lang={lang} />
+</Base>

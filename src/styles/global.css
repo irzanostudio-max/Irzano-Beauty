@@ -1,0 +1,547 @@
+/* Irzano Beauty Studio: tokens, base, shared components.
+   Direction: the pinned poster. Palette: deep olive on warm porcelain, charcoal ink.
+   Type: EB Garamond over Inter -- the only two candidates that really carry Ə, ə and ₼. */
+
+/* Everything here sits in the base layer, so page styles win whatever order the bundler emits. */
+@layer base {
+
+:root {
+  /* Warm porcelain ground, charcoal ink, one olive that carries every action. Body text is
+     charcoal rather than olive: olive running text reads tinted and tires the eye, and the
+     olive earns its weight by appearing only where something can be done. */
+  --bg: #f8f6f1;
+  --surface: #f1eee7;
+  --ground: #ede9e0;
+  --ink: #20211e;
+  --muted: #6b6459;
+  --deep: #1f2608;
+  --accent: #303a27;
+  --accent-ink: #f8f6f1;
+  --field-1: #303a27;
+  --field-1-ink: #f8f6f1;
+  --stone: #a39a8a;
+
+  /* Only real tables and form fields draw a line; surfaces separate by a step in tone. */
+  --line: color-mix(in srgb, var(--ink) 16%, transparent);
+  --line-strong: color-mix(in srgb, var(--ink) 34%, transparent);
+  --ink-soft: var(--muted);
+
+  --font-display: 'EB Garamond Variable', 'EB Garamond', Georgia, 'Times New Roman', serif;
+  --font-text: 'Inter Variable', 'Inter', 'Helvetica Neue', Arial, sans-serif;
+
+  /* Five sizes, and nothing between them. Each carries its own tracking: an old-style face
+     wants far less tightening than a didone did, and Inter wants a little below its default. */
+  --step-small: clamp(0.8125rem, 0.79rem + 0.12vw, 0.875rem);
+  --step-body: clamp(1rem, 0.96rem + 0.2vw, 1.0625rem);
+  --step-lead: clamp(1.25rem, 1.02rem + 0.78vw, 1.75rem);
+  --step-head: clamp(2rem, 1.1rem + 3.1vw, 3.5rem);
+  --step-display: clamp(3.25rem, 9.5vw, 8rem);
+
+  /* The smallest thing on the page is still readable: 13px, sentence case, barely tracked. */
+  --step-label: 0.8125rem;
+  --track-label: 0.006em;
+
+  --track-small: 0.004em;
+  --track-body: -0.006em;
+  --track-lead: -0.012em;
+  --track-head: -0.018em;
+  --track-display: -0.024em;
+
+  --margin: clamp(16px, 2.2vw, 32px);
+  --gutter: 24px;
+  --section: clamp(96px, 10vw, 168px);
+  --header-h: 72px;
+  /* Four speeds and nothing between them. A press answers instantly, interface moves are
+     quick, and only a section entering is allowed longer — still under half a second. Motion
+     that takes a second reads as a website performing, not as a thing responding to you. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-soft: cubic-bezier(0.33, 1, 0.68, 1);
+  --dur-press: 120ms;
+  --dur-ui: 200ms;
+  --dur-move: 320ms;
+  --dur-enter: 440ms;
+  --stagger: 55ms;
+
+  color-scheme: light;
+}
+
+@media (max-width: 760px) {
+  :root { --header-h: 60px; --gutter: 16px; --step-display: 24vw; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--header-h) + 16px);
+  hanging-punctuation: first last;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: var(--step-body);
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: var(--track-body);
+  font-feature-settings: 'kern', 'liga', 'calt';
+  font-variant-numeric: lining-nums;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Paragraphs set themselves: no single word left alone on the last line. */
+p, li, dd, figcaption, blockquote { text-wrap: pretty; }
+
+img, video { display: block; max-width: 100%; height: auto; }
+button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.22em; }
+p { margin: 0; }
+ul, ol { margin: 0; padding: 0; }
+
+h1, h2, h3, h4 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: var(--track-head);
+  text-wrap: balance;
+}
+/* Tracking follows size, not tag: a heading set at lead size must not keep display tracking. */
+h1 { letter-spacing: var(--track-head); }
+h3, h4 { letter-spacing: var(--track-lead); line-height: 1.08; }
+
+/* ---------- Eyebrow: the small tracked label that heads a section ----------
+   A rule, then the label. Used once per section, never twice in the same view. */
+
+::selection { background: var(--ink); color: var(--bg); }
+
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+/* Components set their own display; the hidden attribute must still win. */
+[hidden] { display: none !important; }
+
+.sr-only {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; border: 0;
+}
+
+.skip {
+  position: absolute; left: var(--margin); top: -100px; z-index: 100;
+  padding: 12px 16px; background: var(--ink); color: var(--bg);
+}
+.skip:focus { top: 8px; }
+
+.wrap { padding-inline: var(--margin); }
+.num { font-variant-numeric: tabular-nums lining-nums; font-feature-settings: 'tnum', 'lnum'; }
+.rule { border: 0; height: 1px; background: var(--line); margin: 0; }
+
+/* ---------- Buttons and links ---------- */
+
+.btn {
+  --btn-sweep: var(--deep);
+  position: relative; isolation: isolate; overflow: hidden;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 52px; padding: 0 28px;
+  border: 0; border-radius: 0;
+  background: var(--accent); color: var(--accent-ink);
+  font-family: var(--font-text); font-size: var(--step-small); font-weight: 500; line-height: 1;
+  letter-spacing: var(--track-small);
+  text-decoration: none; cursor: pointer;
+  transition: transform var(--dur-press) var(--ease-out), color var(--dur-ui) ease;
+}
+/* The hover is a solid block rising from the foot of the button, not a colour fade. */
+.btn::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: var(--btn-sweep);
+  transform: scaleY(0); transform-origin: bottom center;
+  transition: transform var(--dur-move) var(--ease-out);
+}
+.btn:hover::before, .btn:focus-visible::before { transform: none; }
+.btn:active { transform: scale(0.98); }
+.btn--light { background: var(--bg); color: var(--ink); --btn-sweep: var(--surface); }
+.btn--small { min-height: 40px; padding: 0 16px; }
+/* A quiet secondary action: a tone step, not an outline. */
+.btn--soft { background: var(--surface); color: var(--ink); --btn-sweep: var(--ink); }
+.btn--soft:hover, .btn--soft:focus-visible { color: var(--bg); }
+.btn svg { flex: none; transition: transform var(--dur-ui) var(--ease-out); }
+.btn:hover svg { transform: translateX(2px); }
+.btn[disabled], .btn[aria-disabled='true'] { opacity: 0.55; cursor: not-allowed; }
+
+.text-link {
+  font-weight: 500; text-decoration: underline; text-decoration-thickness: 1px;
+  transition: text-underline-offset var(--dur-ui) var(--ease-out), color var(--dur-ui) ease;
+}
+.text-link:hover { text-underline-offset: 0.36em; }
+
+/* ---------- Header ---------- */
+
+.site-header {
+  position: sticky; top: 0; z-index: 40;
+  height: var(--header-h);
+  display: flex; align-items: center; gap: 24px;
+  padding-inline: var(--margin);
+  background: var(--bg);
+  transition: transform var(--dur-move) var(--ease-out);
+}
+/* The rule under the header arrives only once the page has moved, so the first screen stays open. */
+.site-header::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+  background: var(--line);
+  opacity: 0; transition: opacity var(--dur-move) ease;
+}
+.site-header.is-stuck::after { opacity: 1; }
+/* Reading downwards, the header steps out of the way; it returns the moment the page goes back up. */
+.site-header.is-away { transform: translateY(-101%); }
+.site-header__mark {
+  font-family: var(--font-display); font-optical-sizing: auto; font-weight: 500;
+  font-size: clamp(1.25rem, 1.05rem + 0.6vw, 1.6rem);
+  letter-spacing: var(--track-lead); line-height: 1;
+  text-decoration: none; white-space: nowrap;
+}
+.site-header__nav { margin-left: auto; display: flex; align-items: center; gap: clamp(20px, 2.4vw, 34px); }
+.site-header__nav > a {
+  position: relative; text-decoration: none;
+  font-size: var(--step-label); font-weight: 500;
+  letter-spacing: var(--track-label);
+  padding-block: 6px;
+}
+/* A rule that draws itself from the left, rather than an underline that blinks on. */
+.site-header__nav > a::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+  background: currentColor;
+  transform: scaleX(0); transform-origin: left center;
+  transition: transform var(--dur-move) var(--ease-out);
+}
+.site-header__nav > a:hover::after,
+.site-header__nav > a[aria-current='page']::after { transform: none; }
+
+.lang { display: flex; gap: 10px; font-size: var(--step-label); letter-spacing: var(--track-label); }
+.lang a { text-decoration: none; color: var(--muted); transition: color var(--dur-ui) ease; }
+.lang a:hover { color: var(--ink); }
+.lang a[aria-current='true'] { color: var(--ink); }
+.basket-btn { letter-spacing: var(--track-label); font-size: var(--step-label); }
+.basket-btn .basket-btn__count { font-variant-numeric: tabular-nums; }
+
+/* ---------- Feedback ----------
+   A control answers within a frame or two, and it answers by giving: a press that only changes
+   colour reads as a link, a press that moves reads as a button. */
+.btn:active, .basket-btn:active, .card__quick:active { transform: scale(0.97); }
+.basket-btn, .card__quick { transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-ui) ease; }
+
+.basket-btn.is-bumped { animation: basket-bump var(--dur-move) var(--ease-out); }
+@keyframes basket-bump {
+  40% { transform: scale(1.07); }
+  to { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn:active, .basket-btn:active, .card__quick:active { transform: none; }
+  .basket-btn.is-bumped { animation: none; }
+}
+
+.menu { display: none; }
+
+@media (max-width: 760px) {
+  .site-header { gap: 12px; }
+  .site-header__nav { display: none; }
+  .menu { display: block; margin-left: auto; }
+  .menu > summary {
+    list-style: none; cursor: pointer; font-size: var(--step-small); font-weight: 500;
+    min-height: 40px; display: flex; align-items: center; padding: 0 4px;
+  }
+  .menu > summary::-webkit-details-marker { display: none; }
+  .menu[open] > summary { text-decoration: underline; }
+  .menu__panel {
+    position: fixed; left: 0; right: 0; top: var(--header-h);
+    padding: 24px var(--margin) 32px; background: var(--bg);
+    display: grid; gap: 18px;
+  }
+  .menu__panel a { font-family: var(--font-display); font-size: var(--step-lead); text-decoration: none; }
+  .menu__panel .lang a { font-family: var(--font-text); font-size: var(--step-body); }
+}
+
+/* ---------- Footer: invitation over a cropped name ---------- */
+
+.site-footer {
+  position: relative; overflow: hidden;
+  min-height: 78svh;
+  display: flex; flex-direction: column;
+  padding: clamp(56px, 8vw, 120px) var(--margin) 0;
+  background: var(--field-1); color: var(--field-1-ink);
+}
+.site-footer--tall { min-height: 100svh; }
+.site-footer__top {
+  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter);
+  align-items: start;
+}
+.site-footer__invite { grid-column: 1 / span 7; display: grid; gap: 32px; justify-items: start; }
+.site-footer__invite h2 { font-size: var(--step-head); max-width: 14ch; }
+.site-footer__links { grid-column: 10 / span 3; display: grid; gap: 12px; list-style: none; }
+.site-footer__links a { text-decoration: none; }
+.site-footer__links a:hover { text-decoration: underline; }
+.site-footer__legal {
+  margin-top: auto;
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px;
+  padding-top: 64px; padding-bottom: 12px;
+  font-size: var(--step-small);
+}
+.site-footer__legal a { color: inherit; }
+.site-footer__credits { max-width: 80ch; }
+.site-footer__wordmark {
+  margin: 0 0 0 -0.04em;
+  font-family: var(--font-display); font-optical-sizing: auto; font-weight: 500;
+  font-size: var(--step-display); line-height: 0.8; letter-spacing: -0.035em;
+  white-space: nowrap;
+  transform: translateY(24%);
+  margin-bottom: -0.12em;
+}
+
+@media (max-width: 760px) {
+  .site-footer__top { grid-template-columns: 1fr; row-gap: 40px; }
+  .site-footer__invite, .site-footer__links { grid-column: 1; }
+  .site-footer__invite .btn { width: 100%; }
+  .site-footer__links { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+  .site-footer__wordmark {
+    font-size: clamp(2.35rem, 11.4vw, 3.6rem);
+    margin-left: 0;
+    transform: translateY(16%);
+    margin-bottom: -0.06em;
+  }
+}
+
+/* ---------- Images ---------- */
+
+.pic { position: relative; overflow: hidden; background: var(--surface); }
+.pic img, .pic video { width: 100%; height: 100%; object-fit: cover; }
+
+/* ---------- Product card ---------- */
+
+.card { display: grid; gap: 10px; align-content: start; text-decoration: none; position: relative; }
+.card__pic { aspect-ratio: 4 / 5; border: 1px solid var(--line); }
+.card__origin { font-size: 0.78rem; color: var(--muted); letter-spacing: 0.01em; }
+.card__pic img { transition: transform var(--dur-enter) var(--ease-out), opacity var(--dur-move) ease; }
+.card:hover .card__pic img { transform: scale(1.035); }
+/* A second photograph, fetched on first hover, shows another side of the product. */
+.card__alt { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+@media (hover: hover) and (pointer: fine) {
+  .card:hover .card__alt[src] { opacity: 1; }
+}
+/* Off-screen cards skip layout and paint until they come near (the catalogue has 176). */
+.grid-products .card { content-visibility: auto; contain-intrinsic-size: auto 520px; }
+
+/* ---------- Breadcrumb ---------- */
+
+.crumbs ol { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: var(--step-small); color: var(--muted); }
+.crumbs li + li::before { content: '/'; margin-right: 10px; color: var(--muted); }
+.crumbs a { text-decoration: none; color: var(--ink); }
+.crumbs a:hover { text-decoration: underline; }
+.crumbs [aria-current] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 36ch; }
+.card__brand { font-size: var(--step-small); color: var(--muted); font-weight: 500; }
+.card__name {
+  font-size: var(--step-body); line-height: 1.35;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.card__name a { text-decoration: none; }
+.card__name a::after { content: ''; position: absolute; inset: 0; }
+.card__name a:focus-visible { outline: none; }
+/* Inset, so the paint containment of content-visibility cannot clip it. */
+.card:has(.card__name a:focus-visible) .card__pic { outline: 3px solid var(--ink); outline-offset: -3px; }
+.card:has(.card__name a:focus-visible) .card__name { text-decoration: underline; }
+.card__meta { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.card__price { font-weight: 500; }
+.card__price--ask { font-weight: 400; color: var(--muted); }
+/* In-Baku marker, on the image like the brand cards. */
+.card__baku {
+  position: absolute; top: 12px; left: 12px; z-index: 2;
+  padding: 5px 11px; background: var(--accent); color: var(--accent-ink);
+  font-size: var(--step-small); font-weight: 500; line-height: 1;
+}
+/* Quick-add: a bar that rises from the foot of the image on hover or focus; above the card's own link. */
+.card__quick {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 16px; border: 0; cursor: pointer;
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-text); font-size: var(--step-small); font-weight: 500; line-height: 1;
+}
+.card__quick svg { transition: transform var(--dur-ui) var(--ease-out); }
+.card__quick:hover svg { transform: rotate(90deg); }
+.card__quick.is-added { background: var(--accent); color: var(--accent-ink); }
+@media (hover: hover) and (pointer: fine) {
+  .card__quick { transform: translateY(100%); opacity: 0; transition: transform var(--dur-move) var(--ease-out), opacity var(--dur-ui) ease, background-color var(--dur-ui) ease; }
+  .card:hover .card__quick, .card:focus-within .card__quick { transform: none; opacity: 1; }
+}
+.card__quick:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
+
+.grid-products {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 56px var(--gutter);
+}
+@media (max-width: 1100px) { .grid-products { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .grid-products { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 12px; } }
+
+/* ---------- Basket drawer ---------- */
+
+.basket {
+  margin: 0 0 0 auto; padding: 0; border: 0;
+  width: min(480px, 100vw); max-width: 100vw; height: 100dvh; max-height: 100dvh;
+  background: var(--bg); color: var(--ink);
+  box-shadow: -24px 0 60px rgba(31, 38, 8, 0.18); /* Floating basket drawer elevation */
+}
+.basket::backdrop { background: rgba(31, 38, 8, 0.42); }
+.basket[open] { animation: basket-in var(--dur-move) var(--ease-out); }
+@keyframes basket-in { from { transform: translateX(40px); opacity: 0; } }
+.basket__inner { height: 100%; display: flex; flex-direction: column; }
+.basket__head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 20px 24px; background: var(--surface);
+}
+.basket__head h2 { font-size: var(--step-lead); }
+.basket__close {
+  border: 0; background: none; cursor: pointer; min-height: 40px; padding: 0 4px;
+  font-size: var(--step-small); font-weight: 500; text-decoration: underline;
+}
+.basket__body { flex: 1; overflow-y: auto; padding: 8px 24px 24px; }
+.basket__empty { padding: 32px 0; display: grid; gap: 20px; justify-items: start; }
+.basket__lines { list-style: none; display: grid; gap: 0; }
+.basket-line {
+  display: grid; grid-template-columns: 72px 1fr; gap: 6px 16px;
+  padding: 20px 0;
+}
+.basket-line + .basket-line { border-top: 8px solid var(--surface); }
+.basket-line__pic { grid-row: span 3; width: 72px; aspect-ratio: 4 / 5; background: var(--surface); }
+.basket-line__pic img { width: 100%; height: 100%; object-fit: cover; }
+.basket-line__brand { font-size: var(--step-small); color: var(--muted); font-weight: 500; }
+.basket-line__name { font-size: var(--step-small); line-height: 1.4; }
+.basket-line__name a { text-decoration: none; }
+.basket-line__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: nowrap; }
+.basket-line__price-col { display: grid; justify-items: end; gap: 2px; text-align: right; }
+.basket-line__price { font-size: var(--step-small); font-weight: 500; white-space: nowrap; }
+.qty { display: inline-flex; align-items: center; background: var(--surface); }
+.qty button {
+  width: 38px; height: 38px; border: 0; background: none; cursor: pointer;
+  font-size: var(--step-body); line-height: 1;
+}
+.qty button:hover { background: var(--bg); }
+.qty output { min-width: 26px; text-align: center; font-variant-numeric: tabular-nums; }
+.basket-line__note {
+  grid-column: 2; width: 100%; min-height: 40px; padding: 8px 12px;
+  border: 0; background: var(--surface); font-size: var(--step-small);
+}
+.basket-line__remove {
+  border: 0; background: none; cursor: pointer; padding: 0; min-height: 24px;
+  font-size: 0.78rem; color: var(--muted); text-decoration: underline;
+}
+.basket__meta { margin-top: 16px; padding: 14px 16px; background: var(--surface); display: grid; gap: 10px; font-size: var(--step-small); }
+.basket__split { color: var(--ink); font-weight: 500; }
+.basket__customs { display: grid; gap: 6px; color: var(--muted); }
+.customs-bar { height: 4px; background: var(--ground); overflow: hidden; }
+.customs-bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width 240ms var(--ease-out); }
+.customs-bar span[data-over='1'] { background: #8c2d19; }
+.basket__warn { color: #8c2d19; font-weight: 500; }
+.basket__foot { padding: 20px 24px 24px; background: var(--surface); display: grid; gap: 14px; }
+.basket__total { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-weight: 500; }
+.basket__ask { font-size: var(--step-small); color: var(--muted); }
+.basket__foot .btn { width: 100%; }
+
+/* The order slip: the message as it will be sent. */
+.slip { background: var(--bg); color: var(--ink); }
+.slip__title { font-size: var(--step-small); font-weight: 500; color: var(--muted); }
+.slip__text { white-space: pre-wrap; font-size: var(--step-small); line-height: 1.55; overflow-wrap: anywhere; }
+.basket__preview { margin-top: 24px; padding: 16px; background: var(--surface); }
+.basket__preview summary { cursor: pointer; font-size: var(--step-small); font-weight: 500; min-height: 32px; }
+
+/* ---------- Motion ---------- */
+
+.js [data-reveal] {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity var(--dur-enter) var(--ease-out), transform var(--dur-enter) var(--ease-out);
+  transition-delay: calc(var(--i, 0) * var(--stagger));
+}
+.js .is-in [data-reveal], .js [data-reveal].is-in { opacity: 1; transform: none; }
+
+/* Headings arrive a line at a time, each rising from behind the one above it.
+   motion.ts measures where the lines actually broke and wraps each one. */
+.js [data-lines][data-split] .ln {
+  display: block;
+  overflow: hidden;
+  /* Room for ascenders & descenders (ə, ğ, ş, ç, y, р) so the mask never crops them. */
+  padding-block: 0.12em 0.24em;
+  margin-block: -0.12em -0.24em;
+}
+.js [data-lines][data-split] .ln__i {
+  display: block;
+  transform: translateY(110%);
+  transition: transform 520ms var(--ease-out);
+  transition-delay: calc(var(--l, 0) * var(--stagger));
+}
+.js [data-lines][data-split].is-in .ln__i { transform: none; }
+
+/* A photograph is uncovered from the top down; the frame opens, the picture itself holds still. */
+.js [data-rise] {
+  clip-path: inset(0 0 100% 0);
+  transition: clip-path 560ms var(--ease-out);
+}
+.js [data-rise].is-in { clip-path: inset(0 0 0 0); }
+
+/* Parallax, where the browser can drive it from scroll position itself: no script, no
+   scroll listener, and the work stays off the main thread. The clip above is on the frame
+   and this transform is on the picture, so the two never fight over one property. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .route__pic img, .closing__pic img {
+      animation: picture-drift linear both;
+      animation-timeline: view();
+      animation-range: entry 0% exit 100%;
+    }
+    @keyframes picture-drift {
+      from { transform: translate3d(0, -4.5%, 0) scale(1.1); }
+      to { transform: translate3d(0, 4.5%, 0) scale(1.1); }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+  .js [data-reveal] { transform: none; transition: opacity var(--dur-ui) linear; }
+  .js [data-rise] { clip-path: none; }
+  .js [data-lines][data-split] .ln__i { transform: none; transition: none; }
+  .card:hover .card__pic img { transform: none; }
+  .site-header.is-away { transform: none; }
+}
+
+} /* @layer base */
+
+/* ---------- Page transitions ----------
+   Cross-document view transitions: the browser cross-fades between pages with no script, and the
+   photograph named product-hero travels from the card that was clicked into the product page.
+   Browsers without support simply navigate. Outside the layer: at-rules cannot live inside it. */
+
+@view-transition { navigation: auto; }
+
+.site-header { view-transition-name: site-header; }
+
+::view-transition-old(root) { animation: 160ms ease both vt-fade-out; }
+::view-transition-new(root) { animation: 240ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both vt-fade-in; }
+::view-transition-group(product-hero) { animation-duration: 380ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+::view-transition-old(product-hero), ::view-transition-new(product-hero) { height: 100%; object-fit: cover; }
+
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-fade-in { from { opacity: 0; transform: translateY(10px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

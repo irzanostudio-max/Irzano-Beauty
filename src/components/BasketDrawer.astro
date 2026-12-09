@@ -1,0 +1,69 @@
+---
+import { SITE } from '../config';
+import { localePath, t } from '../i18n/ui';
+import type { Lang } from '../lib/types';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const s = t(lang);
+const strings = {
+  remove: s.basket.remove,
+  decrease: s.basket.decrease,
+  increase: s.basket.increase,
+  note: s.product.note,
+  notePlaceholder: s.product.notePlaceholder,
+  total: s.basket.total,
+  partial: s.basket.partial,
+  priceOnRequest: s.product.priceOnRequest,
+  added: s.product.added,
+  slipEmpty: s.slip.empty,
+  customsOver: s.basket.customsOver,
+};
+---
+<dialog
+  class="basket"
+  id="basket"
+  aria-labelledby="basket-title"
+  data-whatsapp={SITE.whatsapp}
+  data-lang={lang}
+  data-product-base={localePath(lang, '/product/')}
+  data-checkout-url={localePath(lang, '/checkout')}
+>
+  <div class="basket__inner">
+    <div class="basket__head">
+      <h2 id="basket-title">{s.basket.title}</h2>
+      <button type="button" class="basket__close" data-basket-close>{s.basket.close}</button>
+    </div>
+
+    <div class="basket__body">
+      <div class="basket__empty" data-basket-empty>
+        <p>{s.basket.empty}</p>
+        <a class="btn" href={localePath(lang, '/catalog')}>{s.basket.browse}</a>
+      </div>
+      <ul class="basket__lines" data-basket-lines></ul>
+      <div class="basket__meta" data-basket-meta hidden>
+        <p class="basket__split" data-basket-split hidden></p>
+        <div class="basket__customs" data-basket-customs hidden>
+          <p class="num" data-customs-text></p>
+          <div class="customs-bar"><span data-customs-fill></span></div>
+          <p class="basket__warn" data-customs-warn hidden>{s.basket.customsOver}</p>
+        </div>
+      </div>
+      <details class="basket__preview" data-basket-preview hidden>
+        <summary>{s.basket.preview}</summary>
+        <p class="slip__text" data-slip-text></p>
+      </details>
+    </div>
+
+    <div class="basket__foot" data-basket-foot hidden>
+      <p class="basket__total" aria-live="polite"><span data-basket-total-label>{s.basket.total}</span><span class="num" data-basket-total></span></p>
+      <p class="basket__ask" data-basket-ask hidden></p>
+      <a class="btn" data-basket-checkout href={localePath(lang, '/checkout')}>{s.basket.checkout}</a>
+      <a class="btn btn--soft" data-basket-send href={`https://wa.me/${SITE.whatsapp}`} rel="noopener" target="_blank">{s.basket.send}</a>
+    </div>
+  </div>
+  <script type="application/json" id="basket-strings" set:html={JSON.stringify(strings)} />
+</dialog>

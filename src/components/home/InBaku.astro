@@ -1,0 +1,29 @@
+---
+import { localePath, t } from '../../i18n/ui';
+import { IN_BAKU } from '../../lib/catalog';
+import type { Lang, Product } from '../../lib/types';
+import ProductCard from '../ProductCard.astro';
+
+interface Props {
+  lang: Lang;
+  inBaku?: readonly Product[];
+}
+
+const { lang, inBaku = IN_BAKU } = Astro.props;
+const s = t(lang);
+const products = inBaku.slice(0, 3);
+---
+<section class="baku" aria-labelledby="baku-title">
+  <div class="baku__head" data-reveal-group>
+    <h2 class="baku__title" id="baku-title" data-lines>{s.baku.heading}</h2>
+    <p class="baku__text" data-reveal style="--i:2">{s.baku.text}</p>
+    <a class="text-link" href={`${localePath(lang, '/catalog')}?baku=1`} data-reveal style="--i:3">{s.baku.link}</a>
+  </div>
+  <div class="baku__row" data-reveal-group>
+    {products.map((product, i) => (
+      <div data-reveal style={`--i:${i}`}>
+        <ProductCard product={product} lang={lang} sizes="(max-width: 760px) 80vw, 22vw" />
+      </div>
+    ))}
+  </div>
+</section>

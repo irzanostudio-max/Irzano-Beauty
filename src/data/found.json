@@ -1,0 +1,44 @@
+[
+ {
+  "name": "flame-towers-from-baku-boulevard",
+  "kind": "image",
+  "base": "found/flame-towers-from-baku-boulevard",
+  "w": 1920,
+  "h": 1280,
+  "widths": [
+   640,
+   1280,
+   1920
+  ],
+  "color": "#3c4148",
+  "dark": "#292d32",
+  "busy": 0.017,
+  "title": "Flame towers from Baku boulevard",
+  "creator": "Xoncha",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "page": "https://commons.wikimedia.org/w/index.php?curid=36404773",
+  "via": "Wikimedia Commons"
+ },
+ {
+  "name": "nyhavn-33-copenhagen-01",
+  "kind": "image",
+  "base": "found/nyhavn-33-copenhagen-01",
+  "w": 1920,
+  "h": 1280,
+  "widths": [
+   640,
+   1280,
+   1920
+  ],
+  "color": "#827876",
+  "dark": "#8d776e",
+  "busy": 0.078,
+  "title": "Nyhavn 33 (Copenhagen) 01",
+  "creator": "Lorie Shaull from St Paul, United States",
+  "license": "CC BY 2.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+  "page": "https://commons.wikimedia.org/w/index.php?curid=115264354",
+  "via": "Wikimedia Commons"
+ }
+]

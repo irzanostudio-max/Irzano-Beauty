@@ -1,0 +1,136 @@
+---
+import { desc } from 'drizzle-orm';
+import AdminShell from '../../components/admin/AdminShell.astro';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { db, ensureReady } from '../../db';
+import { analyticsEvents } from '../../db/schema';
+import { canAccess } from '../../lib/auth';
+import { listAdminOrders, listPriceInquiries } from '../../lib/orders-repo';
+import { adminListProducts } from '../../lib/product-repo';
+import { getSiteSettings } from '../../lib/settings-repo';
+
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/admin/login');
+if (!canAccess(user.role, 'analytics')) return new Response('Forbidden', { status: 403 });
+
+await ensureReady();
+const [ordersData, products, inquiries, events, siteSettings] = await Promise.all([
+  listAdminOrders(),
+  adminListProducts(),
+  listPriceInquiries(),
+  db.select().from(analyticsEvents).orderBy(desc(analyticsEvents.createdAt)).limit(25),
+  getSiteSettings(),
+]);
+
+const totalOrders = ordersData.length;
+const paidOrders = ordersData.filter((o) => o.order.paymentStatus === 'paid');
+const paidRevenueAzn = Math.round(paidOrders.reduce((s, o) => s + o.order.totalMinAzn, 0));
+const totalGmvAzn = Math.round(ordersData.reduce((s, o) => s + o.order.totalMinAzn, 0));
+const crossBorderUsd = Math.round(ordersData.reduce((s, o) => s + o.order.usdTotal, 0) * 100) / 100;
+const bakuStockCount = products.filter((p) => p.fulfillmentMode === 'baku_stock' && p.bakuStockQty > 0).length;
+const publishedCount = products.filter((p) => p.status === 'published').length;
+const openInquiries = inquiries.filter((i) => i.status === 'new').length;
+
+// Margin snapshot strictly for catalog items that have purchase cost populated.
+const costedProducts = products.filter((p) => (p.priceMin ?? 0) > 0 && ((p.costEur ?? 0) > 0 || (p.costDkk ?? 0) > 0));
+const avgMarginPct = costedProducts.length
+  ? Math.round(
+      costedProducts.reduce((sum, p) => {
+        const eur = p.costEur ?? 0;
+        const dkk = p.costDkk ?? 0;
+        const price = p.priceMin ?? 1;
+        const costAzn = eur > 0 ? eur * siteSettings.eurAzn : dkk * siteSettings.dkkAzn;
+        return sum + ((price - costAzn) / price) * 100;
+      }, 0) / costedProducts.length,
+    )
+  : 0;
+---
+<AdminLayout title="Analitika">
+  <AdminShell user={user} back={{ href: '/admin', label: 'İdarə paneli' }}>
+    <div class="phead">
+      <div>
+        <h1 class="admin__title">Biznes Analitikası</h1>
+        <p class="admin__lead">Yalnız sahib üçün: dövriyyə, marja, Bakı stoku və müştəri aktivliyi.</p>
+      </div>
+    </div>
+
+    <div class="cards-kpi">
+      <div class="kpi">
+        <span class="kpi__label">Ümumi sifariş</span>
+        <strong class="kpi__val num">{totalOrders}</strong>
+        <span class="kpi__sub num">Ödənilib: {paidOrders.length} ({paidRevenueAzn} ₼)</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi__label">Ümumi GMV</span>
+        <strong class="kpi__val num">{totalGmvAzn} ₼</strong>
+        <span class="kpi__sub num">Avropa/UK həcmi: ${crossBorderUsd} USD</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi__label">Orta kataloq marjası</span>
+        <strong class="kpi__val num">{costedProducts.length ? `${avgMarginPct}%` : '—'}</strong>
+        <span class="kpi__sub num">{costedProducts.length} maya dəyərli SKU</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi__label">Aktiv kataloq və Bakı stoku</span>
+        <strong class="kpi__val num">{publishedCount} SKU</strong>
+        <span class="kpi__sub num">Bakıda hazır: {bakuStockCount} · Yeni sorğu: {openInquiries}</span>
+      </div>
+    </div>
+
+    <section class="media">
+      <h2 class="media__title">Son qiymət sorğuları ({inquiries.length})</h2>
+      <div class="tablewrap">
+        <table class="dtable">
+          <thead>
+            <tr>
+              <th>Kod</th>
+              <th>Məhsul</th>
+              <th>Müştəri</th>
+              <th>Status</th>
+              <th class="dtable__num">Təklif (AZN)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {inquiries.slice(0, 10).map((i) => (
+              <tr>
+                <td class="num">{i.code}</td>
+                <td>{i.productName}</td>
+                <td>{i.customerName}</td>
+                <td><span class={`tag tag--${i.status === 'quoted' ? 'published' : 'draft'}`}>{i.status}</span></td>
+                <td class="dtable__num num">{i.quotedPriceAzn ? `${i.quotedPriceAzn} ₼` : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="media">
+      <h2 class="media__title">Son sayt hadisələri ({events.length})</h2>
+      <div class="tablewrap">
+        <table class="dtable">
+          <thead>
+            <tr>
+              <th>Hadisə</th>
+              <th>Səhifə / Yol</th>
+              <th>Məhsul ID</th>
+              <th>Tarix</th>
+            </tr>
+          </thead>
+          <tbody>
+            {events.map((ev) => (
+              <tr>
+                <td><strong>{ev.type}</strong></td>
+                <td>{ev.path || '—'}</td>
+                <td class="num">{ev.productId || '—'}</td>
+                <td class="num">{new Date(ev.createdAt).toLocaleString('az-AZ')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </AdminShell>
+</AdminLayout>

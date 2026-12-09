@@ -1,0 +1,219 @@
+---
+import AdminShell from '../../../components/admin/AdminShell.astro';
+import ProductForm from '../../../components/admin/ProductForm.astro';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { imageSrc } from '../../../lib/media';
+import { listProductMedia, toImageMedia } from '../../../lib/media-repo';
+import { canAccess } from '../../../lib/auth';
+import { validateProductInput, type ProductInput } from '../../../lib/product-input';
+import { getProductRow } from '../../../lib/product-repo';
+import { updateProduct, updateProductCopy } from '../../../lib/product-write';
+
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/admin/login');
+if (!canAccess(user.role, 'products')) return new Response('Forbidden', { status: 403 });
+
+const canEditCost = canAccess(user.role, 'costs');
+
+const id = Astro.params.id!;
+let row = await getProductRow(id);
+if (!row) return Astro.redirect('/admin/products');
+
+const media = (await listProductMedia(id))
+  .map((m) => ({ id: m.id, image: toImageMedia(m) }))
+  .filter((m): m is { id: string; image: NonNullable<ReturnType<typeof toImageMedia>> } => m.image !== null);
+
+let errors: Record<string, string> = {};
+let saved = Astro.url.searchParams.get('saved') === '1';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const get = (k: string) => String(form.get(k) ?? '');
+  if (get('action') === 'save_copy') {
+    const splitCsv = (raw: string) =>
+      raw
+        .split(/[\n,]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+    await updateProductCopy(id, {
+      summaryAz: get('summaryAz').trim(),
+      summaryRu: get('summaryRu').trim(),
+      summaryEn: get('summaryEn').trim(),
+      keyActives: splitCsv(get('keyActives')),
+      benefits: splitCsv(get('benefits')),
+      howToUse: get('howToUse').trim(),
+      target: get('target').trim(),
+    });
+    return Astro.redirect(`/admin/products/${id}?saved=1`);
+  }
+  const raw: ProductInput = {
+    name: get('name'), brandKey: get('brandKey'), category: get('category'), subcategory: get('subcategory'),
+    priceInput: get('priceInput'), costEur: get('costEur'), costDkk: get('costDkk'), weightGrams: get('weightGrams'),
+    sourceCountry: get('sourceCountry'), cargoClass: get('cargoClass'), fulfillmentMode: get('fulfillmentMode'),
+    bakuStockQty: get('bakuStockQty'), safety: get('safety'),
+  };
+  const status = get('status') === 'draft' ? 'draft' : 'published';
+  const result = validateProductInput(raw, { canEditCost });
+  if (result.ok) {
+    await updateProduct(id, result.value, status);
+    return Astro.redirect(`/admin/products/${id}?saved=1`);
+  }
+  errors = result.errors;
+  // officialName is what the name box renders from, so carry the submitted name into it.
+  row = { ...row, ...raw, officialName: raw.name ?? row.officialName } as typeof row;
+  saved = false;
+}
+
+// What the editor last typed, when we still have it; otherwise rebuilt from the parsed bounds.
+const priceInput =
+  row.priceText ||
+  (row.priceMin === null ? '' : row.priceMin === row.priceMax ? String(row.priceMin) : `${row.priceMin}-${row.priceMax}`);
+const values = {
+  name: row.officialName,
+  brandKey: row.brandKey,
+  category: row.category,
+  subcategory: row.subcategory,
+  priceInput,
+  fulfillmentMode: row.fulfillmentMode,
+  bakuStockQty: row.bakuStockQty,
+  sourceCountry: row.sourceCountry,
+  cargoClass: row.cargoClass,
+  weightGrams: row.weightGrams,
+  // Never put the cost into the props a partner's page would render.
+  ...(canEditCost ? { costEur: row.costEur, costDkk: row.costDkk } : {}),
+  safety: row.safety,
+};
+
+const parseList = (s: string | null): string[] => {
+  try {
+    const v = JSON.parse(s || '[]');
+    return Array.isArray(v) ? v.map(String) : [];
+  } catch {
+    return [];
+  }
+};
+const copy = {
+  summaryAz: row.summaryAz ?? '',
+  summaryRu: row.summaryRu ?? '',
+  summaryEn: row.summaryEn ?? '',
+  keyActives: parseList(row.keyActivesJson),
+  benefits: parseList(row.benefitsJson),
+  howToUse: row.howToUse ?? '',
+  target: row.target ?? '',
+};
+---
+<AdminLayout title={row.officialName}>
+  <AdminShell user={user} back={{ href: '/admin/products', label: 'Məhsullar' }}>
+    <h1 class="admin__title">{row.officialName}</h1>
+    <p class="admin__lead">{row.brandKey} · {row.source === 'partner' ? 'partnyor məhsulu' : 'vault məhsulu'} · {row.status === 'published' ? 'dərc olunub' : 'qaralama'}</p>
+    {saved && <p class="saved" role="status">Yadda saxlanıldı.</p>}
+    <ProductForm action={`/admin/products/${id}`} values={values} errors={errors} submitLabel="Yadda saxla" canEditCost={canEditCost} />
+
+    <section class="media" data-product-id={id}>
+      <h2 class="media__title">Şəkillər</h2>
+      <p class="media__lead num">{media.length} şəkil · JPG / PNG / WebP · maks. 12 MB</p>
+      <div class="media__grid">
+        {media.map((m) => (
+          <figure class="media__item" style={`--ph:${m.image.color}`}>
+            <img src={imageSrc(m.image, 320)} width={m.image.w} height={m.image.h} alt="" loading="lazy" />
+            <figcaption class="num">busy {m.image.busy.toFixed(3)}</figcaption>
+            <button type="button" class="media__del" data-media-id={m.id} aria-label="Şəkli sil">Sil</button>
+          </figure>
+        ))}
+        {media.length === 0 && <p class="media__empty">Hələ şəkil yoxdur.</p>}
+      </div>
+      <label class="media__upload">
+        <input type="file" name="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
+        <span class="btn btn--ghost">+ Şəkil yüklə</span>
+        <span class="media__status" role="status" aria-live="polite"></span>
+      </label>
+    </section>
+
+    <section class="copystudio" data-product-id={id}>
+      <h2 class="media__title">Məhsul təsvirləri (AZ / RU / EN)</h2>
+      <p class="media__lead">Üç dildə redaksiya təsviri, aktiv maddələr, faydalar və istifadə qaydasını yeniləyin.</p>
+      <form method="POST" class="studio">
+        <input type="hidden" name="action" value="save_copy" />
+        <label class="field field--wide">
+          <span>Azərbaycan təsviri</span>
+          <textarea name="summaryAz" rows="3">{copy.summaryAz}</textarea>
+        </label>
+        <label class="field field--wide">
+          <span>Русское описание</span>
+          <textarea name="summaryRu" rows="3">{copy.summaryRu}</textarea>
+        </label>
+        <label class="field field--wide">
+          <span>English description</span>
+          <textarea name="summaryEn" rows="3">{copy.summaryEn}</textarea>
+        </label>
+        <div class="studio__grid">
+          <label class="field">
+            <span>Əsas komponentlər (vergüllə ayırın)</span>
+            <input type="text" name="keyActives" value={copy.keyActives.join(', ')} />
+          </label>
+          <label class="field">
+            <span>Faydalar (vergüllə ayırın)</span>
+            <input type="text" name="benefits" value={copy.benefits.join(', ')} />
+          </label>
+          <label class="field">
+            <span>İstifadə qaydası</span>
+            <input type="text" name="howToUse" value={copy.howToUse} />
+          </label>
+          <label class="field">
+            <span>Kimlər üçündür</span>
+            <input type="text" name="target" value={copy.target} />
+          </label>
+        </div>
+        <div class="studio__actions">
+          <button type="submit" class="btn">Təsvirləri yadda saxla</button>
+        </div>
+      </form>
+    </section>
+  </AdminShell>
+</AdminLayout>
+
+<script>
+  const section = document.querySelector<HTMLElement>('.media');
+  if (section) {
+    const productId = section.dataset.productId!;
+    const input = section.querySelector<HTMLInputElement>('input[type=file]')!;
+    const status = section.querySelector<HTMLElement>('.media__status')!;
+
+    input.addEventListener('change', async () => {
+      if (!input.files?.length) return;
+      status.textContent = 'Yüklənir…';
+      const body = new FormData();
+      body.append('productId', productId);
+      for (const file of Array.from(input.files)) body.append('file', file);
+      try {
+        const res = await fetch('/api/admin/upload', { method: 'POST', body });
+        const out = await res.json();
+        if (!res.ok || !out.success) throw new Error(out.error || 'yükləmə alınmadı');
+        location.reload();
+      } catch (err) {
+        status.textContent = err instanceof Error ? err.message : 'xəta';
+        input.value = '';
+      }
+    });
+
+    section.addEventListener('click', async (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.media__del');
+      if (!btn) return;
+      if (!confirm('Bu şəkli silmək istəyirsiniz?')) return;
+      btn.disabled = true;
+      try {
+        const res = await fetch(`/api/admin/upload?mediaId=${encodeURIComponent(btn.dataset.mediaId!)}`, {
+          method: 'DELETE',
+        });
+        const out = await res.json();
+        if (!res.ok || !out.success) throw new Error(out.error || 'silinmədi');
+        location.reload();
+      } catch (err) {
+        status.textContent = err instanceof Error ? err.message : 'xəta';
+        btn.disabled = false;
+      }
+    });
+  }
+</script>

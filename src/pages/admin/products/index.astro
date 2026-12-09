@@ -1,0 +1,69 @@
+---
+import AdminShell from '../../../components/admin/AdminShell.astro';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { categoryLabel } from '../../../lib/catalog';
+import { formatRange, priceRange } from '../../../lib/price';
+import { adminListProducts } from '../../../lib/product-repo';
+
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/admin/login');
+
+const rows = await adminListProducts();
+const isOwner = user.role === 'owner';
+
+const CARGO: Record<string, string> = {
+  standard_cosmetics_bags: 'Kosmetika',
+  supplements_vitamins: 'Vitamin',
+  perfume_aerosol_liquid: 'Ətir / maye',
+};
+const FULFILLMENT: Record<string, string> = { baku_stock: 'Bakıda', europe_preorder: 'Sifarişlə' };
+
+const published = rows.filter((r) => r.status === 'published').length;
+const drafts = rows.length - published;
+---
+<AdminLayout title="Məhsullar">
+  <AdminShell user={user} back={{ href: '/admin', label: 'Panel' }}>
+    <div class="phead">
+      <div>
+        <h1 class="admin__title">Məhsullar</h1>
+        <p class="admin__lead num">{rows.length} məhsul · {published} dərc olunub · {drafts} qaralama</p>
+      </div>
+      <div class="phead__actions">
+        {isOwner && <a class="btn btn--ghost" href="/api/admin/export" download>Vault export</a>}
+        <a class="btn" href="/admin/products/new">+ Yeni məhsul</a>
+      </div>
+    </div>
+
+    <div class="tablewrap">
+      <table class="dtable">
+        <thead>
+          <tr>
+            <th>Ad</th><th>Kateqoriya</th><th>Qiymət</th><th>Çatdırılma</th><th>Cargo</th><th>Status</th>
+            {isOwner && <th class="dtable__num">Maya (EUR)</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const price = formatRange(priceRange({ priceMin: r.priceMin, priceMax: r.priceMax }));
+            return (
+              <tr>
+                <td>
+                  <a href={`/admin/products/${r.id}`}>{r.officialName}</a>
+                  <span class="dtable__sub">{r.brandKey}{r.source === 'partner' ? ' · partnyor' : ''}</span>
+                </td>
+                <td>{categoryLabel(r.category, 'az')}</td>
+                <td class="num">{price ?? 'Sorğu ilə'}</td>
+                <td>{FULFILLMENT[r.fulfillmentMode] ?? r.fulfillmentMode}{r.fulfillmentMode === 'baku_stock' ? ` (${r.bakuStockQty})` : ''}</td>
+                <td>{CARGO[r.cargoClass] ?? r.cargoClass}</td>
+                <td><span class={`tag tag--${r.status}`}>{r.status === 'published' ? 'Dərc' : 'Qaralama'}</span></td>
+                {isOwner && <td class="num dtable__num">{r.costEur ?? '—'}</td>}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  </AdminShell>
+</AdminLayout>

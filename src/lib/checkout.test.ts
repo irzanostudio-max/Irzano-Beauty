@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildOrderPlan,
+  classifyParcel,
+  normalizeAzPhone,
+  normalizeFinCode,
+  type OrderableProduct,
+} from './checkout';
+import { parseProductVariants } from './product-variants';
+
+const bakuItem: OrderableProduct = {
+  id: 'baku-1',
+  brand: 'Kiko Milano',
+  name: 'Lip Gloss',
+  priceMin: 35,
+  priceMax: 35,
+  fulfillmentMode: 'baku_stock',
+  sourceCountry: 'DE',
+  cargoClass: 'standard_cosmetics_bags',
+  weightGrams: 120,
+};
+
+const euDryItem: OrderableProduct = {
+  id: 'eu-dry-1',
+  brand: 'Medik8',
+  name: 'C-Tetra',
+  priceMin: 120,
+  priceMax: 130,
+  fulfillmentMode: 'eu_cargo',
+  sourceCountry: 'DE',
+  cargoClass: 'standard_cosmetics_bags',
+  weightGrams: 250,
+};
+
+const euLiquidItem: OrderableProduct = {
+  id: 'eu-liq-1',
+  brand: 'Dior',
+  name: 'Sauvage EDP',
+  priceMin: 260,
+  priceMax: 260,
+  fulfillmentMode: 'eu_cargo',
+  sourceCountry: 'DE',
+  cargoClass: 'perfume_aerosol_liquid',
+  weightGrams: 400,
+};
+
+const ukDryItem: OrderableProduct = {
+  id: 'uk-dry-1',
+  brand: 'The Ordinary',
+  name: 'Niacinamide Serum',
+  priceMin: 30,
+  priceMax: 30,
+  fulfillmentMode: 'uk_cargo',
+  sourceCountry: 'GB',
+  cargoClass: 'standard_cosmetics_bags',
+  weightGrams: 150,
+};
+
+describe('normalizeAzPhone', () => {
+  it('accepts local 0XX and +994 formats', () => {
+    expect(normalizeAzPhone('050 123 45 67')).toBe('+994501234567');
+    expect(normalizeAzPhone('+994 55 987-65-43')).toBe('+994559876543');
+    expect(normalizeAzPhone('701112233')).toBe('+994701112233');
+    expect(normalizeAzPhone('123')).toBeNull();
+  });
+});
+
+describe('normalizeFinCode', () => {
+  it('uppercases and strips non-alphanumerics', () => {
+    expect(normalizeFinCode(' 5a9b-c1d ')).toBe('5A9BC1D');
+  });
+});
+
+describe('classifyParcel', () => {
+  it('routes UK items to UK warehouse and separates EU liquids', () => {
+    expect(classifyParcel(bakuItem)).toMatchObject({ parcelType: 'baku_stock', warehouse: 'BAKU' });
+    expect(classifyParcel(euDryItem)).toMatchObject({ parcelType: 'eu_dry', warehouse: 'DE' });
+    expect(classifyParcel(euLiquidItem)).toMatchObject({ parcelType: 'eu_liquid', warehouse: 'DE' });
+    expect(classifyParcel(ukDryItem)).toMatchObject({ parcelType: 'uk_dry', warehouse: 'UK' });
+  });
+});
+
+describe('buildOrderPlan', () => {
+  it('splits mixed basket into separate parcels and excludes Baku stock from $300 customs limit', () => {
+    const plan = buildOrderPlan(
+      [
+        { product: bakuItem, qty: 2 },
+        { product: euDryItem, qty: 1 },
+        { product: euLiquidItem, qty: 2 },
+        { product: ukDryItem, qty: 1 },
+      ],
+      1.7,
+      300,
+    );
+
+    expect(plan.shipments.map((s) => s.parcelType).sort()).toEqual([
+      'baku_stock',
+      'eu_dry',
+      'eu_liquid',
+      'uk_dry',
+    ]);
+    expect(plan.requiresFin).toBe(true);
+    // Cross-border max AZN = 130 + 2*260 + 30 = 680 AZN -> 400 USD > 300 USD
+    expect(plan.crossBorderMaxAzn).toBe(680);
+    expect(plan.crossBorderUsd).toBe(400);
+    expect(plan.exceedsCustomsLimit).toBe(true);
+  });
+
+  it('does not require FIN when basket only contains Baku stock', () => {
+    const plan = buildOrderPlan([{ product: bakuItem, qty: 1 }], 1.7, 300);
+    expect(plan.requiresFin).toBe(false);
+    expect(plan.crossBorderUsd).toBe(0);
+    expect(plan.exceedsCustomsLimit).toBe(false);
+  });
+
+  it('flags qty >= 3 in highQtyItems for customs rule notice', () => {
+    const plan = buildOrderPlan([{ product: euDryItem, qty: 3 }], 1.7, 300);
+    expect(plan.highQtyItems).toEqual(['Medik8 C-Tetra (3)']);
+  });
+});
+
+describe('parseProductVariants', () => {
+  it('parses labelled colon or parenthetical options without fabricating items', () => {
+    expect(parseProductVariants('Qab: 56 azn / Boya: 60–65 azn / Dəst: 105–110 azn')).toEqual([
+      { label: 'Qab', priceLabel: '56 azn' },
+      { label: 'Boya', priceLabel: '60–65 azn' },
+      { label: 'Dəst', priceLabel: '105–110 azn' },
+    ]);
+    expect(parseProductVariants('60 azn (60 kapsul) / 100 azn (120 kapsul)')).toEqual([
+      { label: '60 kapsul', priceLabel: '60 azn' },
+      { label: '120 kapsul', priceLabel: '100 azn' },
+    ]);
+    expect(parseProductVariants('120 azn')).toEqual([]);
+  });
+});

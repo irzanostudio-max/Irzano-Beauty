@@ -1,0 +1,92 @@
+---
+import '../../styles/pages.css';
+import ProductCard from '../../components/ProductCard.astro';
+import Base from '../../layouts/Base.astro';
+import { t } from '../../i18n/ui';
+import { CATEGORY_ORDER, categoryLabel } from '../../lib/catalog';
+import { getLiveCatalog } from '../../lib/live-catalog';
+import { resolveLang } from '../../lib/routes';
+
+export const prerender = false;
+
+const lang = resolveLang(Astro.params.lang);
+if (!lang) return new Response('Not found', { status: 404 });
+
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+
+const { products, brands } = await getLiveCatalog();
+const s = t(lang);
+const categories = CATEGORY_ORDER.map((key) => ({
+  key,
+  label: categoryLabel(key, lang),
+  count: products.filter((p) => p.category === key).length,
+})).filter((c) => c.count > 0);
+const countForms = lang === 'ru' ? ['товар', 'товара', 'товаров'] : lang === 'en' ? ['product', 'products', 'products'] : ['məhsul', 'məhsul', 'məhsul'];
+---
+<Base lang={lang} title={s.catalog.title} description={s.catalog.lead(products.length)}>
+  <section class="catalog wrap" aria-labelledby="catalog-title">
+    <header class="page-head" data-reveal-group>
+      <h1 id="catalog-title" data-reveal>{s.catalog.title}</h1>
+      <p data-reveal style="--i:1">{s.catalog.lead(products.length)}</p>
+    </header>
+
+    <form class="filters" data-filters role="search" aria-label={s.catalog.search}>
+      <fieldset class="filters__cats">
+        <legend class="sr-only">{s.catalog.category}</legend>
+        <label><input type="radio" name="category" value="" checked /><span>{s.catalog.all} <span class="num">{products.length}</span></span></label>
+        {categories.map((c) => (
+          <label><input type="radio" name="category" value={c.key} /><span>{c.label} <span class="num">{c.count}</span></span></label>
+        ))}
+      </fieldset>
+
+      <div class="filters__bar">
+        <label class="field field--search">
+          <span class="field__label">{s.catalog.search}</span>
+          <input type="search" name="q" placeholder={s.catalog.searchPlaceholder} autocomplete="off" />
+        </label>
+
+        <details class="filters__drawer" data-filter-drawer open>
+          <summary class="filters__toggle">{s.catalog.filtersToggle}</summary>
+          <div class="filters__row">
+            <label class="field">
+              <span class="field__label">{s.catalog.brand}</span>
+              <select name="brand">
+                <option value="">{s.catalog.allBrands}</option>
+                {brands.map((b) => <option value={b.slug}>{b.name}</option>)}
+              </select>
+            </label>
+            <label class="field">
+              <span class="field__label">{s.catalog.sort}</span>
+              <select name="sort">
+                <option value="new">{s.catalog.sortNew}</option>
+                <option value="price-up">{s.catalog.sortPriceUp}</option>
+                <option value="price-down">{s.catalog.sortPriceDown}</option>
+              </select>
+            </label>
+            <label class="check"><input type="checkbox" name="baku" value="1" /><span>{s.catalog.inBaku}</span></label>
+            <label class="check"><input type="checkbox" name="priced" value="1" /><span>{s.catalog.priced}</span></label>
+          </div>
+        </details>
+      </div>
+    </form>
+
+    <p class="catalog__count num" aria-live="polite" data-count data-lang={lang} data-forms={JSON.stringify(countForms)}>{s.catalog.count(products.length)}</p>
+
+    <div class="grid-products" data-grid>
+      {products.map((product) => <ProductCard product={product} lang={lang} />)}
+    </div>
+
+    <div class="catalog__pager" data-pager hidden>
+      <button type="button" class="btn btn--soft" data-load-more data-label-tpl={s.catalog.loadMore(999)}></button>
+      <button type="button" class="text-link catalog__top" data-scroll-top>{s.catalog.backToTop}</button>
+    </div>
+
+    <div class="catalog__none" data-none hidden>
+      <p>{s.catalog.none}</p>
+      <button type="button" class="btn" data-reset>{s.catalog.reset}</button>
+    </div>
+  </section>
+  <script>
+    import '../../scripts/catalog-filter';
+  </script>
+</Base>

@@ -1,0 +1,327 @@
+---
+import AdminShell from '../../components/admin/AdminShell.astro';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { canAccess } from '../../lib/auth';
+import {
+  CARGO_COMPANIES,
+  SHIPMENT_STATUSES,
+  type CargoCompany,
+  type ShipmentStatus,
+} from '../../lib/checkout';
+import {
+  listAdminOrders,
+  listPriceInquiries,
+  updateOrderPaymentStatus,
+  updateOrderShipment,
+  updatePriceInquiryStatus,
+} from '../../lib/orders-repo';
+
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/admin/login');
+if (!canAccess(user.role, 'orders')) return new Response('Forbidden', { status: 403 });
+
+const isOwner = user.role === 'owner';
+let banner = '';
+let errBanner = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = String(form.get('action') ?? '');
+
+  if (action === 'update_shipment') {
+    const shipmentId = String(form.get('shipmentId') ?? '');
+    const rawCarrier = String(form.get('cargoCompany') ?? '');
+    const cargoCompany = (CARGO_COMPANIES as readonly string[]).includes(rawCarrier)
+      ? (rawCarrier as CargoCompany)
+      : '';
+    const rawStatus = String(form.get('status') ?? 'pending_buy');
+    const status = (SHIPMENT_STATUSES as readonly string[]).includes(rawStatus)
+      ? (rawStatus as ShipmentStatus)
+      : 'pending_buy';
+    const cargoTrackingId = String(form.get('cargoTrackingId') ?? '');
+    const cargoFeeRaw = Number(form.get('cargoFeeAzn') ?? 0);
+    const cargoFeeAzn = Number.isFinite(cargoFeeRaw) && cargoFeeRaw >= 0 ? cargoFeeRaw : 0;
+    const note = String(form.get('note') ?? '');
+
+    const ok = await updateOrderShipment({
+      shipmentId,
+      cargoCompany,
+      cargoTrackingId,
+      status,
+      cargoFeeAzn,
+      note,
+      actorName: user.name,
+    });
+    if (ok) banner = 'Bağlama statusu yeniləndi.';
+    else errBanner = 'Bağlama tapılmadı.';
+  } else if (action === 'update_payment') {
+    if (!isOwner) return new Response('Forbidden', { status: 403 });
+    const orderId = String(form.get('orderId') ?? '');
+    const rawPay = String(form.get('paymentStatus') ?? 'pending');
+    const payStatus = rawPay === 'paid' || rawPay === 'refunded' ? rawPay : 'pending';
+    const ok = await updateOrderPaymentStatus(orderId, payStatus);
+    if (ok) banner = 'Ödəniş statusu yeniləndi.';
+    else errBanner = 'Sifariş tapılmadı.';
+  } else if (action === 'update_inquiry') {
+    const id = String(form.get('inquiryId') ?? '');
+    const rawSt = String(form.get('inquiryStatus') ?? 'quoted');
+    const st = rawSt === 'new' || rawSt === 'closed' ? rawSt : 'quoted';
+    const qRaw = String(form.get('quotedPriceAzn') ?? '').trim();
+    const quotedPriceAzn = qRaw ? Number(qRaw) : null;
+    const ok = await updatePriceInquiryStatus({
+      id,
+      status: st,
+      quotedPriceAzn: quotedPriceAzn !== null && Number.isFinite(quotedPriceAzn) ? quotedPriceAzn : null,
+    });
+    if (ok) banner = 'Sorğu yeniləndi.';
+    else errBanner = 'Sorğu tapılmadı.';
+  }
+}
+
+const filter = Astro.url.searchParams.get('filter') || 'all';
+const allOrders = await listAdminOrders();
+const ordersList = allOrders.filter(({ order }) => {
+  if (filter === 'open') return order.status !== 'delivered';
+  if (filter === 'delivered') return order.status === 'delivered';
+  return true;
+});
+const inquiries = await listPriceInquiries();
+
+const PARCEL_LABELS: Record<string, string> = {
+  baku_stock: 'Bakı Anbarı (Hazır)',
+  eu_dry: 'DE Anbarı · Quru (5–10 gün)',
+  eu_liquid: 'DE Anbarı · Maye / Ətir (15–30 gün)',
+  uk_dry: 'UK Anbarı · Quru (Zoll-suz)',
+  uk_liquid: 'UK Anbarı · Maye',
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  pending_buy: 'Alış növbəsində',
+  bought_in_eu: 'Avropada alındı',
+  at_warehouse: 'Karqo anbarındadır',
+  in_transit: 'Bakıya yoldadır',
+  customs_ready: 'Smart Customs bəyanatı',
+  at_baku_hub: 'Bakı təhvil məntəqəsində',
+  out_for_delivery: 'Kuryerə verildi',
+  delivered: 'Çatdırıldı',
+};
+
+function fmtDate(ms: number): string {
+  return new Date(ms).toLocaleString('az-AZ', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function parseAddress(json: string): { address?: string; customerNote?: string } {
+  try {
+    return JSON.parse(json) as { address?: string; customerNote?: string };
+  } catch {
+    return {};
+  }
+}
+---
+<AdminLayout title="Sifarişlər">
+  <AdminShell user={user} back={{ href: '/admin', label: 'İdarə paneli' }}>
+    <div class="phead">
+      <div>
+        <h1 class="admin__title">Sifarişlər və Karqo Növbəsi</h1>
+        <p class="admin__lead">Avropa/UK alış növbəsi, bağlama bölgüsü, karqo təyinatı və manifest ixracı.</p>
+      </div>
+      <div class="phead__actions">
+        <a class="btn" href="/api/admin/manifest" download>Cargo Manifest (CSV)</a>
+      </div>
+    </div>
+
+    <div class="notice notice--rule">
+      <strong>Gömrük və Anbar Qaydası:</strong> UK (<code>GB</code>) məhsullarını heç vaxt Almaniya anbarına göndərməyin — birbaşa UK anbarına yönləndirin (19% DE Zoll riski). Maye/ətir məhsulları ayrı bağlama kimi göndərilir.
+    </div>
+
+    {banner && <p class="saved" role="status">{banner}</p>}
+    {errBanner && <p class="auth__error" role="alert">{errBanner}</p>}
+
+    <div class="admin__filters">
+      <a class={`btn btn--ghost ${filter === 'all' ? 'is-active' : ''}`} href="/admin/orders">Hamısı ({allOrders.length})</a>
+      <a class={`btn btn--ghost ${filter === 'open' ? 'is-active' : ''}`} href="/admin/orders?filter=open">Açıq ({allOrders.filter((o) => o.order.status !== 'delivered').length})</a>
+      <a class={`btn btn--ghost ${filter === 'delivered' ? 'is-active' : ''}`} href="/admin/orders?filter=delivered">Çatdırılıb</a>
+    </div>
+
+    {ordersList.length === 0 ? (
+      <p class="notice">Hələlik uyğun sifariş yoxdur.</p>
+    ) : (
+      <div class="orders-grid">
+        {ordersList.map(({ order, shipments, items }) => {
+          const addr = parseAddress(order.addressJson);
+          const overLimit = order.usdTotal > 300;
+          return (
+            <article class="order-card">
+              <header class="order-card__head">
+                <div>
+                  <h2 class="order-card__code num">{order.code}</h2>
+                  <p class="order-card__meta">
+                    {fmtDate(order.createdAt)} · <strong>{order.customerName}</strong> · <span class="num">{order.phone}</span>
+                    {order.finCode && <> · FIN: <code class="num">{order.finCode}</code></>}
+                  </p>
+                  <p class="order-card__meta">
+                    Çatdırılma: <strong>{order.deliveryMethod === 'courier' ? 'Kuryer' : 'Bakı təhvil məntəqəsi'}</strong>
+                    {addr.address && <> — {addr.address}</>}
+                    {order.contact && <> · Əlaqə: {order.contact}</>}
+                  </p>
+                  {addr.customerNote && <p class="order-card__note">Müştəri qeydi: {addr.customerNote}</p>}
+                </div>
+
+                <div class="order-card__summary">
+                  <span class={`tag tag--${order.status === 'delivered' ? 'published' : 'draft'}`}>{order.status}</span>
+                  <span class="badge num">${order.usdTotal.toFixed(2)} USD</span>
+                  {overLimit && <span class="badge badge--warn num">300$ limiti keçir</span>}
+                  {isOwner && (
+                    <span class="badge num">
+                      {order.totalMaxAzn > order.totalMinAzn
+                        ? `${order.totalMinAzn}–${order.totalMaxAzn} ₼`
+                        : `${order.totalMinAzn} ₼`}
+                    </span>
+                  )}
+                </div>
+              </header>
+
+              <div class="order-items">
+                {items.map((it) => (
+                  <div class="order-items__row">
+                    <span>
+                      <strong>{it.brandSnapshot}</strong> {it.nameSnapshot} × <span class="num">{it.qty}</span>
+                      {it.note && <span class="dtable__sub">Qeyd / Variant: {it.note}</span>}
+                    </span>
+                    <span class="badge">
+                      {it.sourceCountry} · {it.fulfillmentMode === 'baku_stock' ? 'Bakı' : it.cargoClass === 'perfume_aerosol_liquid' ? 'Maye' : 'Quru'}
+                    </span>
+                    {isOwner && (
+                      <span class="num">
+                        {(it.priceMinSnapshot ?? 0) > 0
+                          ? `${Math.round((it.priceMinSnapshot ?? 0) * it.qty)} ₼`
+                          : 'Sorğu'}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div class="shipments-list">
+                {shipments.map((s) => (
+                  <form method="POST" class="shipment-form">
+                    <input type="hidden" name="action" value="update_shipment" />
+                    <input type="hidden" name="shipmentId" value={s.id} />
+                    <div class="shipment-form__title">
+                      <strong>{PARCEL_LABELS[s.parcelType] ?? s.parcelType}</strong>
+                      <span class="badge">Anbar: {s.warehouse}</span>
+                      <span class="tag tag--draft">{STATUS_LABELS[s.status] ?? s.status}</span>
+                    </div>
+                    <div class="shipment-form__fields">
+                      <label class="field">
+                        <span>Karqo şirkəti</span>
+                        <select name="cargoCompany">
+                          <option value="">Seçilməyib</option>
+                          {CARGO_COMPANIES.map((c) => (
+                            <option value={c} selected={s.cargoCompany === c}>{c}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label class="field">
+                        <span>Tracking / Bəyanat №</span>
+                        <input type="text" name="cargoTrackingId" value={s.cargoTrackingId} placeholder="Məs. AS123456" />
+                      </label>
+                      <label class="field">
+                        <span>Status</span>
+                        <select name="status">
+                          {SHIPMENT_STATUSES.map((st) => (
+                            <option value={st} selected={s.status === st}>{STATUS_LABELS[st] ?? st}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label class="field">
+                        <span>Karqo haqqı (AZN)</span>
+                        <input type="number" step="0.5" min="0" name="cargoFeeAzn" value={s.cargoFeeAzn} />
+                      </label>
+                      <label class="field field--wide">
+                        <span>Daxili qeyd / Müştəri üçün yenilik</span>
+                        <input type="text" name="note" value={s.note} placeholder="Məs. Smart Customs-da bəyan edin" />
+                      </label>
+                      <div class="shipment-form__save">
+                        <button type="submit" class="btn">Saxla</button>
+                      </div>
+                    </div>
+                  </form>
+                ))}
+              </div>
+
+              {isOwner && (
+                <form method="POST" class="order-card__pay">
+                  <input type="hidden" name="action" value="update_payment" />
+                  <input type="hidden" name="orderId" value={order.id} />
+                  <label class="field field--inline">
+                    <span>Ödəniş statusu:</span>
+                    <select name="paymentStatus">
+                      <option value="pending" selected={order.paymentStatus === 'pending'}>Gözləyir (pending)</option>
+                      <option value="paid" selected={order.paymentStatus === 'paid'}>Ödənilib (paid)</option>
+                      <option value="refunded" selected={order.paymentStatus === 'refunded'}>Geri qaytarılıb</option>
+                    </select>
+                  </label>
+                  <button type="submit" class="btn btn--ghost">Ödənişi yenilə</button>
+                </form>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    )}
+
+    <section class="media">
+      <h2 class="media__title">Qiymət sorğuları ({inquiries.length})</h2>
+      <p class="media__lead">Saytda qiyməti razılaşdırılan və ya xüsusi sifarişlə istənilən məhsullar.</p>
+      {inquiries.length === 0 ? (
+        <p class="notice">Hələlik qiymət sorğusu yoxdur.</p>
+      ) : (
+        <div class="tablewrap">
+          <table class="dtable">
+            <thead>
+              <tr>
+                <th>Kod</th>
+                <th>Məhsul</th>
+                <th>Müştəri</th>
+                <th>Qeyd</th>
+                <th>Status və Qiymət (AZN)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {inquiries.map((inq) => (
+                <tr>
+                  <td class="num"><strong>{inq.code}</strong><span class="dtable__sub">{fmtDate(inq.createdAt)}</span></td>
+                  <td>{inq.productName}</td>
+                  <td>{inq.customerName}<span class="dtable__sub num">{inq.phone}</span></td>
+                  <td>{inq.note || '—'}</td>
+                  <td>
+                    <form method="POST" class="inline-form">
+                      <input type="hidden" name="action" value="update_inquiry" />
+                      <input type="hidden" name="inquiryId" value={inq.id} />
+                      <select name="inquiryStatus">
+                        <option value="new" selected={inq.status === 'new'}>Yeni</option>
+                        <option value="quoted" selected={inq.status === 'quoted'}>Qiymət verildi</option>
+                        <option value="closed" selected={inq.status === 'closed'}>Bağlandı</option>
+                      </select>
+                      <input type="number" step="1" min="0" name="quotedPriceAzn" value={inq.quotedPriceAzn ?? ''} placeholder="AZN" />
+                      <button type="submit" class="btn btn--ghost">Yenilə</button>
+                    </form>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  </AdminShell>
+</AdminLayout>

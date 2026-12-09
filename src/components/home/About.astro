@@ -1,0 +1,46 @@
+---
+import { GUIDE_TITLES, localePath, t } from '../../i18n/ui';
+import { BRANDS, GUIDES, PRODUCTS, guideTitle } from '../../lib/catalog';
+import type { Lang, Product } from '../../lib/types';
+
+interface Props {
+  lang: Lang;
+  productsCount?: number;
+  brandsCount?: number;
+  allGuides?: readonly Product[];
+}
+
+const { lang, productsCount = PRODUCTS.length, brandsCount = BRANDS.length, allGuides = GUIDES } = Astro.props;
+const s = t(lang);
+const locale = lang === 'az' ? 'az-AZ' : lang === 'ru' ? 'ru-RU' : 'en-GB';
+const monthYear = (date: string) =>
+  date ? new Date(`${date}T12:00:00`).toLocaleDateString(locale, { month: 'short', year: 'numeric' }) : '';
+const guides = allGuides.filter((g) => GUIDE_TITLES[g.id]).map((g) => ({
+  title: guideTitle(g, lang),
+  date: monthYear(g.postedAt),
+  href: localePath(lang, `/guide/${g.slug}`),
+}));
+const half = Math.ceil(guides.length / 2);
+const columns = [guides.slice(0, half), guides.slice(half)];
+---
+<section class="about" aria-labelledby="about-title">
+  <h2 class="sr-only" id="about-title">{s.aboutTitle}</h2>
+  <div class="about__row" data-reveal-group>
+    <dl class="about__facts" data-reveal>
+      <div><dt>{s.about.from}</dt><dd>{s.about.fromValue}</dd></div>
+      <div><dt>{s.about.to}</dt><dd>{s.about.toValue}</dd></div>
+      <div><dt>{s.about.catalogue}</dt><dd>{s.about.catalogueValue(productsCount, brandsCount)}</dd></div>
+    </dl>
+    <p class="about__paragraph" data-reveal style="--i:1">{s.about.paragraph}</p>
+  </div>
+  <div class="about__row about__row--record" data-reveal-group>
+    <h3 class="about__word" data-reveal><a href={localePath(lang, '/guides')}>{s.about.guides}</a></h3>
+    {columns.map((column, c) => (
+      <ul class="about__list" data-reveal style={`--i:${c + 1}`}>
+        {column.map((g) => (
+          <li><a href={g.href}>{g.title}</a><span class="num">{g.date}</span></li>
+        ))}
+      </ul>
+    ))}
+  </div>
+</section>

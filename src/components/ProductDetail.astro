@@ -1,0 +1,203 @@
+---
+import { SITE } from '../config';
+import { localePath, t } from '../i18n/ui';
+import { whatsappLink } from '../lib/basket';
+import { categoryLabel } from '../lib/catalog';
+import { imageSrc, imageSrcset } from '../lib/media';
+import { formatRange, priceRange } from '../lib/price';
+import { parseProductVariants } from '../lib/product-variants';
+import type { Crumb } from '../lib/seo';
+import { shortName } from '../lib/text';
+import type { Lang, Product } from '../lib/types';
+
+interface Props {
+  item: Product;
+  lang: Lang;
+  title?: string;
+  buyable?: boolean;
+  crumbs?: readonly Crumb[];
+  nextLiquidFlightDate?: string;
+}
+
+const { item, lang, title, buyable = true, crumbs = [], nextLiquidFlightDate = '' } = Astro.props;
+const s = t(lang);
+const name = title ?? shortName(item.name, item.brand);
+const price = formatRange(priceRange(item));
+const isAz = lang === 'az';
+const summary = item.summary[lang] || item.summary.az;
+const actives = item.keyActives.map((a) => (isAz ? a : a.replace(/\s*\([^)]*\)\s*/g, ' ').trim())).filter(Boolean);
+const priceNote = isAz && item.priceText && /[a-zəığöşüç]{3,}/i.test(item.priceText.replace(/azn/gi, '')) ? item.priceText : '';
+const variants = buyable ? parseProductVariants(item.priceText) : [];
+const details = [
+  { label: s.product.volume, value: isAz ? item.volume : '' },
+  { label: s.product.target, value: isAz ? item.target : '' },
+  { label: s.product.howTo, value: isAz ? item.howToUse : '' },
+  { label: s.product.safety, value: isAz ? item.safety : '' },
+].filter((d) => d.value);
+const benefits = isAz ? item.benefits : [];
+const hasAzOnlyNotes = !isAz && Boolean(item.benefits.length || item.howToUse || item.target || item.safety);
+const askHref = whatsappLink(SITE.whatsapp, s.product.askMessage(`${item.brand} ${name}`));
+const deliverySummary = item.inStockBaku
+  ? s.product.deliveryBaku
+  : item.sourceCountry === 'GB'
+    ? s.product.deliveryUk
+    : item.cargoClass === 'perfume_aerosol_liquid'
+      ? `${s.product.deliveryLiquid}${nextLiquidFlightDate ? ` (${nextLiquidFlightDate})` : ''}`
+      : s.product.deliveryEu;
+---
+<article class="product wrap">
+  <div class="product__gallery" data-gallery>
+    <div class="product__stage">
+      {item.media.map((m, i) =>
+        m.kind === 'image' ? (
+          <img
+            class="product__media"
+            data-media={i}
+            hidden={i > 0}
+            src={imageSrc(m, 1200)}
+            srcset={imageSrcset(m)}
+            sizes="(max-width: 900px) 100vw, 56vw"
+            width={m.w}
+            height={m.h}
+            alt={`${item.brand}: ${name}${i > 0 ? `, ${i + 1}` : ''}`}
+            loading={i === 0 ? 'eager' : 'lazy'}
+            decoding="async"
+            style={`background-color:${m.color}${i === 0 ? ';view-transition-name:product-hero' : ''}`}
+            data-vt-marked={i === 0 ? '' : undefined}
+            data-vt-own={i === 0 ? '' : undefined}
+          />
+        ) : (
+          <video class="product__media" data-media={i} hidden={i > 0} src={`/media/${m.src}`} controls muted playsinline preload="metadata" aria-label={`${item.brand}: ${name}, video`} />
+        ),
+      )}
+      {item.media.length > 1 && <span class="product__counter num" data-media-counter>{`1 / ${item.media.length}`}</span>}
+    </div>
+    {item.media.length > 1 && (
+      <ul class="product__thumbs" aria-label={s.product.photos}>
+        {item.media.map((m, i) => (
+          <li>
+            <button type="button" data-show={i} aria-pressed={i === 0 ? 'true' : 'false'} aria-label={`${s.product.photos} ${i + 1}`}>
+              {m.kind === 'image' ? <img src={imageSrc(m, 200)} alt="" width="64" height="80" loading="lazy" /> : <span class="product__thumb-video">▶</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+    )}
+  </div>
+
+  <div class="product__info">
+    {crumbs.length > 0 && (
+      <nav class="crumbs" aria-label={s.breadcrumb}>
+        <ol>
+          {crumbs.map((c, i) => (i < crumbs.length - 1 ? <li><a href={c.url}>{c.name}</a></li> : <li aria-current="page">{c.name}</li>))}
+        </ol>
+      </nav>
+    )}
+    <p class="product__brand">
+      {buyable ? <a href={localePath(lang, `/brand/${item.brandSlug}`)}>{item.brand}</a> : <a href={localePath(lang, '/guides')}>{s.guides.title}</a>}
+      <span class="product__cat">{categoryLabel(item.category, lang)}</span>
+    </p>
+    <h1 class="product__name">{name}</h1>
+
+    {buyable && (
+      <>
+        <p class="product__price num">{price ?? s.product.priceOnRequest}</p>
+        {priceNote && <p class="product__price-note">{priceNote}</p>}
+        {(item.inStockBaku || item.isLimited) && (
+          <p class="product__flags">
+            {item.inStockBaku && <span class="product__flag product__flag--baku">{s.product.inBaku}</span>}
+            {item.isLimited && <span class="product__flag">{s.product.limited}</span>}
+          </p>
+        )}
+
+        {variants.length > 0 && (
+          <div class="product__variants" data-variant-group>
+            <span class="field__label">{s.product.variants}</span>
+            <div class="variant-pills">
+              {variants.map((v) => (
+                <button type="button" class="variant-pill" data-variant-val={v.priceLabel ? `${v.label} (${v.priceLabel})` : v.label}>
+                  <span>{v.label}</span>
+                  {v.priceLabel && <span class="num variant-pill__price">{v.priceLabel}</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <form class="product__buy" data-basket-form data-id={item.id}>
+          <div class="field field--qty">
+            <span class="field__label">{s.product.qty}</span>
+            <div class="qty qty--pdp">
+              <button type="button" data-pdp-qty="-1" aria-label={s.basket.decrease}>−</button>
+              <input type="number" name="qty" min="1" max="20" value="1" inputmode="numeric" aria-label={s.product.qty} />
+              <button type="button" data-pdp-qty="1" aria-label={s.basket.increase}>+</button>
+            </div>
+          </div>
+          <label class="field field--note">
+            <span class="field__label">{s.product.note}</span>
+            <input type="text" name="note" maxlength="200" placeholder={s.product.notePlaceholder} data-pdp-note />
+          </label>
+          <button type="submit" class="btn product__add">{s.product.add}</button>
+        </form>
+
+        <div class="product__actions-row">
+          <a class="text-link" href={askHref} rel="noopener" target="_blank">{s.product.ask}</a>
+          {price === null && (
+            <details class="inquiry-box">
+              <summary class="text-link">{s.product.inquiryBtn}</summary>
+              <form class="inquiry-form" data-inquiry-form data-product-id={item.id}>
+                <input type="text" name="customerName" required minlength="2" placeholder={s.product.inquiryName} />
+                <input type="tel" name="phone" required placeholder={s.product.inquiryPhone} />
+                <input type="text" name="note" placeholder={s.product.inquiryNote} />
+                <button type="submit" class="btn btn--small">{s.product.inquirySubmit}</button>
+                <p class="inquiry-form__status" data-inquiry-status role="status" aria-live="polite"></p>
+              </form>
+            </details>
+          )}
+        </div>
+
+        <aside class="product__delivery">
+          <h2>{s.product.deliveryTitle}</h2>
+          <p>{deliverySummary}</p>
+          {!item.inStockBaku && <p class="product__delivery-note">{s.product.customsNote}</p>}
+        </aside>
+      </>
+    )}
+
+    {summary && (
+      <section class="product__block">
+        <h2>{s.product.summary}</h2>
+        <p>{summary}</p>
+      </section>
+    )}
+    {actives.length > 0 && (
+      <section class="product__block">
+        <h2>{s.product.actives}</h2>
+        <ul class="product__list">{actives.map((a) => <li>{a}</li>)}</ul>
+      </section>
+    )}
+    {benefits.length > 0 && (
+      <section class="product__block">
+        <h2>{s.product.benefits}</h2>
+        <ul class="product__list">{benefits.map((b) => <li>{b}</li>)}</ul>
+      </section>
+    )}
+    {details.map((d) => (
+      <section class="product__block">
+        <h2>{d.label}</h2>
+        <p>{d.value}</p>
+      </section>
+    ))}
+    {hasAzOnlyNotes && <p class="product__note">{s.product.azOnly}</p>}
+    {!buyable && isAz && item.caption && (
+      <section class="product__block">
+        <h2>{s.product.instagram}</h2>
+        <p class="product__caption">{item.caption}</p>
+      </section>
+    )}
+    {buyable && item.instagramUrl && (
+      <p class="product__insta"><a class="text-link" href={item.instagramUrl} rel="noopener" target="_blank">{s.product.instagram}</a></p>
+    )}
+    <p><a class="text-link" href={localePath(lang, buyable ? '/catalog' : '/guides')}>{s.product.back}</a></p>
+  </div>
+</article>

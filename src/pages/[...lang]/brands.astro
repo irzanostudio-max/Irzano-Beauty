@@ -1,0 +1,42 @@
+---
+import '../../styles/pages.css';
+import '../../styles/cards.css';
+import BrandCard from '../../components/BrandCard.astro';
+import Base from '../../layouts/Base.astro';
+import { t } from '../../i18n/ui';
+import { categoryLabel } from '../../lib/catalog';
+import { getLiveCatalog } from '../../lib/live-catalog';
+import { resolveLang } from '../../lib/routes';
+
+export const prerender = false;
+
+const lang = resolveLang(Astro.params.lang);
+if (!lang) return new Response('Not found', { status: 404 });
+
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+
+const live = await getLiveCatalog();
+const s = t(lang);
+const brands = [...live.brands].sort((a, b) => b.products.length - a.products.length || a.name.localeCompare(b.name, 'en'));
+const categories = live.brandsByCategory().map((g) => g.category);
+---
+<Base lang={lang} title={s.brands.heading} description={s.brandsPage.lead(live.brands.length, live.products.length)}>
+  <section class="band" aria-labelledby="brands-title">
+    <header class="page-head" data-reveal-group>
+      <h1 id="brands-title" data-reveal>{s.brands.heading}</h1>
+      <p data-reveal style="--i:1">{s.brandsPage.lead(live.brands.length, live.products.length)}</p>
+    </header>
+
+    <div class="catfilter" role="group" aria-label={s.catalog.category} data-brand-filter>
+      <button type="button" data-filter="" aria-pressed="true">{s.brandsPage.filterAll}</button>
+      {categories.map((c) => <button type="button" data-filter={c} aria-pressed="false">{categoryLabel(c, lang)}</button>)}
+    </div>
+
+    <div class="grid-brands" data-brand-grid>
+      {brands.map((brand) => <BrandCard brand={brand} lang={lang} />)}
+    </div>
+  </section>
+  <script>
+    import '../../scripts/brand-filter';
+  </script>
+</Base>

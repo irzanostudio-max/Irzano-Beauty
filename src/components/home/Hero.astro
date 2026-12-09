@@ -1,0 +1,56 @@
+---
+import { FEATURED } from '../../config';
+import { localePath, t } from '../../i18n/ui';
+import { coverImage, productById as staticProductById } from '../../lib/catalog';
+import { formatRange, priceRange } from '../../lib/price';
+import { shortName } from '../../lib/text';
+import type { Lang, Product } from '../../lib/types';
+import Img from '../Img.astro';
+
+interface Props {
+  lang: Lang;
+  lookupById?: (id: string) => Product | undefined;
+}
+
+const { lang, lookupById } = Astro.props;
+const s = t(lang);
+const frames = FEATURED.heroReel
+  .map((id) => lookupById?.(id) ?? staticProductById(id))
+  .map((product) => {
+    const image = coverImage(product);
+    if (!image) return null;
+    const name = shortName(product.name, product.brand);
+    const price = formatRange(priceRange(product)) ?? s.product.priceOnRequest;
+    return { product, image, name, caption: `${product.brand}, ${name}: ${price}`, href: localePath(lang, `/product/${product.slug}`) };
+  })
+  .filter((f): f is NonNullable<typeof f> => f !== null);
+---
+<section class="hero" data-hero aria-labelledby="hero-title">
+  <div class="hero__stage">
+    <h1 class="hero__title" id="hero-title">
+      <span class="hero__a">{s.hero.a}</span>
+      <span class="hero__b">{s.hero.b}</span>
+    </h1>
+
+    <div class="hero__column">
+      <div class="hero__reel" data-reel>
+        {frames.map((f, i) => (
+          <a class="hero__frame" href={f.href} data-morph data-frame data-caption={f.caption} data-href={f.href}>
+            <span class="pic hero__pic">
+              <Img image={f.image} alt={`${f.product.brand}: ${f.name}`} sizes="(max-width: 899px) 78vw, 38vw" eager={i === 0} />
+            </span>
+            <span class="hero__frame-caption">{f.caption}</span>
+          </a>
+        ))}
+      </div>
+    </div>
+
+    <div class="hero__foot">
+      <p class="hero__lead">{s.hero.lead}</p>
+      <p class="hero__trust">{s.hero.trust}</p>
+      <a class="btn" href={localePath(lang, '/catalog')}>{s.hero.cta}</a>
+    </div>
+
+    {frames[0] && <a class="hero__caption" data-hero-caption href={frames[0].href}>{frames[0].caption}</a>}
+  </div>
+</section>

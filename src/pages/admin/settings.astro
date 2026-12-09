@@ -1,0 +1,132 @@
+---
+import AdminShell from '../../components/admin/AdminShell.astro';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { canAccess } from '../../lib/auth';
+import { getSiteSettings, saveSetting } from '../../lib/settings-repo';
+
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/admin/login');
+if (!canAccess(user.role, 'settings')) return new Response('Forbidden', { status: 403 });
+
+let saved = false;
+let err = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const str = (k: string) => String(form.get(k) ?? '').trim();
+
+  const numKeys: Array<[string, number, number]> = [
+    ['USD_AZN', 0.5, 10],
+    ['EUR_AZN', 0.5, 10],
+    ['DKK_AZN', 0.05, 5],
+    ['customs_free_limit_usd', 50, 5000],
+    ['customs_duty_rate', 0, 1],
+    ['customs_declaration_fee_azn', 0, 200],
+  ];
+
+  const cargoRaw = str('cargo_rules');
+  let validCargo = true;
+  try {
+    const parsed = JSON.parse(cargoRaw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) validCargo = false;
+  } catch {
+    validCargo = false;
+  }
+
+  if (!validCargo) {
+    err = 'Cargo qaydaları JSON formatı düzgün deyil.';
+  } else {
+    for (const [key, min, max] of numKeys) {
+      const val = Number(str(key));
+      if (!Number.isFinite(val) || val < min || val > max) {
+        err = `${key} üçün düzgün rəqəm daxil edin (${min}–${max}).`;
+        break;
+      }
+    }
+  }
+
+  if (!err) {
+    for (const [key] of numKeys) {
+      await saveSetting(key, str(key));
+    }
+    await saveSetting('payment_mode', str('payment_mode') === 'gateway' ? 'gateway' : 'manual');
+    await saveSetting('whatsapp', str('whatsapp').replace(/\D/g, '') || '994997270599');
+    await saveSetting('baku_hub_address', str('baku_hub_address'));
+    await saveSetting('next_liquid_flight_date', str('next_liquid_flight_date'));
+    await saveSetting('cargo_rules', JSON.stringify(JSON.parse(cargoRaw)));
+    saved = true;
+  }
+}
+
+const s = await getSiteSettings();
+---
+<AdminLayout title="Tənzimləmələr">
+  <AdminShell user={user} back={{ href: '/admin', label: 'İdarə paneli' }}>
+    <div class="phead">
+      <div>
+        <h1 class="admin__title">Sistem Tənzimləmələri</h1>
+        <p class="admin__lead">Yalnız sahib üçün: valyuta kursları, 300 USD gömrük limiti, Bakı təhvil məntəqəsi və karqo qaydaları.</p>
+      </div>
+    </div>
+
+    {saved && <p class="saved" role="status">Tənzimləmələr saxlanıldı.</p>}
+    {err && <p class="auth__error" role="alert">{err}</p>}
+
+    <form method="POST" class="studio">
+      <div class="studio__grid">
+        <label class="field">
+          <span>USD → AZN</span>
+          <input type="number" step="0.01" name="USD_AZN" value={s.usdAzn} required />
+        </label>
+        <label class="field">
+          <span>EUR → AZN</span>
+          <input type="number" step="0.01" name="EUR_AZN" value={s.eurAzn} required />
+        </label>
+        <label class="field">
+          <span>DKK → AZN</span>
+          <input type="number" step="0.01" name="DKK_AZN" value={s.dkkAzn} required />
+        </label>
+        <label class="field">
+          <span>Aylıq gömrük limiti (USD)</span>
+          <input type="number" step="1" name="customs_free_limit_usd" value={s.customsFreeLimitUsd} required />
+        </label>
+        <label class="field">
+          <span>Limitdən artıq rüsum əmsalı (məs. 0.36)</span>
+          <input type="number" step="0.01" name="customs_duty_rate" value={s.customsDutyRate} required />
+        </label>
+        <label class="field">
+          <span>Bəyanat haqqı təxmini (AZN)</span>
+          <input type="number" step="1" name="customs_declaration_fee_azn" value={s.customsDeclarationFeeAzn} required />
+        </label>
+        <label class="field">
+          <span>Ödəniş rejimi</span>
+          <select name="payment_mode">
+            <option value="manual" selected={s.paymentMode === 'manual'}>Manual (WhatsApp / Kart-to-Kart)</option>
+            <option value="gateway" selected={s.paymentMode === 'gateway'}>Gateway (Epoint / Payriff hazır olduqda)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>WhatsApp nömrəsi (994...)</span>
+          <input type="text" name="whatsapp" value={s.whatsapp} required />
+        </label>
+        <label class="field">
+          <span>Növbəti maye/ətir reysi tarixi</span>
+          <input type="date" name="next_liquid_flight_date" value={s.nextLiquidFlightDate} />
+        </label>
+        <label class="field field--wide">
+          <span>Bakı təhvil məntəqəsi ünvanı</span>
+          <input type="text" name="baku_hub_address" value={s.bakuHubAddress} required />
+        </label>
+        <label class="field field--wide">
+          <span>Karqo qaydaları (JSON)</span>
+          <textarea name="cargo_rules" rows="6">{JSON.stringify(s.cargoRules, null, 2)}</textarea>
+        </label>
+      </div>
+      <div class="studio__actions">
+        <button type="submit" class="btn">Dəyişiklikləri saxla</button>
+      </div>
+    </form>
+  </AdminShell>
+</AdminLayout>

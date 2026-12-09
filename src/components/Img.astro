@@ -1,0 +1,32 @@
+---
+import { imageSrc, imageSrcset } from '../lib/media';
+import type { ImageMedia } from '../lib/types';
+
+interface Props {
+  image: ImageMedia;
+  alt: string;
+  sizes: string;
+  eager?: boolean;
+  class?: string;
+  /** CSS object-position, for crops that must keep a subject in view. */
+  position?: string;
+  /** Paint the picture's average colour while it loads; off where a darker ground is set behind it. */
+  placeholder?: boolean;
+}
+
+const { image, alt, sizes, eager = false, class: className, position, placeholder = true } = Astro.props;
+const style = [placeholder ? `background-color:${image.color}` : '', position ? `object-position:${position}` : ''].filter(Boolean).join(';');
+---
+<img
+  class={className}
+  src={imageSrc(image, 640)}
+  srcset={imageSrcset(image)}
+  sizes={sizes}
+  width={image.w}
+  height={image.h}
+  alt={alt}
+  loading={eager ? 'eager' : 'lazy'}
+  fetchpriority={eager ? 'high' : undefined}
+  decoding="async"
+  style={style}
+/>

@@ -1,0 +1,39 @@
+---
+import AdminShell from '../../components/admin/AdminShell.astro';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { canAccess } from '../../lib/auth';
+
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/admin/login');
+
+const sections = [
+  { key: 'products', href: '/admin/products', title: 'Məhsullar', desc: 'Məhsul əlavə et, foto yüklə, mətni redaktə et', ready: true },
+  { key: 'orders', href: '/admin/orders', title: 'Sifarişlər', desc: 'Mənbə növbəsi, tracking, cargo manifest', ready: true },
+  { key: 'analytics', href: '/admin/analytics', title: 'Analitika', desc: 'Gəlir, mənfəət, konversiya, stok', ready: true },
+  { key: 'settings', href: '/admin/settings', title: 'Tənzimləmələr', desc: 'Valyuta, cargo qaydaları, WhatsApp', ready: true },
+].filter((s) => canAccess(user.role, s.key));
+---
+<AdminLayout title="İdarə paneli">
+  <AdminShell user={user}>
+    <h1 class="admin__title">Xoş gəldiniz, {user.name}</h1>
+    <p class="admin__lead">Kataloq, Avropa/UK sifariş növbəsi, karqo manifesti və tənzimləmələr aktivdir.</p>
+    <div class="tiles">
+      {sections.map((s) =>
+        s.ready ? (
+          <a class="tile" href={s.href}>
+            <h2>{s.title}</h2>
+            <p>{s.desc}</p>
+          </a>
+        ) : (
+          <div class="tile tile--soon">
+            <h2>{s.title}</h2>
+            <p>{s.desc}</p>
+            <span class="tile__soon">Növbəti mərhələdə</span>
+          </div>
+        ),
+      )}
+    </div>
+  </AdminShell>
+</AdminLayout>

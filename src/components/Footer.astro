@@ -1,0 +1,50 @@
+---
+import { SITE } from '../config';
+import { localePath, t } from '../i18n/ui';
+import type { FoundPicture } from '../lib/catalog';
+import type { Lang } from '../lib/types';
+
+interface Props {
+  lang: Lang;
+  tall?: boolean;
+  /** Found pictures shown on this page, credited here. */
+  credits?: readonly FoundPicture[];
+}
+
+const { lang, tall = false, credits = [] } = Astro.props;
+const s = t(lang);
+const instagram = `https://www.instagram.com/${SITE.instagram}/`;
+const whatsapp = `https://wa.me/${SITE.whatsapp}`;
+const year = new Date().getFullYear();
+---
+<footer class:list={['site-footer', { 'site-footer--tall': tall }]}>
+  <div class="site-footer__top">
+    <div class="site-footer__invite" data-reveal-group>
+      <h2 data-lines>{s.footer.invite}</h2>
+      <a class="btn btn--light" href={instagram} rel="noopener" data-reveal style="--i:1">{s.footer.follow}</a>
+    </div>
+    <ul class="site-footer__links">
+      <li><a href={whatsapp} rel="noopener">WhatsApp</a></li>
+      <li><a href={instagram} rel="noopener">Instagram @{SITE.instagram}</a></li>
+      <li><a href={localePath(lang, '/catalog')}>{s.nav.catalog}</a></li>
+      <li><a href={localePath(lang, '/track')}>{s.nav.track}</a></li>
+      <li><a href={localePath(lang, '/guides')}>{s.nav.guides}</a></li>
+    </ul>
+  </div>
+
+  <div class="site-footer__legal">
+    <p>© {year} {SITE.name}, {s.footer.rights}</p>
+    {credits.length > 0 && (
+      <p class="site-footer__credits">
+        {s.footer.pictures}:{' '}
+        {credits.map((c, i) => (
+          <>
+            <a href={c.page} rel="noopener">“{c.title}”</a>{' '}{c.creator},{' '}
+            <a href={c.licenseUrl} rel="noopener license">{c.license}</a>, {c.via}{i < credits.length - 1 ? '; ' : '.'}
+          </>
+        ))}
+      </p>
+    )}
+  </div>
+  <p class="site-footer__wordmark" aria-hidden="true">{SITE.wordmark}</p>
+</footer>

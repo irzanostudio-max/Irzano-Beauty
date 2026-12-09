@@ -1,0 +1,37 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { currentUser } from '../../lib/admin-auth';
+
+export const prerender = false;
+
+// Already signed in? Skip the form.
+if (await currentUser(Astro.cookies)) return Astro.redirect('/admin');
+
+const e = Astro.url.searchParams.get('e');
+const message =
+  e === 'locked'
+    ? 'Hesab müvəqqəti kilidləndi. Bir qədər sonra yenidən cəhd edin.'
+    : e === 'invalid'
+      ? 'Hesab və ya parol yanlışdır.'
+      : '';
+---
+<AdminLayout title="Giriş">
+  <main class="auth">
+    <form class="auth__card" method="POST" action="/api/admin/auth">
+      <h1 class="auth__brand">Irzano <span>Admin</span></h1>
+      {message && <p class="auth__error" role="alert">{message}</p>}
+      <label class="field">
+        <span>Hesab</span>
+        <select name="account" required>
+          <option value="owner">Sahib — Bakı</option>
+          <option value="denmark_partner">Partnyor — Danimarka</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Parol</span>
+        <input type="password" name="password" required autocomplete="current-password" />
+      </label>
+      <button type="submit" class="auth__submit">Daxil ol</button>
+    </form>
+  </main>
+</AdminLayout>

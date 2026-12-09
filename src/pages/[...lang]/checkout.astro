@@ -1,0 +1,337 @@
+---
+import '../../styles/pages.css';
+import Base from '../../layouts/Base.astro';
+import { localePath, t } from '../../i18n/ui';
+import { resolveLang } from '../../lib/routes';
+import { getSiteSettings } from '../../lib/settings-repo';
+
+export const prerender = false;
+
+const lang = resolveLang(Astro.params.lang);
+if (!lang) return new Response('Not found', { status: 404 });
+
+const [s, settings] = await Promise.all([Promise.resolve(t(lang)), getSiteSettings()]);
+const clientConfig = {
+  lang,
+  usdAzn: settings.usdAzn,
+  customsLimitUsd: settings.customsFreeLimitUsd,
+  whatsapp: settings.whatsapp,
+  bakuHubAddress: settings.bakuHubAddress,
+  trackUrl: localePath(lang, '/track'),
+  catalogUrl: localePath(lang, '/catalog'),
+  labels: s.checkout,
+  basketLabels: s.basket,
+};
+---
+<Base lang={lang} title={s.checkout.title} description={s.checkout.lead}>
+  <section class="checkout wrap" aria-labelledby="checkout-title">
+    <header class="page-head" data-reveal-group>
+      <h1 id="checkout-title" data-reveal>{s.checkout.title}</h1>
+      <p data-reveal style="--i:1">{s.checkout.lead}</p>
+    </header>
+
+    <div class="checkout__empty" data-checkout-empty hidden>
+      <p>{s.checkout.empty}</p>
+      <a class="btn" href={localePath(lang, '/catalog')}>{s.basket.browse}</a>
+    </div>
+
+    <div class="checkout__grid" data-checkout-wrap>
+      <form class="checkout__form" data-checkout-form>
+        <section class="checkout__block">
+          <h2>{s.checkout.customerSection}</h2>
+          <label class="field">
+            <span class="field__label">{s.checkout.name}</span>
+            <input type="text" name="customerName" required minlength="2" maxlength="120" autocomplete="name" />
+          </label>
+          <label class="field">
+            <span class="field__label">{s.checkout.phone}</span>
+            <input type="tel" name="phone" required placeholder="+994 50 123 45 67" autocomplete="tel" />
+          </label>
+          <label class="field">
+            <span class="field__label">{s.checkout.contact}</span>
+            <input type="text" name="contact" maxlength="120" placeholder="email@example.com" />
+          </label>
+          <div class="field" data-fin-field>
+            <label class="field">
+              <span class="field__label">{s.checkout.fin}</span>
+              <input type="text" name="finCode" maxlength="7" minlength="7" pattern="[A-Za-z0-9]{7}" style="text-transform:uppercase" placeholder="1ABC2DE" />
+            </label>
+            <p class="checkout__hint">{s.checkout.finHint}</p>
+          </div>
+        </section>
+
+        <section class="checkout__block">
+          <h2>{s.checkout.deliverySection}</h2>
+          <div class="checkout__radios">
+            <label class="radio-card">
+              <input type="radio" name="deliveryMethod" value="pickup" checked />
+              <span>
+                <strong>{s.checkout.pickup}</strong><br />
+                <small class="checkout__hint">{settings.bakuHubAddress}</small>
+              </span>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="deliveryMethod" value="courier" />
+              <span><strong>{s.checkout.courier}</strong></span>
+            </label>
+          </div>
+          <label class="field" data-address-field hidden>
+            <span class="field__label">{s.checkout.address}</span>
+            <input type="text" name="address" maxlength="260" autocomplete="street-address" />
+          </label>
+          <label class="field">
+            <span class="field__label">{s.checkout.note}</span>
+            <input type="text" name="customerNote" maxlength="300" />
+          </label>
+        </section>
+
+        <p class="checkout__notice">{s.checkout.customsNotice}</p>
+        <p class="checkout__err" data-checkout-err hidden role="alert"></p>
+        <button type="submit" class="btn" data-checkout-submit>{s.checkout.submit}</button>
+      </form>
+
+      <aside class="checkout__summary" aria-live="polite">
+        <h2>{s.checkout.summarySection}</h2>
+        <div class="parcel-groups" data-parcel-groups></div>
+        <div class="checkout__customs" data-co-customs hidden>
+          <p class="num" data-co-customs-text></p>
+          <div class="customs-bar"><span data-co-customs-fill></span></div>
+          <p class="basket__warn" data-co-customs-warn hidden>{s.basket.customsOver}</p>
+        </div>
+        <p class="checkout__hint" data-co-qty-warn hidden>{s.checkout.qtyWarn}</p>
+        <div class="checkout__totals">
+          <div class="checkout__total-row">
+            <span>{s.basket.total}</span>
+            <span class="num" data-co-total>—</span>
+          </div>
+          <p class="checkout__hint" data-co-ask hidden></p>
+        </div>
+      </aside>
+    </div>
+
+    <div class="checkout__done" data-checkout-done hidden>
+      <h2>{s.checkout.doneTitle}</h2>
+      <p>{s.checkout.doneCode}: <strong class="checkout__code num" data-done-code></strong></p>
+      <p>{s.checkout.doneHint}</p>
+      <div class="checkout__done-actions">
+        <a class="btn" data-done-track href={localePath(lang, '/track')}>{s.checkout.doneTrack}</a>
+        <a class="btn btn--soft" data-done-wa href={`https://wa.me/${settings.whatsapp}`} target="_blank" rel="noopener">{s.checkout.doneWhatsapp}</a>
+      </div>
+    </div>
+  </section>
+
+  <script type="application/json" id="checkout-config" set:html={JSON.stringify(clientConfig)} />
+  <script>
+    import { buildOrderPlan, normalizeFinCode, type OrderableProduct } from '../../lib/checkout';
+    import { formatAzn, formatRange, priceRange } from '../../lib/price';
+    import type { BasketLine } from '../../lib/basket';
+
+    interface ClientCatalogItem extends OrderableProduct {
+      slug: string;
+      thumb: string | null;
+      inStockBaku: boolean;
+    }
+
+    const cfg = JSON.parse(document.querySelector('#checkout-config')?.textContent ?? '{}');
+    const STORAGE_KEY = 'irzano-basket-v1';
+
+    const emptyBox = document.querySelector<HTMLElement>('[data-checkout-empty]');
+    const gridWrap = document.querySelector<HTMLElement>('[data-checkout-wrap]');
+    const doneBox = document.querySelector<HTMLElement>('[data-checkout-done]');
+    const form = document.querySelector<HTMLFormElement>('[data-checkout-form]');
+    const errEl = document.querySelector<HTMLElement>('[data-checkout-err]');
+    const submitBtn = document.querySelector<HTMLButtonElement>('[data-checkout-submit]');
+    const finWrap = document.querySelector<HTMLElement>('[data-fin-field]');
+    const finInput = form?.querySelector<HTMLInputElement>('input[name="finCode"]');
+    const addrWrap = document.querySelector<HTMLElement>('[data-address-field]');
+    const addrInput = form?.querySelector<HTMLInputElement>('input[name="address"]');
+    const groupsEl = document.querySelector<HTMLElement>('[data-parcel-groups]');
+
+    let catalogMap = new Map<string, ClientCatalogItem>();
+    let lines: BasketLine[] = [];
+
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
+      if (Array.isArray(raw)) lines = raw.filter((l) => l && typeof l.id === 'string' && Number(l.qty) > 0);
+    } catch {
+      lines = [];
+    }
+
+    function toggleDeliveryFields(): void {
+      const method = form?.querySelector<HTMLInputElement>('input[name="deliveryMethod"]:checked')?.value ?? 'pickup';
+      const isCourier = method === 'courier';
+      if (addrWrap) addrWrap.hidden = !isCourier;
+      if (addrInput) addrInput.required = isCourier;
+    }
+    form?.addEventListener('change', toggleDeliveryFields);
+    toggleDeliveryFields();
+
+    finInput?.addEventListener('input', () => {
+      finInput.value = normalizeFinCode(finInput.value);
+    });
+
+    function renderSummary(): void {
+      const resolved = lines.flatMap((l) => {
+        const product = catalogMap.get(l.id);
+        return product ? [{ product, qty: Number(l.qty) || 1, note: String(l.note ?? '') }] : [];
+      });
+      if (resolved.length === 0) {
+        if (emptyBox) emptyBox.hidden = false;
+        if (gridWrap) gridWrap.hidden = true;
+        return;
+      }
+      if (emptyBox) emptyBox.hidden = true;
+      if (gridWrap) gridWrap.hidden = false;
+
+      const plan = buildOrderPlan(resolved, cfg.usdAzn || 1.7, cfg.customsLimitUsd || 300);
+      if (finWrap && finInput) {
+        finWrap.hidden = !plan.requiresFin;
+        finInput.required = plan.requiresFin;
+      }
+
+      if (groupsEl) {
+        groupsEl.replaceChildren(
+          ...plan.shipments.map((s) => {
+            const box = document.createElement('div');
+            box.className = 'parcel-box';
+            const head = document.createElement('div');
+            head.className = 'parcel-box__head';
+            const title = document.createElement('span');
+            title.textContent = cfg.labels.parcelLabels[s.parcelType] ?? s.parcelType;
+            const eta = document.createElement('span');
+            eta.className = 'parcel-box__eta';
+            eta.textContent = s.etaText;
+            head.append(title, eta);
+
+            const ul = document.createElement('ul');
+            ul.className = 'parcel-box__items';
+            for (const id of s.itemIds) {
+              const found = resolved.find((r) => r.product.id === id);
+              if (!found) continue;
+              const li = document.createElement('li');
+              const range = formatRange(priceRange(found.product)) ?? '—';
+              li.textContent = `${found.product.brand} ${found.product.name} ×${found.qty}${found.note ? ` (${found.note})` : ''} · ${range}`;
+              ul.append(li);
+            }
+            box.append(head, ul);
+            return box;
+          }),
+        );
+      }
+
+      const customsBox = document.querySelector<HTMLElement>('[data-co-customs]');
+      const customsText = document.querySelector<HTMLElement>('[data-co-customs-text]');
+      const customsFill = document.querySelector<HTMLElement>('[data-co-customs-fill]');
+      const customsWarn = document.querySelector<HTMLElement>('[data-co-customs-warn]');
+      if (customsBox && customsText && customsFill && customsWarn) {
+        customsBox.hidden = !plan.requiresFin;
+        if (plan.requiresFin) {
+          const limit = cfg.customsLimitUsd || 300;
+          customsText.textContent = `Gömrük limiti təxmini: ${plan.crossBorderUsd.toFixed(0)} / ${limit} USD`;
+          customsFill.style.width = `${Math.min(100, Math.round((plan.crossBorderUsd / limit) * 100))}%`;
+          customsFill.dataset.over = plan.exceedsCustomsLimit ? '1' : '0';
+          customsWarn.hidden = !plan.exceedsCustomsLimit;
+        }
+      }
+
+      const qtyWarn = document.querySelector<HTMLElement>('[data-co-qty-warn]');
+      if (qtyWarn) qtyWarn.hidden = plan.highQtyItems.length === 0;
+
+      const totalEl = document.querySelector<HTMLElement>('[data-co-total]');
+      if (totalEl) {
+        totalEl.textContent = plan.totalMaxAzn > 0
+          ? formatRange({ min: plan.totalMinAzn, max: plan.totalMaxAzn }) ?? formatAzn(0)
+          : 'Sorğu ilə';
+      }
+      const askEl = document.querySelector<HTMLElement>('[data-co-ask]');
+      if (askEl) {
+        askEl.hidden = plan.unpricedCount === 0;
+        if (plan.unpricedCount > 0) askEl.textContent = `+ ${plan.unpricedCount} məhsulun qiyməti təsdiqdə bildiriləcək`;
+      }
+    }
+
+    async function init(): Promise<void> {
+      const res = await fetch('/basket-data.json');
+      if (res.ok) {
+        const list = (await res.json()) as ClientCatalogItem[];
+        catalogMap = new Map(list.map((p) => [p.id, p]));
+      }
+      renderSummary();
+    }
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!form || !submitBtn) return;
+      if (errEl) errEl.hidden = true;
+      submitBtn.disabled = true;
+      const prevLabel = submitBtn.textContent;
+      submitBtn.textContent = cfg.labels.submitting;
+
+      try {
+        const fd = new FormData(form);
+        const payload = {
+          lang: cfg.lang,
+          customerName: String(fd.get('customerName') ?? ''),
+          phone: String(fd.get('phone') ?? ''),
+          contact: String(fd.get('contact') ?? ''),
+          finCode: String(fd.get('finCode') ?? ''),
+          deliveryMethod: String(fd.get('deliveryMethod') ?? 'pickup'),
+          address: String(fd.get('address') ?? ''),
+          customerNote: String(fd.get('customerNote') ?? ''),
+          items: lines.map((l) => ({ id: l.id, qty: Number(l.qty) || 1, note: String(l.note ?? '') })),
+        };
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const out = (await res.json()) as {
+          success?: boolean;
+          error?: string;
+          data?: { order: { code: string }; payment: { redirectUrl: string | null } };
+        };
+        if (!res.ok || !out.success || !out.data?.order) {
+          throw new Error(out.error || 'Sifariş göndərilmədi');
+        }
+        const orderCode = out.data.order.code;
+        if (out.data.payment?.redirectUrl) {
+          localStorage.removeItem(STORAGE_KEY);
+          location.href = out.data.payment.redirectUrl;
+          return;
+        }
+        const phoneDigits = String(fd.get('phone') ?? '').replace(/\D/g, '').slice(-4);
+        localStorage.removeItem(STORAGE_KEY);
+        window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }));
+        if (gridWrap) gridWrap.hidden = true;
+        if (doneBox) doneBox.hidden = false;
+        const codeEl = document.querySelector<HTMLElement>('[data-done-code]');
+        if (codeEl) codeEl.textContent = orderCode;
+        const trackLink = document.querySelector<HTMLAnchorElement>('[data-done-track]');
+        if (trackLink) trackLink.href = `${cfg.trackUrl}?code=${encodeURIComponent(orderCode)}&phone4=${encodeURIComponent(phoneDigits)}`;
+        const waLink = document.querySelector<HTMLAnchorElement>('[data-done-wa]');
+        if (waLink) {
+          const msg = `Salam! Saytdan sifariş verdim. Kod: ${orderCode}`;
+          waLink.href = `https://wa.me/${cfg.whatsapp}?text=${encodeURIComponent(msg)}`;
+        }
+      } catch (err) {
+        if (errEl) {
+          const code = err instanceof Error ? err.message : 'error';
+          errEl.textContent =
+            code === 'invalid_phone'
+              ? 'Mobil nömrəni düzgün daxil edin (+994 50 123 45 67).'
+              : code === 'fin_required'
+                ? 'Avropa/UK sifarişi üçün 7 simvollu FİN kod tələb olunur.'
+                : code === 'address_required'
+                  ? 'Kuryer çatdırılması üçün ünvanı daxil edin.'
+                  : 'Məlumatları yoxlayıb yenidən cəhd edin.';
+          errEl.hidden = false;
+        }
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = prevLabel;
+      }
+    });
+
+    void init();
+  </script>
+</Base>

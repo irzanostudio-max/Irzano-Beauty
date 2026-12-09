@@ -1,0 +1,40 @@
+{
+  "name": "irzano-beauty-studio-site",
+  "version": "1.1.0",
+  "author": "Irzano Beauty Studio",
+  "private": true,
+  "type": "module",
+  "description": "Irzano Beauty Studio: Hybrid Astro SSR storefront & cross-border EU/UK-to-Baku ordering platform backed by Turso (Drizzle) and Vercel Blob.",
+  "scripts": {
+    "sync": "node scripts/sync-catalog.mjs",
+    "db:seed": "node scripts/seed-db.mjs",
+    "export-vault": "tsx scripts/export-vault.ts",
+    "dev": "astro dev",
+    "build": "astro build",
+    "check": "astro check",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "build:local": "node --require ./scripts/exfat-readlink-shim.cjs ./node_modules/astro/bin/astro.mjs build"
+  },
+  "dependencies": {
+    "@astrojs/vercel": "^12.0.0",
+    "@fontsource-variable/eb-garamond": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.1",
+    "@libsql/client": "^0.18.0",
+    "@vercel/blob": "^2.9.0",
+    "astro": "^7.4.13",
+    "drizzle-orm": "^0.45.4",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": "24.x"
+  }
+}

@@ -1,0 +1,112 @@
+---
+import '../../styles/pages.css';
+import Base from '../../layouts/Base.astro';
+import { t } from '../../i18n/ui';
+import { SHIPMENT_STATUSES } from '../../lib/checkout';
+import { trackOrder, type TrackedOrderView } from '../../lib/orders-repo';
+import { formatAzn, formatRange } from '../../lib/price';
+import { resolveLang } from '../../lib/routes';
+
+export const prerender = false;
+
+const lang = resolveLang(Astro.params.lang);
+if (!lang) return new Response('Not found', { status: 404 });
+
+const s = t(lang);
+const code = (Astro.url.searchParams.get('code') ?? '').trim().toUpperCase();
+const phone4 = (Astro.url.searchParams.get('phone4') ?? '').replace(/\D/g, '').slice(-4);
+const searched = Boolean(code || phone4);
+const order: TrackedOrderView | null = searched && code && phone4.length === 4 ? await trackOrder(code, phone4) : null;
+
+const statusOrder = [...SHIPMENT_STATUSES];
+const statusLabel = (key: string) => (s.track.statuses as Record<string, string>)[key] ?? key;
+const parcelLabel = (key: string) => (s.checkout.parcelLabels as Record<string, string>)[key] ?? key;
+const formatTime = (ts: number) =>
+  new Date(ts).toLocaleString(lang === 'az' ? 'az-AZ' : lang === 'ru' ? 'ru-RU' : 'en-GB', {
+    day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit',
+  });
+---
+<Base lang={lang} title={s.track.title} description={s.track.lead}>
+  <section class="track wrap" aria-labelledby="track-title">
+    <header class="page-head" data-reveal-group>
+      <h1 id="track-title" data-reveal>{s.track.title}</h1>
+      <p data-reveal style="--i:1">{s.track.lead}</p>
+    </header>
+
+    <form class="track__search" method="GET">
+      <label class="field">
+        <span class="field__label">{s.track.code}</span>
+        <input type="text" name="code" value={code} required placeholder="IRZ-123456" style="text-transform:uppercase" />
+      </label>
+      <label class="field">
+        <span class="field__label">{s.track.phone4}</span>
+        <input type="text" name="phone4" value={phone4} required maxlength="4" pattern="\d{4}" inputmode="numeric" placeholder="0599" />
+      </label>
+      <button type="submit" class="btn">{s.track.submit}</button>
+    </form>
+
+    {searched && !order && (
+      <p class="checkout__err" role="alert">{s.track.notFound}</p>
+    )}
+
+    {order && (
+      <div class="track__card">
+        <dl class="track__meta">
+          <div><dt>{s.track.code}</dt><dd class="num">{order.code}</dd></div>
+          <div><dt>{s.track.customer}</dt><dd>{order.customerName}</dd></div>
+          {order.maskedFin && <div><dt>{s.track.fin}</dt><dd class="num">{order.maskedFin}</dd></div>}
+          <div><dt>{s.basket.total}</dt><dd class="num">{formatRange({ min: order.totalMinAzn, max: order.totalMaxAzn }) ?? s.product.priceOnRequest}</dd></div>
+          <div><dt>{s.track.payment}</dt><dd>{order.paymentStatus}</dd></div>
+        </dl>
+
+        <section class="shipments">
+          <h2>{s.track.shipmentsTitle}</h2>
+          {order.shipments.map((shp) => {
+            const idx = statusOrder.indexOf(shp.status as (typeof SHIPMENT_STATUSES)[number]);
+            return (
+              <article class="shipment">
+                <div class="shipment__head">
+                  <h3>{parcelLabel(shp.parcelType)}</h3>
+                  <span class="num">{shp.etaText}</span>
+                </div>
+                <div class="shipment__facts">
+                  <span>{s.track.cargo}: <strong>{shp.cargoCompany || '—'}</strong></span>
+                  <span>{s.track.trackingId}: <strong class="num">{shp.cargoTrackingId || '—'}</strong></span>
+                  {shp.cargoFeeAzn > 0 && <span>{s.track.cargoFee}: <strong class="num">{formatAzn(shp.cargoFeeAzn)}</strong></span>}
+                </div>
+                {shp.status === 'customs_ready' && (
+                  <p class="shipment__customs">{s.track.customsAlert}</p>
+                )}
+                <ol class="timeline">
+                  {statusOrder.map((st, i) => (
+                    <li class:list={['timeline__step', { 'is-done': idx > i, 'is-now': idx === i }]}>
+                      {statusLabel(st)}
+                    </li>
+                  ))}
+                </ol>
+              </article>
+            );
+          })}
+        </section>
+
+        {order.events.length > 0 && (
+          <section>
+            <h2>{s.track.history}</h2>
+            <ul class="track__events">
+              {order.events.map((ev) => (
+                <li>
+                  <div>
+                    <strong>{statusLabel(ev.type)}</strong>
+                    {ev.note && ` — ${ev.note}`}
+                    {ev.trackingId && ` (${ev.cargoCompany ? `${ev.cargoCompany}: ` : ''}${ev.trackingId})`}
+                  </div>
+                  <span class="num">{formatTime(ev.createdAt)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    )}
+  </section>
+</Base>

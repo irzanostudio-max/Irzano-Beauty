@@ -1,0 +1,63 @@
+---
+import '../../../styles/pages.css';
+import AccordionSlider from '../../../components/AccordionSlider.astro';
+import ProductDetail from '../../../components/ProductDetail.astro';
+import Base from '../../../layouts/Base.astro';
+import { localePath, t } from '../../../i18n/ui';
+import { coverImage } from '../../../lib/catalog';
+import { getLiveCatalog } from '../../../lib/live-catalog';
+import { imageSrc } from '../../../lib/media';
+import { resolveLang } from '../../../lib/routes';
+import { breadcrumbJsonLd, productJsonLd } from '../../../lib/seo';
+import { getSiteSettings } from '../../../lib/settings-repo';
+import { shortName } from '../../../lib/text';
+
+export const prerender = false;
+
+const lang = resolveLang(Astro.params.lang);
+const slug = Astro.params.slug ?? '';
+if (!lang || !slug) return new Response('Not found', { status: 404 });
+
+const [live, siteSettings] = await Promise.all([getLiveCatalog(), getSiteSettings()]);
+const item = live.productBySlug(slug);
+if (!item) return new Response('Not found', { status: 404 });
+
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+
+const RELATED_LIMIT = 8;
+const s = t(lang);
+const related = live.products.filter((p) => p.brandKey === item.brandKey && p.id !== item.id).slice(0, RELATED_LIMIT);
+const cover = coverImage(item);
+const summary = item.summary[lang] || item.summary.az;
+const name = shortName(item.name, item.brand);
+const base = Astro.site?.href ?? '';
+const url = localePath(lang, `/product/${item.slug}`);
+const crumbs = [
+  { name: s.nav.catalog, url: localePath(lang, '/catalog') },
+  { name: item.brand, url: localePath(lang, `/brand/${item.brandSlug}`) },
+  { name, url },
+];
+const jsonLd = [
+  productJsonLd(
+    {
+      id: item.id,
+      name: `${item.brand} ${name}`,
+      brand: item.brand,
+      description: summary,
+      image: cover ? imageSrc(cover, 1200) : null,
+      url,
+      priceMin: item.priceMin,
+      priceMax: item.priceMax,
+      inStockBaku: item.inStockBaku,
+    },
+    base,
+  ),
+  breadcrumbJsonLd(crumbs, base),
+];
+---
+<Base lang={lang} title={`${item.brand} ${name}`} description={summary.slice(0, 158)} image={cover ? imageSrc(cover, 1200) : undefined} jsonLd={jsonLd}>
+  <ProductDetail item={item} lang={lang} crumbs={crumbs} nextLiquidFlightDate={siteSettings.nextLiquidFlightDate} />
+  {related.length > 0 && (
+    <AccordionSlider lang={lang} id="related" title={s.product.more(item.brand)} products={related} />
+  )}
+</Base>

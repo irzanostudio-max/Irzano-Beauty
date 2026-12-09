@@ -1,0 +1,60 @@
+---
+import { coverImage, images } from '../lib/catalog';
+import { localePath, t } from '../i18n/ui';
+import { imageSrc } from '../lib/media';
+import { formatRange, priceRange } from '../lib/price';
+import { shortName } from '../lib/text';
+import type { Lang, Product } from '../lib/types';
+import Img from './Img.astro';
+
+interface Props {
+  product: Product;
+  lang: Lang;
+  sizes?: string;
+}
+
+const { product, lang, sizes = '(max-width: 760px) 50vw, (max-width: 1100px) 33vw, 25vw' } = Astro.props;
+const s = t(lang);
+const cover = coverImage(product);
+const range = priceRange(product);
+const price = formatRange(range);
+const name = shortName(product.name, product.brand);
+const second = images(product)[1];
+const etaLabel = product.inStockBaku
+  ? s.catalog.etaBaku
+  : product.sourceCountry === 'GB'
+    ? s.catalog.etaUk
+    : product.cargoClass === 'perfume_aerosol_liquid'
+      ? s.catalog.etaLiquid
+      : s.catalog.etaEu;
+---
+<article
+  class="card"
+  data-card
+  data-morph-root
+  data-id={product.id}
+  data-category={product.category}
+  data-brand={product.brandSlug}
+  data-baku={product.inStockBaku ? '1' : '0'}
+  data-price={range ? String(range.min) : ''}
+  data-date={product.postedAt}
+  data-search={`${product.brand} ${product.name}`.toLowerCase()}
+>
+  <div class="pic card__pic">
+    {cover && <Img image={cover} alt={`${product.brand}: ${name}`} sizes={sizes} />}
+    {second && (
+      <img class="card__alt" alt="" aria-hidden="true" data-src={imageSrc(second, 640)} width={second.w} height={second.h} decoding="async" />
+    )}
+    {product.inStockBaku && <span class="card__baku">{s.product.inBaku}</span>}
+    <button type="button" class="card__quick" data-add-to-basket={product.id} aria-label={`${s.product.add}: ${product.brand} ${name}`}>
+      <span class="card__quick-label" data-flash>{s.product.add}</span>
+      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" /></svg>
+    </button>
+  </div>
+  <p class="card__brand">{product.brand}</p>
+  <h3 class="card__name"><a href={localePath(lang, `/product/${product.slug}`)} data-morph>{name}</a></h3>
+  <div class="card__meta">
+    {price ? <p class="card__price num">{price}</p> : <p class="card__price card__price--ask">{s.product.priceOnRequest}</p>}
+  </div>
+  <p class="card__origin">{etaLabel}</p>
+</article>
