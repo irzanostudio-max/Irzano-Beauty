@@ -71,7 +71,8 @@ CREATE TABLE IF NOT EXISTS order_shipments (
   parcel_type TEXT NOT NULL DEFAULT 'eu_dry', warehouse TEXT NOT NULL DEFAULT 'DE',
   cargo_company TEXT NOT NULL DEFAULT '', cargo_tracking_id TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'pending_buy', cargo_fee_azn REAL NOT NULL DEFAULT 0,
-  eta_text TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
+  eta_text TEXT NOT NULL DEFAULT '', batch_code TEXT NOT NULL DEFAULT '',
+  receipt_url TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS shipments_order ON order_shipments(order_id);

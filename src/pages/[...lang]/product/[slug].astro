@@ -49,13 +49,15 @@ const jsonLd = [
       priceMin: item.priceMin,
       priceMax: item.priceMax,
       inStockBaku: item.inStockBaku,
+      fulfillmentMode: item.fulfillmentMode,
+      cargoClass: item.cargoClass,
     },
     base,
   ),
   breadcrumbJsonLd(crumbs, base),
 ];
 ---
-<Base lang={lang} title={`${item.brand} ${name}`} description={summary.slice(0, 158)} image={cover ? imageSrc(cover, 1200) : undefined} jsonLd={jsonLd}>
+<Base lang={lang} productId={item.id} title={`${item.brand} ${name}`} description={summary.slice(0, 158)} image={cover ? imageSrc(cover, 1200) : undefined} jsonLd={jsonLd}>
   <ProductDetail item={item} lang={lang} crumbs={crumbs} nextLiquidFlightDate={siteSettings.nextLiquidFlightDate} />
   {related.length > 0 && (
     <AccordionSlider lang={lang} id="related" title={s.product.more(item.brand)} products={related} />

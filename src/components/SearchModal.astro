@@ -1,0 +1,36 @@
+---
+import { localePath, t } from '../i18n/ui';
+import type { Lang } from '../lib/types';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const s = t(lang);
+---
+<dialog
+  class="search-dialog"
+  id="site-search"
+  aria-label={s.nav.search}
+  data-lang={lang}
+  data-product-base={localePath(lang, '/product/')}
+  data-price-ask={s.product.priceOnRequest}
+  data-baku-label={s.product.inBaku}
+  data-empty-label={s.nav.searchEmpty}
+>
+  <div class="search-dialog__inner">
+    <div class="search-dialog__head">
+      <input
+        type="search"
+        class="search-dialog__input"
+        data-search-input
+        placeholder={s.nav.searchPlaceholder}
+        aria-label={s.nav.searchPlaceholder}
+        autocomplete="off"
+      />
+      <button type="button" class="search-dialog__close" data-search-close>{s.basket.close}</button>
+    </div>
+    <div class="search-dialog__results" data-search-results></div>
+  </div>
+</dialog>

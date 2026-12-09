@@ -1,5 +1,5 @@
 ---
-import { desc } from 'drizzle-orm';
+import { desc, sql } from 'drizzle-orm';
 import AdminShell from '../../components/admin/AdminShell.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { db, ensureReady } from '../../db';
@@ -16,13 +16,21 @@ if (!user) return Astro.redirect('/admin/login');
 if (!canAccess(user.role, 'analytics')) return new Response('Forbidden', { status: 403 });
 
 await ensureReady();
-const [ordersData, products, inquiries, events, siteSettings] = await Promise.all([
+const [ordersData, products, inquiries, events, eventCounts, siteSettings] = await Promise.all([
   listAdminOrders(),
   adminListProducts(),
   listPriceInquiries(),
   db.select().from(analyticsEvents).orderBy(desc(analyticsEvents.createdAt)).limit(25),
+  db.select({ type: analyticsEvents.type, count: sql<number>`count(*)` }).from(analyticsEvents).groupBy(analyticsEvents.type),
   getSiteSettings(),
 ]);
+
+const countOf = (t: string) => Number(eventCounts.find((r) => r.type === t)?.count ?? 0);
+const viewsCount = countOf('product_view');
+const basketsCount = countOf('add_to_basket');
+const checkoutsCount = countOf('checkout_start');
+const routineCount = countOf('routine_build');
+const searchCount = countOf('search_query');
 
 const totalOrders = ordersData.length;
 const paidOrders = ordersData.filter((o) => o.order.paymentStatus === 'paid');
@@ -76,6 +84,11 @@ const avgMarginPct = costedProducts.length
         <span class="kpi__label">Aktiv kataloq və Bakı stoku</span>
         <strong class="kpi__val num">{publishedCount} SKU</strong>
         <span class="kpi__sub num">Bakıda hazır: {bakuStockCount} · Yeni sorğu: {openInquiries}</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi__label">Konversiya hunisi</span>
+        <strong class="kpi__val num">{viewsCount} → {basketsCount} → {totalOrders}</strong>
+        <span class="kpi__sub num">Checkout: {checkoutsCount} · Rutin: {routineCount} · Axtarış: {searchCount}</span>
       </div>
     </div>
 

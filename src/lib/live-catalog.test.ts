@@ -96,8 +96,8 @@ describe('buildCargoManifestCsv', () => {
       updatedAt: 1,
     };
     const shipments: OrderShipmentRow[] = [
-      { id: 's1', orderId: 'ord_1', parcelType: 'baku_stock', warehouse: 'BAKU', cargoCompany: 'Baku_Local', cargoTrackingId: '', status: 'pending_buy', etaText: '1–2 iş günü', cargoFeeAzn: 0, note: '', updatedAt: 1 },
-      { id: 's2', orderId: 'ord_1', parcelType: 'eu_dry', warehouse: 'DE', cargoCompany: 'Aser', cargoTrackingId: 'AS11', status: 'at_warehouse', etaText: '5–10 iş günü', cargoFeeAzn: 5, note: '', updatedAt: 1 },
+      { id: 's1', orderId: 'ord_1', parcelType: 'baku_stock', warehouse: 'BAKU', cargoCompany: 'Baku_Local', cargoTrackingId: '', status: 'pending_buy', etaText: '1–2 iş günü', batchCode: '', receiptUrl: '', cargoFeeAzn: 0, note: '', updatedAt: 1 },
+      { id: 's2', orderId: 'ord_1', parcelType: 'eu_dry', warehouse: 'DE', cargoCompany: 'Aser', cargoTrackingId: 'AS11', status: 'at_warehouse', etaText: '5–10 iş günü', batchCode: 'B1', receiptUrl: 'https://example.com/r.jpg', cargoFeeAzn: 5, note: '', updatedAt: 1 },
     ];
     const items: OrderItemRow[] = [
       { id: 'i1', orderId: 'ord_1', productId: 'p1', brandSnapshot: 'Medik8', nameSnapshot: 'C-Tetra', qty: 1, priceMinSnapshot: 100, priceMaxSnapshot: 100, fulfillmentMode: 'eu_cargo', sourceCountry: 'DE', cargoClass: 'standard_cosmetics_bags', weightGrams: 180, note: '' },

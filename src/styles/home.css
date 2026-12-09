@@ -266,3 +266,18 @@
   .closing__text .btn { width: 100%; }
 }
 
+/* ---------- Routine Callout Strip ---------- */
+.routine-callout {
+  padding: clamp(48px, 6vw, 88px) var(--margin);
+  background: var(--surface);
+  display: grid; grid-template-columns: minmax(0, 7fr) auto; gap: 24px 40px; align-items: center;
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+}
+.routine-callout__text { display: grid; gap: 10px; max-width: 56ch; }
+.routine-callout__text h2 { font-size: clamp(1.6rem, 1.15rem + 1.8vw, 2.4rem); }
+.routine-callout__text p { color: var(--ink-soft); }
+@media (max-width: 760px) {
+  .routine-callout { grid-template-columns: 1fr; }
+  .routine-callout .btn { width: 100%; }
+}
+

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { breadcrumbJsonLd, productJsonLd, type JsonLdProductInput } from './seo';
+import { breadcrumbJsonLd, faqPageJsonLd, productJsonLd, type JsonLdProductInput } from './seo';
 
 const base: JsonLdProductInput = {
   id: 'DfQPN-3jZCm',
@@ -59,6 +59,28 @@ describe('breadcrumbJsonLd', () => {
     expect(ld.itemListElement).toEqual([
       { '@type': 'ListItem', position: 1, name: 'Kataloq', item: 'https://irzano.example/catalog' },
       { '@type': 'ListItem', position: 2, name: 'Dior', item: 'https://irzano.example/brand/dior' },
+    ]);
+  });
+});
+
+describe('extended PreOrder shipping & FAQ JSON-LD', () => {
+  test('emits PreOrder + shippingDetails when fulfillmentMode is given', () => {
+    const ld = productJsonLd({ ...base, fulfillmentMode: 'europe_preorder', cargoClass: 'standard_cosmetics_bags' }, 'https://irzano.example');
+    expect(ld.offers).toMatchObject({
+      '@type': 'Offer',
+      availability: 'https://schema.org/PreOrder',
+      shippingDetails: {
+        '@type': 'OfferShippingDetails',
+        deliveryTime: { transitTime: { minValue: 5, maxValue: 10, unitCode: 'DAY' } },
+      },
+    });
+  });
+
+  test('builds valid FAQPage schema entries', () => {
+    const faq = faqPageJsonLd([{ question: 'Q1?', answer: 'A1.' }]);
+    expect(faq['@type']).toBe('FAQPage');
+    expect(faq.mainEntity).toEqual([
+      { '@type': 'Question', name: 'Q1?', acceptedAnswer: { '@type': 'Answer', text: 'A1.' } },
     ]);
   });
 });

@@ -1,16 +1,8 @@
 import { pluralRu } from '../lib/plural';
 
-// Client-side filtering + progressive pagination for the catalogue. Without script every product stays visible.
+// Client-side filtering + progressive pagination for the catalogue.
 
 const PAGE_SIZE = 24;
-const form = document.querySelector<HTMLFormElement>('[data-filters]');
-const grid = document.querySelector<HTMLElement>('[data-grid]');
-const countEl = document.querySelector<HTMLElement>('[data-count]');
-const none = document.querySelector<HTMLElement>('[data-none]');
-const pager = document.querySelector<HTMLElement>('[data-pager]');
-const loadMoreBtn = document.querySelector<HTMLButtonElement>('[data-load-more]');
-const scrollTopBtn = document.querySelector<HTMLButtonElement>('[data-scroll-top]');
-const drawer = document.querySelector<HTMLDetailsElement>('[data-filter-drawer]');
 
 interface Filters {
   category: string;
@@ -38,7 +30,7 @@ function readForm(f: HTMLFormElement): Filters {
     category: String(data.get('category') ?? ''),
     brand: String(data.get('brand') ?? ''),
     q: String(data.get('q') ?? '').trim(),
-    sort: String(data.get('sort') ?? 'new'),
+    sort: String(data.get('sort') ?? 'featured'),
     baku: data.get('baku') === '1',
     priced: data.get('priced') === '1',
   };
@@ -49,7 +41,7 @@ function writeUrl(filters: Filters): void {
   if (filters.category) params.set('category', filters.category);
   if (filters.brand) params.set('brand', filters.brand);
   if (filters.q) params.set('q', filters.q);
-  if (filters.sort !== 'new') params.set('sort', filters.sort);
+  if (filters.sort && filters.sort !== 'featured') params.set('sort', filters.sort);
   if (filters.baku) params.set('baku', '1');
   if (filters.priced) params.set('priced', '1');
   const query = params.toString();
@@ -81,7 +73,21 @@ function matches(card: HTMLElement, f: Filters): boolean {
 function compare(sort: string): (a: HTMLElement, b: HTMLElement) => number {
   const price = (el: HTMLElement) => (el.dataset.price ? Number(el.dataset.price) : null);
   const order = (el: HTMLElement) => Number(el.dataset.order);
+  const baku = (el: HTMLElement) => (el.dataset.baku === '1' ? 1 : 0);
+
+  if (sort === 'featured') {
+    return (a, b) => {
+      const ba = baku(a);
+      const bb = baku(b);
+      if (ba !== bb) return bb - ba;
+      const pa = price(a) !== null ? 1 : 0;
+      const pb = price(b) !== null ? 1 : 0;
+      if (pa !== pb) return pb - pa;
+      return order(a) - order(b);
+    };
+  }
   if (sort === 'new') return (a, b) => order(a) - order(b);
+
   const direction = sort === 'price-down' ? -1 : 1;
   return (a, b) => {
     const pa = price(a);
@@ -93,81 +99,112 @@ function compare(sort: string): (a: HTMLElement, b: HTMLElement) => number {
   };
 }
 
-let visibleLimit = PAGE_SIZE;
+function initCatalog(): void {
+  const form = document.querySelector<HTMLFormElement>('[data-filters]');
+  const grid = document.querySelector<HTMLElement>('[data-grid]');
+  if (!form || !grid || form.dataset.bound === '1') return;
+  form.dataset.bound = '1';
 
-function syncMobileDrawer(): void {
-  if (!drawer) return;
-  if (window.matchMedia('(max-width: 760px)').matches) {
-    const f = form ? readForm(form) : null;
-    const hasSecondary = Boolean(f && (f.brand || f.baku || f.priced || f.sort !== 'new'));
-    if (!hasSecondary) drawer.removeAttribute('open');
-  } else {
-    drawer.setAttribute('open', '');
-  }
-}
-
-function apply(f: HTMLFormElement, g: HTMLElement, cards: HTMLElement[]): void {
-  const filters = readForm(f);
-  const sorted = [...cards].sort(compare(filters.sort));
-  g.append(...sorted);
-
-  let matched = 0;
-  for (const card of sorted) {
-    const ok = matches(card, filters);
-    if (ok) {
-      matched += 1;
-      card.hidden = matched > visibleLimit;
-    } else {
-      card.hidden = true;
-    }
-  }
-
-  if (countEl) {
-    const forms = JSON.parse(countEl.dataset.forms ?? '[]') as string[];
-    countEl.textContent = `${matched} ${plural(matched, forms, countEl.dataset.lang ?? 'az')}`;
-  }
-  if (none) none.hidden = matched > 0;
-
-  const remaining = Math.max(0, matched - visibleLimit);
-  if (pager && loadMoreBtn) {
-    pager.hidden = matched === 0 || (remaining === 0 && matched <= PAGE_SIZE);
-    loadMoreBtn.hidden = remaining === 0;
-    if (remaining > 0) {
-      const lang = countEl?.dataset.lang ?? 'az';
-      const nextBatch = Math.min(PAGE_SIZE, remaining);
-      loadMoreBtn.textContent =
-        lang === 'ru'
-          ? `Показать ещё ${nextBatch} (осталось ${remaining})`
-          : lang === 'en'
-            ? `Show ${nextBatch} more (${remaining} left)`
-            : `Daha ${nextBatch} məhsul göstər (${remaining} qalıb)`;
-    }
-  }
-  writeUrl(filters);
-}
-
-if (form && grid) {
+  const countEl = document.querySelector<HTMLElement>('[data-count]');
+  const none = document.querySelector<HTMLElement>('[data-none]');
+  const pager = document.querySelector<HTMLElement>('[data-pager]');
+  const loadMoreBtn = document.querySelector<HTMLButtonElement>('[data-load-more]');
+  const scrollTopBtn = document.querySelector<HTMLButtonElement>('[data-scroll-top]');
+  const drawer = document.querySelector<HTMLDetailsElement>('[data-filter-drawer]');
   const cards = [...grid.querySelectorAll<HTMLElement>('[data-card]')];
   cards.forEach((card, i) => (card.dataset.order = String(i)));
+
+  let visibleLimit = PAGE_SIZE;
+
+  const syncMobileDrawer = () => {
+    if (!drawer) return;
+    if (window.matchMedia('(max-width: 760px)').matches) {
+      const f = readForm(form);
+      const hasSecondary = Boolean(f.brand || f.baku || f.priced || (f.sort && f.sort !== 'featured'));
+      if (!hasSecondary) drawer.removeAttribute('open');
+    } else {
+      drawer.setAttribute('open', '');
+    }
+  };
+
+  const apply = () => {
+    const filters = readForm(form);
+    const sorted = [...cards].sort(compare(filters.sort));
+    grid.append(...sorted);
+
+    let matched = 0;
+    for (const card of sorted) {
+      const ok = matches(card, filters);
+      if (ok) {
+        matched += 1;
+        const hide = matched > visibleLimit;
+        card.hidden = hide;
+        card.style.display = hide ? 'none' : '';
+      } else {
+        card.hidden = true;
+        card.style.display = 'none';
+      }
+    }
+
+    if (countEl) {
+      const forms = JSON.parse(countEl.dataset.forms ?? '[]') as string[];
+      countEl.textContent = `${matched} ${plural(matched, forms, countEl.dataset.lang ?? 'az')}`;
+    }
+    if (none) none.hidden = matched > 0;
+
+    const remaining = Math.max(0, matched - visibleLimit);
+    if (pager && loadMoreBtn) {
+      pager.hidden = matched === 0 || (remaining === 0 && matched <= PAGE_SIZE);
+      loadMoreBtn.hidden = remaining === 0;
+      if (remaining > 0) {
+        const lang = countEl?.dataset.lang ?? 'az';
+        const nextBatch = Math.min(PAGE_SIZE, remaining);
+        loadMoreBtn.textContent =
+          lang === 'ru'
+            ? `Показать ещё ${nextBatch} (осталось ${remaining})`
+            : lang === 'en'
+              ? `Show ${nextBatch} more (${remaining} left)`
+              : `Daha ${nextBatch} məhsul göstər (${remaining} qalıb)`;
+      }
+    }
+    writeUrl(filters);
+  };
+
   const run = (resetPage = false) => {
     if (resetPage) visibleLimit = PAGE_SIZE;
-    apply(form, grid, cards);
+    apply();
   };
+
   readUrl(form);
   syncMobileDrawer();
+
   form.addEventListener('input', () => run(true));
-  form.addEventListener('change', () => run(true));
+  form.addEventListener('change', (e) => {
+    const target = e.target;
+    if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) {
+      run(true);
+    }
+  });
   form.addEventListener('submit', (event) => event.preventDefault());
+
   document.querySelector('[data-reset]')?.addEventListener('click', () => {
     form.reset();
     run(true);
   });
-  loadMoreBtn?.addEventListener('click', () => {
+
+  loadMoreBtn?.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
     visibleLimit += PAGE_SIZE;
     run(false);
   });
+
   scrollTopBtn?.addEventListener('click', () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
+
   run(true);
 }
+
+initCatalog();
+document.addEventListener('astro:page-load', initCatalog);

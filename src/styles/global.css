@@ -10,15 +10,17 @@
      charcoal rather than olive: olive running text reads tinted and tires the eye, and the
      olive earns its weight by appearing only where something can be done. */
   --bg: #f8f6f1;
-  --surface: #f1eee7;
-  --ground: #ede9e0;
-  --ink: #20211e;
-  --muted: #6b6459;
-  --deep: #1f2608;
-  --accent: #303a27;
+  --surface: #f2efe8;
+  --ground: #eae5db;
+  --ink: #1e201c;
+  --muted: #665f54;
+  --deep: #18200d;
+  --accent: #2b3821;
   --accent-ink: #f8f6f1;
-  --field-1: #303a27;
+  --field-1: #232d1a;
   --field-1-ink: #f8f6f1;
+  --gold: #9a804f;
+  --gold-soft: color-mix(in srgb, #9a804f 14%, transparent);
   --stone: #a39a8a;
 
   /* Only real tables and form fields draw a line; surfaces separate by a step in tone. */
@@ -233,6 +235,48 @@ h3, h4 { letter-spacing: var(--track-lead); line-height: 1.08; }
 .lang a[aria-current='true'] { color: var(--ink); }
 .basket-btn { letter-spacing: var(--track-label); font-size: var(--step-label); }
 .basket-btn .basket-btn__count { font-variant-numeric: tabular-nums; }
+.search-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 0 12px; border: 1px solid var(--line); background: transparent;
+  color: var(--ink); font-size: var(--step-label); cursor: pointer;
+  transition: border-color var(--dur-ui) ease, background-color var(--dur-ui) ease;
+}
+.search-btn:hover { border-color: var(--ink); background: var(--surface); }
+.search-dialog {
+  margin: min(10vh, 72px) auto auto; padding: 0; border: 1px solid var(--line-strong);
+  width: min(640px, calc(100vw - 24px)); max-height: 80dvh;
+  background: var(--bg); color: var(--ink);
+  box-shadow: 0 28px 80px rgba(24, 32, 13, 0.22);
+}
+.search-dialog::backdrop { background: rgba(24, 32, 13, 0.48); }
+.search-dialog__inner { display: grid; max-height: 80dvh; grid-template-rows: auto 1fr; }
+.search-dialog__head {
+  display: flex; align-items: center; gap: 12px; padding: 16px 20px;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.search-dialog__input {
+  flex: 1; min-height: 44px; border: 0; border-bottom: 1px solid var(--line-strong);
+  background: transparent; font-size: var(--step-body); padding: 0 4px;
+}
+.search-dialog__input:focus { outline: none; border-bottom-color: var(--accent); }
+.search-dialog__close {
+  border: 0; background: none; cursor: pointer; padding: 6px 8px;
+  font-size: var(--step-small); color: var(--muted); text-decoration: underline;
+}
+.search-dialog__results { overflow-y: auto; padding: 12px 20px 20px; display: grid; gap: 10px; }
+.search-dialog__empty { padding: 24px 0; color: var(--muted); font-size: var(--step-small); }
+.search-hit {
+  display: grid; grid-template-columns: 52px 1fr auto; gap: 14px; align-items: center;
+  padding: 10px; background: var(--surface); text-decoration: none;
+  border: 1px solid transparent; transition: border-color var(--dur-ui) ease;
+}
+.search-hit:hover { border-color: var(--accent); }
+.search-hit__img { width: 52px; height: 65px; object-fit: cover; background: var(--ground); }
+.search-hit__meta { display: grid; gap: 2px; min-width: 0; }
+.search-hit__brand { font-size: 0.78rem; color: var(--muted); }
+.search-hit__name { font-size: var(--step-small); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.search-hit__right { display: grid; justify-items: end; gap: 4px; font-size: var(--step-small); font-weight: 600; white-space: nowrap; }
+.search-hit__baku { padding: 2px 7px; background: var(--accent); color: var(--accent-ink); border: 1px solid var(--gold); font-size: 0.7rem; font-weight: 500; }
 
 /* ---------- Feedback ----------
    A control answers within a frame or two, and it answers by giving: a press that only changes
@@ -329,7 +373,8 @@ h3, h4 { letter-spacing: var(--track-lead); line-height: 1.08; }
 /* ---------- Product card ---------- */
 
 .card { display: grid; gap: 10px; align-content: start; text-decoration: none; position: relative; }
-.card__pic { aspect-ratio: 4 / 5; border: 1px solid var(--line); }
+.card__pic { aspect-ratio: 4 / 5; border: 1px solid var(--line); transition: border-color var(--dur-ui) ease; }
+.card:hover .card__pic { border-color: var(--line-strong); }
 .card__origin { font-size: 0.78rem; color: var(--muted); letter-spacing: 0.01em; }
 .card__pic img { transition: transform var(--dur-enter) var(--ease-out), opacity var(--dur-move) ease; }
 .card:hover .card__pic img { transform: scale(1.035); }
@@ -360,13 +405,14 @@ h3, h4 { letter-spacing: var(--track-lead); line-height: 1.08; }
 .card:has(.card__name a:focus-visible) .card__pic { outline: 3px solid var(--ink); outline-offset: -3px; }
 .card:has(.card__name a:focus-visible) .card__name { text-decoration: underline; }
 .card__meta { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.card__price { font-weight: 500; }
+.card__price { font-weight: 600; color: var(--ink); }
 .card__price--ask { font-weight: 400; color: var(--muted); }
 /* In-Baku marker, on the image like the brand cards. */
 .card__baku {
   position: absolute; top: 12px; left: 12px; z-index: 2;
   padding: 5px 11px; background: var(--accent); color: var(--accent-ink);
-  font-size: var(--step-small); font-weight: 500; line-height: 1;
+  border: 1px solid var(--gold);
+  font-size: var(--step-small); font-weight: 500; line-height: 1; letter-spacing: 0.015em;
 }
 /* Quick-add: a bar that rises from the foot of the image on hover or focus; above the card's own link. */
 .card__quick {

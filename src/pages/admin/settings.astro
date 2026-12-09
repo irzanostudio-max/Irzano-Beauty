@@ -55,6 +55,7 @@ if (Astro.request.method === 'POST') {
     await saveSetting('whatsapp', str('whatsapp').replace(/\D/g, '') || '994997270599');
     await saveSetting('baku_hub_address', str('baku_hub_address'));
     await saveSetting('next_liquid_flight_date', str('next_liquid_flight_date'));
+    await saveSetting('next_eu_dispatch_label', str('next_eu_dispatch_label'));
     await saveSetting('cargo_rules', JSON.stringify(JSON.parse(cargoRaw)));
     saved = true;
   }
@@ -114,6 +115,10 @@ const s = await getSiteSettings();
         <label class="field">
           <span>Növbəti maye/ətir reysi tarixi</span>
           <input type="date" name="next_liquid_flight_date" value={s.nextLiquidFlightDate} />
+        </label>
+        <label class="field field--wide">
+          <span>Növbəti Avropa konsolidasiya reysi (checkout elanı)</span>
+          <input type="text" name="next_eu_dispatch_label" value={s.nextEuDispatchLabel} required />
         </label>
         <label class="field field--wide">
           <span>Bakı təhvil məntəqəsi ünvanı</span>

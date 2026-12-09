@@ -49,6 +49,7 @@ export const checkoutInputSchema = z.object({
   phone: z.string().trim().min(7).max(32),
   contact: z.string().trim().max(120).default(''),
   finCode: z.string().trim().max(16).default(''),
+  finDeferred: z.boolean().default(false),
   deliveryMethod: z.enum(DELIVERY_METHODS).default('pickup'),
   address: z.string().trim().max(260).default(''),
   customerNote: z.string().trim().max(300).default(''),
@@ -198,4 +199,21 @@ export function buildOrderPlan(
     highQtyItems,
     exceedsCustomsLimit: crossBorderUsd > customsFreeLimitUsd,
   };
+}
+
+/**
+ * Transparent weight-based cargo estimate paid to the carrier on Baku pickup.
+ * Returns `{ minAzn: 0, maxAzn: 0 }` for Baku local stock.
+ */
+export function estimateCargoFeeAzn(
+  weightGrams: number,
+  warehouse: 'BAKU' | 'DE' | 'UK',
+): { minAzn: number; maxAzn: number } {
+  if (warehouse === 'BAKU') return { minAzn: 0, maxAzn: 0 };
+  const safeGrams = weightGrams > 0 ? weightGrams : 200;
+  if (safeGrams <= 250) return { minAzn: 5, maxAzn: 8 };
+  if (safeGrams <= 500) return { minAzn: 8, maxAzn: 13 };
+  if (safeGrams <= 1000) return { minAzn: 13, maxAzn: 20 };
+  const blocks = Math.ceil(safeGrams / 500);
+  return { minAzn: blocks * 6, maxAzn: blocks * 9 };
 }

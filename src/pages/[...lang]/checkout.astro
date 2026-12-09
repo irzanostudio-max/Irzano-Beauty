@@ -57,6 +57,11 @@ const clientConfig = {
               <input type="text" name="finCode" maxlength="7" minlength="7" pattern="[A-Za-z0-9]{7}" style="text-transform:uppercase" placeholder="1ABC2DE" />
             </label>
             <p class="checkout__hint">{s.checkout.finHint}</p>
+            <p class="checkout__hint">{s.checkout.finPrivacy}</p>
+            <label class="check">
+              <input type="checkbox" name="finDeferred" value="1" data-fin-defer />
+              <span>{s.checkout.finDefer}</span>
+            </label>
           </div>
         </section>
 
@@ -85,6 +90,10 @@ const clientConfig = {
           </label>
         </section>
 
+        <div class="sla-box">
+          <strong>{s.checkout.dispatchCutoff}:</strong> {settings.nextEuDispatchLabel}
+        </div>
+        <div class="sla-box">{s.checkout.slaNote}</div>
         <p class="checkout__notice">{s.checkout.customsNotice}</p>
         <p class="checkout__err" data-checkout-err hidden role="alert"></p>
         <button type="submit" class="btn" data-checkout-submit>{s.checkout.submit}</button>
@@ -122,9 +131,10 @@ const clientConfig = {
 
   <script type="application/json" id="checkout-config" set:html={JSON.stringify(clientConfig)} />
   <script>
-    import { buildOrderPlan, normalizeFinCode, type OrderableProduct } from '../../lib/checkout';
+    import { buildOrderPlan, estimateCargoFeeAzn, normalizeFinCode, type OrderableProduct } from '../../lib/checkout';
     import { formatAzn, formatRange, priceRange } from '../../lib/price';
     import type { BasketLine } from '../../lib/basket';
+    import { trackEvent } from '../../scripts/analytics-client';
 
     interface ClientCatalogItem extends OrderableProduct {
       slug: string;
@@ -143,6 +153,7 @@ const clientConfig = {
     const submitBtn = document.querySelector<HTMLButtonElement>('[data-checkout-submit]');
     const finWrap = document.querySelector<HTMLElement>('[data-fin-field]');
     const finInput = form?.querySelector<HTMLInputElement>('input[name="finCode"]');
+    const finDeferInput = form?.querySelector<HTMLInputElement>('[data-fin-defer]');
     const addrWrap = document.querySelector<HTMLElement>('[data-address-field]');
     const addrInput = form?.querySelector<HTMLInputElement>('input[name="address"]');
     const groupsEl = document.querySelector<HTMLElement>('[data-parcel-groups]');
@@ -163,7 +174,10 @@ const clientConfig = {
       if (addrWrap) addrWrap.hidden = !isCourier;
       if (addrInput) addrInput.required = isCourier;
     }
-    form?.addEventListener('change', toggleDeliveryFields);
+    form?.addEventListener('change', () => {
+      toggleDeliveryFields();
+      renderSummary();
+    });
     toggleDeliveryFields();
 
     finInput?.addEventListener('input', () => {
@@ -184,9 +198,11 @@ const clientConfig = {
       if (gridWrap) gridWrap.hidden = false;
 
       const plan = buildOrderPlan(resolved, cfg.usdAzn || 1.7, cfg.customsLimitUsd || 300);
+      const isDeferred = Boolean(finDeferInput?.checked);
       if (finWrap && finInput) {
         finWrap.hidden = !plan.requiresFin;
-        finInput.required = plan.requiresFin;
+        finInput.disabled = isDeferred;
+        finInput.required = plan.requiresFin && !isDeferred;
       }
 
       if (groupsEl) {
@@ -200,7 +216,8 @@ const clientConfig = {
             title.textContent = cfg.labels.parcelLabels[s.parcelType] ?? s.parcelType;
             const eta = document.createElement('span');
             eta.className = 'parcel-box__eta';
-            eta.textContent = s.etaText;
+            const est = estimateCargoFeeAzn(s.totalWeightGrams, s.warehouse);
+            eta.textContent = est.maxAzn > 0 ? `${s.etaText} · ~${est.minAzn}–${est.maxAzn} AZN` : s.etaText;
             head.append(title, eta);
 
             const ul = document.createElement('ul');
@@ -257,6 +274,9 @@ const clientConfig = {
         catalogMap = new Map(list.map((p) => [p.id, p]));
       }
       renderSummary();
+      if (lines.length > 0) {
+        trackEvent('checkout_start', { meta: { items: lines.length }, fbqEvent: 'InitiateCheckout' });
+      }
     }
 
     form?.addEventListener('submit', async (e) => {
@@ -274,7 +294,8 @@ const clientConfig = {
           customerName: String(fd.get('customerName') ?? ''),
           phone: String(fd.get('phone') ?? ''),
           contact: String(fd.get('contact') ?? ''),
-          finCode: String(fd.get('finCode') ?? ''),
+          finCode: fd.get('finDeferred') === '1' ? '' : String(fd.get('finCode') ?? ''),
+          finDeferred: fd.get('finDeferred') === '1',
           deliveryMethod: String(fd.get('deliveryMethod') ?? 'pickup'),
           address: String(fd.get('address') ?? ''),
           customerNote: String(fd.get('customerNote') ?? ''),

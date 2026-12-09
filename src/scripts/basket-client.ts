@@ -15,6 +15,7 @@ import { buildOrderPlan, type OrderableProduct } from '../lib/checkout';
 import { t } from '../i18n/ui';
 import { formatAzn, formatRange, priceRange } from '../lib/price';
 import type { Lang } from '../lib/types';
+import { trackEvent } from './analytics-client';
 
 export interface ClientItem extends OrderableProduct {
   slug: string;
@@ -272,10 +273,24 @@ document.addEventListener('click', (event) => {
     return;
   }
 
+  const bundleBtn = target.closest<HTMLButtonElement>('[data-add-bundle]');
+  if (bundleBtn?.dataset.addBundle) {
+    const ids = bundleBtn.dataset.addBundle.split(',').map((s) => s.trim()).filter(Boolean);
+    let next = lines;
+    for (const id of ids) next = addLine(next, id, 1);
+    commit(next);
+    if (bundleBtn.dataset.bundleDone) bundleBtn.textContent = bundleBtn.dataset.bundleDone;
+    trackEvent('routine_build', { meta: { count: ids.length }, fbqEvent: 'AddToCart', fbqPayload: { content_ids: ids, content_type: 'product' } });
+    openDrawer();
+    return;
+  }
+
   const add = target.closest<HTMLElement>('[data-add-to-basket]');
   if (add?.dataset.addToBasket) {
-    commit(addLine(lines, add.dataset.addToBasket));
+    const id = add.dataset.addToBasket;
+    commit(addLine(lines, id));
     flashAdded(add);
+    trackEvent('add_to_basket', { productId: id, fbqEvent: 'AddToCart', fbqPayload: { content_ids: [id], content_type: 'product' } });
     return;
   }
   const openBtn = target.closest<HTMLElement>('[data-basket-open]');
@@ -330,6 +345,7 @@ document.addEventListener('submit', async (event) => {
   const next = addLine(lines, id, qty);
   const existing = next.find((l) => l.id === id)?.note ?? '';
   commit(setNote(next, id, mergeNote(existing, note)));
+  trackEvent('add_to_basket', { productId: id, meta: { qty }, fbqEvent: 'AddToCart', fbqPayload: { content_ids: [id], content_type: 'product' } });
   openDrawer();
 });
 

@@ -24,6 +24,7 @@ export const GET: APIRoute = async () => {
       sourceCountry: p.sourceCountry ?? 'DK',
       cargoClass: p.cargoClass ?? 'standard_cosmetics_bags',
       weightGrams: p.weightGrams ?? 0,
+      actives: p.keyActives.slice(0, 4).join(' '),
     };
   });
   return new Response(JSON.stringify(items), {

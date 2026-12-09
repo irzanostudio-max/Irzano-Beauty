@@ -10,6 +10,8 @@ export interface JsonLdProductInput {
   readonly priceMin: number | null;
   readonly priceMax: number | null;
   readonly inStockBaku: boolean;
+  readonly fulfillmentMode?: string;
+  readonly cargoClass?: string;
 }
 
 export interface Crumb {
@@ -31,11 +33,42 @@ function offers(p: JsonLdProductInput, base: string): JsonLd | undefined {
   const max = p.priceMax ?? p.priceMin;
   const low = Math.min(p.priceMin, max);
   const high = Math.max(p.priceMin, max);
-  const availability = p.inStockBaku ? { availability: 'https://schema.org/InStock' } : {};
+  const isBaku = p.inStockBaku || p.fulfillmentMode === 'baku_stock';
+  const availability = isBaku
+    ? { availability: 'https://schema.org/InStock' }
+    : p.fulfillmentMode
+      ? { availability: 'https://schema.org/PreOrder' }
+      : {};
+
+  const isLiquid = p.cargoClass === 'perfume_aerosol_liquid';
+  const shippingExtras = p.fulfillmentMode
+    ? {
+        shippingDetails: {
+          '@type': 'OfferShippingDetails',
+          shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'AZ' },
+          deliveryTime: {
+            '@type': 'ShippingDeliveryTime',
+            transitTime: {
+              '@type': 'QuantitativeValue',
+              minValue: isBaku ? 1 : isLiquid ? 15 : 5,
+              maxValue: isBaku ? 2 : isLiquid ? 30 : 10,
+              unitCode: 'DAY',
+            },
+          },
+        },
+        hasMerchantReturnPolicy: {
+          '@type': 'MerchantReturnPolicy',
+          applicableCountry: 'AZ',
+          returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+          merchantReturnDays: 7,
+        },
+      }
+    : {};
+
   if (low === high) {
-    return { '@type': 'Offer', price: amount(low), priceCurrency: 'AZN', url: resolve(p.url, base), ...availability };
+    return { '@type': 'Offer', price: amount(low), priceCurrency: 'AZN', url: resolve(p.url, base), ...availability, ...shippingExtras };
   }
-  return { '@type': 'AggregateOffer', lowPrice: amount(low), highPrice: amount(high), priceCurrency: 'AZN', ...availability };
+  return { '@type': 'AggregateOffer', lowPrice: amount(low), highPrice: amount(high), priceCurrency: 'AZN', ...availability, ...shippingExtras };
 }
 
 export function productJsonLd(p: JsonLdProductInput, base: string): JsonLd {
@@ -61,6 +94,21 @@ export function breadcrumbJsonLd(items: readonly Crumb[], base: string): JsonLd 
       position: i + 1,
       name: item.name,
       item: resolve(item.url, base),
+    })),
+  };
+}
+
+export function faqPageJsonLd(entries: readonly { question: string; answer: string }[]): JsonLd {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: entries.map((e) => ({
+      '@type': 'Question',
+      name: e.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: e.answer,
+      },
     })),
   };
 }

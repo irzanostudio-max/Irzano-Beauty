@@ -43,6 +43,8 @@ if (Astro.request.method === 'POST') {
     const cargoTrackingId = String(form.get('cargoTrackingId') ?? '');
     const cargoFeeRaw = Number(form.get('cargoFeeAzn') ?? 0);
     const cargoFeeAzn = Number.isFinite(cargoFeeRaw) && cargoFeeRaw >= 0 ? cargoFeeRaw : 0;
+    const batchCode = String(form.get('batchCode') ?? '');
+    const receiptUrl = String(form.get('receiptUrl') ?? '');
     const note = String(form.get('note') ?? '');
 
     const ok = await updateOrderShipment({
@@ -51,6 +53,8 @@ if (Astro.request.method === 'POST') {
       cargoTrackingId,
       status,
       cargoFeeAzn,
+      batchCode,
+      receiptUrl,
       note,
       actorName: user.name,
     });
@@ -158,6 +162,12 @@ function parseAddress(json: string): { address?: string; customerNote?: string }
         {ordersList.map(({ order, shipments, items }) => {
           const addr = parseAddress(order.addressJson);
           const overLimit = order.usdTotal > 300;
+          const needsCrossBorder = shipments.some((s) => s.warehouse !== 'BAKU');
+          const finMissing = needsCrossBorder && !order.finCode;
+          const phoneDigits = order.phone.replace(/\D/g, '');
+          const trackLink = `${Astro.url.origin}/track?code=${encodeURIComponent(order.code)}&phone4=${encodeURIComponent(phoneDigits.slice(-4))}`;
+          const waText = `Salam, ${order.customerName}! Irzano sifarişiniz (${order.code}) üzrə status: ${order.status}. Canlı izləmə: ${trackLink}`;
+          const waNotifyUrl = phoneDigits ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(waText)}` : '';
           return (
             <article class="order-card">
               <header class="order-card__head">
@@ -178,6 +188,7 @@ function parseAddress(json: string): { address?: string; customerNote?: string }
                 <div class="order-card__summary">
                   <span class={`tag tag--${order.status === 'delivered' ? 'published' : 'draft'}`}>{order.status}</span>
                   <span class="badge num">${order.usdTotal.toFixed(2)} USD</span>
+                  {finMissing && <span class="badge badge--warn">FİN gözlənilir</span>}
                   {overLimit && <span class="badge badge--warn num">300$ limiti keçir</span>}
                   {isOwner && (
                     <span class="badge num">
@@ -185,6 +196,9 @@ function parseAddress(json: string): { address?: string; customerNote?: string }
                         ? `${order.totalMinAzn}–${order.totalMaxAzn} ₼`
                         : `${order.totalMinAzn} ₼`}
                     </span>
+                  )}
+                  {waNotifyUrl && (
+                    <a class="btn btn--ghost" href={waNotifyUrl} target="_blank" rel="noopener">WhatsApp bildirişi</a>
                   )}
                 </div>
               </header>
@@ -245,6 +259,14 @@ function parseAddress(json: string): { address?: string; customerNote?: string }
                       <label class="field">
                         <span>Karqo haqqı (AZN)</span>
                         <input type="number" step="0.5" min="0" name="cargoFeeAzn" value={s.cargoFeeAzn} />
+                      </label>
+                      <label class="field">
+                        <span>Batch kodu (Orijinallıq)</span>
+                        <input type="text" name="batchCode" value={s.batchCode} placeholder="Məs. 4X01A" />
+                      </label>
+                      <label class="field">
+                        <span>Qəbz URL (/media/... və ya https://...)</span>
+                        <input type="text" name="receiptUrl" value={s.receiptUrl} placeholder="https://..." />
                       </label>
                       <label class="field field--wide">
                         <span>Daxili qeyd / Müştəri üçün yenilik</span>

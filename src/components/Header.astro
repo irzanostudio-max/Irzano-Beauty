@@ -12,6 +12,7 @@ const here = stripLocale(Astro.url.pathname);
 const links = [
   { href: '/catalog', label: s.nav.catalog },
   { href: '/brands', label: s.nav.brands },
+  { href: '/routine', label: s.nav.routine },
   { href: '/guides', label: s.nav.guides },
   { href: '/track', label: s.nav.track },
 ];
@@ -36,6 +37,14 @@ const isCurrent = (href: string) => here === href || here === `${href}/` || here
       </div>
     </div>
   </details>
+
+  <button type="button" class="search-btn" data-search-open aria-label={s.nav.search} title={`${s.nav.search} (/)`}>
+    <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+      <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+      <path d="M13 13l4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" />
+    </svg>
+    <span class="sr-only">{s.nav.search}</span>
+  </button>
 
   <button type="button" class="btn btn--small basket-btn" data-basket-open aria-haspopup="dialog">
     {s.nav.basket} <span class="basket-btn__count" data-basket-count>0</span>

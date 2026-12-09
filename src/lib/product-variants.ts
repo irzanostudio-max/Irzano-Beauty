@@ -3,23 +3,23 @@ export interface ProductVariantOption {
   readonly priceLabel: string;
 }
 
-/**
- * Extracts explicit variant choices ONLY when the product's own `priceText` lists multiple
- * labelled options (e.g. "Qab: 56 azn / Boya: 60–65 azn / Dəst: 105–110 azn" or
- * "60 azn (60 kapsul) / 100 azn (120 kapsul)"). Never invents options.
- */
-export function parseProductVariants(priceText: string): ProductVariantOption[] {
-  const raw = (priceText || '').trim();
+function extractOptions(rawText: string, requirePriceInSegments: boolean): ProductVariantOption[] {
+  const raw = (rawText || '').trim();
   if (!raw || (!raw.includes('/') && !raw.includes('|'))) return [];
+  const delimiter = raw.includes('|') ? /\s*\|\s*/ : /\s*\/\s*/;
   const parts = raw
-    .split(/\s*[/|]\s*/)
+    .split(delimiter)
     .map((s) => s.trim())
     .filter(Boolean);
   if (parts.length < 2) return [];
 
   const options: ProductVariantOption[] = [];
   for (const part of parts) {
-    const colon = part.match(/^([^:]{2,32}):\s*(.+)$/);
+    if (part.length > 72) continue;
+    const hasPrice = /\d+(?:[.,–-]\d+)?\s*(?:azn|₼)/i.test(part);
+    if (requirePriceInSegments && !hasPrice) continue;
+
+    const colon = part.match(/^([^:]{2,36}):\s*(.+)$/);
     if (colon) {
       options.push({ label: colon[1].trim(), priceLabel: colon[2].trim() });
       continue;
@@ -34,7 +34,26 @@ export function parseProductVariants(priceText: string): ProductVariantOption[] 
       options.push({ label: trailingWord[2].trim(), priceLabel: trailingWord[1].trim() });
       continue;
     }
-    options.push({ label: part, priceLabel: '' });
+    if (!requirePriceInSegments) options.push({ label: part, priceLabel: '' });
   }
   return options.length >= 2 ? options.slice(0, 8) : [];
+}
+
+/**
+ * Extracts explicit variant choices ONLY when the product's own `priceText` (or an explicit
+ * pipe/slash price line inside `fallbackCopy`) lists multiple labelled options with AZN prices.
+ * Never fabricates options.
+ */
+export function parseProductVariants(priceText: string, fallbackCopy = ''): ProductVariantOption[] {
+  const primary = extractOptions(priceText, false);
+  if (primary.length >= 2) return primary;
+  if (!fallbackCopy) return [];
+
+  for (const line of fallbackCopy.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed.includes('|') && !trimmed.includes('/')) continue;
+    const fromCopy = extractOptions(trimmed, true);
+    if (fromCopy.length >= 2) return fromCopy;
+  }
+  return [];
 }

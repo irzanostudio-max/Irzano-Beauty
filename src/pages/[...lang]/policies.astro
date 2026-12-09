@@ -1,0 +1,44 @@
+---
+import '../../styles/pages.css';
+import Base from '../../layouts/Base.astro';
+import { t } from '../../i18n/ui';
+import { resolveLang } from '../../lib/routes';
+import { faqPageJsonLd } from '../../lib/seo';
+
+export const prerender = false;
+
+const lang = resolveLang(Astro.params.lang);
+if (!lang) return new Response('Not found', { status: 404 });
+
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+
+const s = t(lang);
+const faqLd = faqPageJsonLd(s.policies.faq.map((f) => ({ question: f.q, answer: f.a })));
+---
+<Base lang={lang} title={s.policies.title} description={s.policies.lead} jsonLd={[faqLd]}>
+  <section class="policies wrap" aria-labelledby="policies-title">
+    <header class="page-head" data-reveal-group>
+      <h1 id="policies-title" data-reveal>{s.policies.title}</h1>
+      <p data-reveal style="--i:1">{s.policies.lead}</p>
+    </header>
+
+    {s.policies.cards.map((card) => (
+      <article class="policy-card">
+        <h2>{card.title}</h2>
+        <p>{card.body}</p>
+      </article>
+    ))}
+
+    <section aria-labelledby="faq-title">
+      <h2 id="faq-title" style="margin-bottom:16px">{s.policies.faqTitle}</h2>
+      <div class="faq-list">
+        {s.policies.faq.map((item) => (
+          <details class="faq-item">
+            <summary>{item.q}</summary>
+            <p>{item.a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+  </section>
+</Base>

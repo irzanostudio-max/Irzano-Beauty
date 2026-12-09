@@ -15,6 +15,8 @@ export const STATEMENTS: string[] = schemaSql
 const ADDITIVE_COLUMNS: readonly string[] = [
   "ALTER TABLE order_items ADD COLUMN note TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE order_items ADD COLUMN source_country TEXT NOT NULL DEFAULT 'DK'",
+  "ALTER TABLE order_shipments ADD COLUMN batch_code TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE order_shipments ADD COLUMN receipt_url TEXT NOT NULL DEFAULT ''",
 ];
 
 /**

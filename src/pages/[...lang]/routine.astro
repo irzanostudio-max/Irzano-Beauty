@@ -1,0 +1,108 @@
+---
+import '../../styles/pages.css';
+import ProductCard from '../../components/ProductCard.astro';
+import Base from '../../layouts/Base.astro';
+import { localePath, t } from '../../i18n/ui';
+import { getLiveCatalog } from '../../lib/live-catalog';
+import { formatRange } from '../../lib/price';
+import { resolveLang } from '../../lib/routes';
+import { ROUTINE_GOALS, buildClinicalRoutine, type RoutineGoal } from '../../lib/routine';
+import { getSiteSettings } from '../../lib/settings-repo';
+
+export const prerender = false;
+
+const lang = resolveLang(Astro.params.lang);
+if (!lang) return new Response('Not found', { status: 404 });
+
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+
+const s = t(lang);
+const rawGoal = Astro.url.searchParams.get('goal') ?? 'hydration';
+const goal = (ROUTINE_GOALS as readonly string[]).includes(rawGoal) ? (rawGoal as RoutineGoal) : 'hydration';
+const under300 = Astro.url.searchParams.get('under300') !== '0';
+const bakuFirst = Astro.url.searchParams.get('bakuFirst') !== '0';
+
+const [{ products }, settings] = await Promise.all([getLiveCatalog(), getSiteSettings()]);
+const routine = buildClinicalRoutine(products, {
+  goal,
+  usdAzn: settings.usdAzn,
+  customsLimitUsd: settings.customsFreeLimitUsd,
+  under300,
+  bakuFirst,
+});
+
+const stepLabels = goal === 'hair_repair' ? s.routine.stepHair : s.routine.steps;
+const bundleIds = routine.steps.map((st) => st.product.id).join(',');
+const bundlePrice = formatRange({ min: routine.totalMinAzn, max: routine.totalMaxAzn });
+---
+<Base lang={lang} title={s.routine.title} description={s.routine.lead}>
+  <section class="routine wrap" aria-labelledby="routine-title">
+    <header class="page-head" data-reveal-group>
+      <h1 id="routine-title" data-reveal>{s.routine.title}</h1>
+      <p data-reveal style="--i:1">{s.routine.lead}</p>
+    </header>
+
+    <form class="routine__form" method="GET">
+      <div class="routine__goals" role="group" aria-label={s.routine.title}>
+        {ROUTINE_GOALS.map((g) => {
+          const params = new URLSearchParams({ goal: g, under300: under300 ? '1' : '0', bakuFirst: bakuFirst ? '1' : '0' });
+          return (
+            <a
+              class="routine__pill"
+              href={`${localePath(lang, '/routine')}?${params.toString()}`}
+              aria-current={g === goal ? 'true' : undefined}
+            >
+              {(s.routine.goals as Record<string, string>)[g] ?? g}
+            </a>
+          );
+        })}
+      </div>
+
+      <input type="hidden" name="goal" value={goal} />
+      <label class="check">
+        <input type="checkbox" name="under300" value="1" checked={under300} onchange="this.form.submit()" />
+        <span>{s.routine.under300}</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" name="bakuFirst" value="1" checked={bakuFirst} onchange="this.form.submit()" />
+        <span>{s.routine.bakuFirst}</span>
+      </label>
+      <noscript><button type="submit" class="btn btn--small">{s.track.submit}</button></noscript>
+    </form>
+
+    {routine.steps.length === 0 ? (
+      <p class="checkout__notice">{s.routine.empty}</p>
+    ) : (
+      <>
+        <div class="routine__grid">
+          {routine.steps.map((st) => (
+            <div class="routine-step">
+              <span class="routine-step__num">{stepLabels[st.stepIndex]}</span>
+              <ProductCard product={st.product} lang={lang} sizes="(max-width: 900px) 100vw, 33vw" />
+              {st.matchedSignals.length > 0 && (
+                <p class="routine-step__why">{st.matchedSignals.join(' · ')}</p>
+              )}
+            </div>
+          ))}
+        </div>
+
+        <div class="routine__bar">
+          <div class="routine__totals">
+            <strong class="num">{s.basket.total}: {bundlePrice ?? '—'}</strong>
+            <span class="checkout__hint num">
+              {s.basket.customsGauge(routine.totalUsd, settings.customsFreeLimitUsd)}
+            </span>
+          </div>
+          <button
+            type="button"
+            class="btn"
+            data-add-bundle={bundleIds}
+            data-bundle-done={s.routine.bundleAdded}
+          >
+            {s.routine.addBundle}
+          </button>
+        </div>
+      </>
+    )}
+  </section>
+</Base>

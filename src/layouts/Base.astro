@@ -19,6 +19,7 @@ import interCyrillic from '@fontsource-variable/inter/files/inter-cyrillic-wght-
 import BasketDrawer from '../components/BasketDrawer.astro';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
+import SearchModal from '../components/SearchModal.astro';
 import { SITE } from '../config';
 import { HTML_LANG, localePath, stripLocale, t } from '../i18n/ui';
 import type { FoundPicture } from '../lib/catalog';
@@ -30,13 +31,18 @@ interface Props {
   title?: string;
   description?: string;
   image?: string;
+  productId?: string;
   tallFooter?: boolean;
   credits?: readonly FoundPicture[];
   /** Structured data for this page (schema.org objects). */
   jsonLd?: readonly Record<string, unknown>[];
 }
 
-const { lang, title, description, image, tallFooter = false, credits = [], jsonLd = [] } = Astro.props;
+const { lang, title, description, image, productId, tallFooter = false, credits = [], jsonLd = [] } = Astro.props;
+const metaPixelId = String(import.meta.env.PUBLIC_META_PIXEL_ID ?? process.env.PUBLIC_META_PIXEL_ID ?? '').replace(/\D/g, '');
+const metaPixelScript = /^\d{6,20}$/.test(metaPixelId)
+  ? `!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${metaPixelId}');fbq('track','PageView');`
+  : '';
 const s = t(lang);
 const fullTitle = title ? `${title} | ${SITE.name}` : `${SITE.name} | ${s.hero.a} ${s.hero.b}`;
 const metaDescription = description ?? s.meta.description;
@@ -58,7 +64,7 @@ const preloads: Record<Lang, string[]> = {
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{fullTitle}</title>
     <meta name="description" content={metaDescription} />
-    <meta name="theme-color" content="#ecebe7" />
+    <meta name="theme-color" content="#f8f6f1" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     {preloads[lang].map((href) => <link rel="preload" as="font" type="font/woff2" href={href} crossorigin />)}
     {site && <link rel="canonical" href={absolute(localePath(lang, here))} />}
@@ -72,6 +78,7 @@ const preloads: Record<Lang, string[]> = {
     {image && <meta property="og:image" content={site ? absolute(image) : image} />}
     <meta name="twitter:card" content="summary_large_image" />
     {jsonLd.map((data) => <script type="application/ld+json" set:html={jsonLdScript(data)} />)}
+    {metaPixelScript && <script is:inline set:html={metaPixelScript} />}
     <script is:inline>
       // Hidden-until-revealed content must never stay hidden: if the motion script has not
       // started within three seconds (blocked, failed, old browser), show everything.
@@ -82,16 +89,28 @@ const preloads: Record<Lang, string[]> = {
   <body>
     <a class="skip" href="#main">{lang === 'ru' ? 'К содержанию' : lang === 'en' ? 'Skip to content' : 'Məzmuna keç'}</a>
     <Header lang={lang} />
-    <main id="main">
+    <main id="main" data-product-id={productId || undefined}>
       <slot />
     </main>
     <Footer lang={lang} tall={tallFooter} credits={credits} />
     <BasketDrawer lang={lang} />
+    <SearchModal lang={lang} />
     <script>
+      import { trackEvent } from '../scripts/analytics-client';
       import '../scripts/basket-client';
+      import '../scripts/search-client';
       import '../scripts/motion';
       import '../scripts/transitions';
       import '../scripts/cards';
+
+      const productId = document.getElementById('main')?.dataset.productId;
+      if (productId) {
+        trackEvent('product_view', {
+          productId,
+          fbqEvent: 'ViewContent',
+          fbqPayload: { content_ids: [productId], content_type: 'product' },
+        });
+      }
     </script>
   </body>
 </html>

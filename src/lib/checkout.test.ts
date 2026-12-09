@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildOrderPlan,
+  checkoutInputSchema,
   classifyParcel,
+  estimateCargoFeeAzn,
   normalizeAzPhone,
   normalizeFinCode,
   type OrderableProduct,
@@ -131,5 +133,28 @@ describe('parseProductVariants', () => {
       { label: '120 kapsul', priceLabel: '100 azn' },
     ]);
     expect(parseProductVariants('120 azn')).toEqual([]);
+    expect(parseProductVariants('165 azn', 'Qısa xülasə\nLeave-In / Yağlar: 69–75 azn | 2-li/3-lü Dəstlər: 165–185 azn')).toEqual([
+      { label: 'Leave-In / Yağlar', priceLabel: '69–75 azn' },
+      { label: '2-li/3-lü Dəstlər', priceLabel: '165–185 azn' },
+    ]);
+  });
+});
+
+describe('estimateCargoFeeAzn & finDeferred schema', () => {
+  it('returns zero for Baku hub and weight ranges for EU/UK', () => {
+    expect(estimateCargoFeeAzn(300, 'BAKU')).toEqual({ minAzn: 0, maxAzn: 0 });
+    expect(estimateCargoFeeAzn(200, 'DE')).toEqual({ minAzn: 5, maxAzn: 8 });
+    expect(estimateCargoFeeAzn(450, 'UK')).toEqual({ minAzn: 8, maxAzn: 13 });
+  });
+
+  it('accepts finDeferred in checkoutInputSchema', () => {
+    const parsed = checkoutInputSchema.safeParse({
+      customerName: 'Aysel Aliyeva',
+      phone: '0501234567',
+      finDeferred: true,
+      items: [{ id: 'p1', qty: 1 }],
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.finDeferred).toBe(true);
   });
 });

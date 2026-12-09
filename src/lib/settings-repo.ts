@@ -18,6 +18,7 @@ export interface SiteSettings {
   whatsapp: string;
   bakuHubAddress: string;
   nextLiquidFlightDate: string;
+  nextEuDispatchLabel: string;
   cargoRules: Record<string, CargoRule>;
 }
 
@@ -32,6 +33,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   whatsapp: '994997270599',
   bakuHubAddress: 'Bakı şəhəri, mərkəzi təhvil məntəqəsi (təsdiqdən sonra ünvan göndərilir)',
   nextLiquidFlightDate: '',
+  nextEuDispatchLabel: 'Hər Cümə axşamı 22:00-dək toplanır → Bazar ertəsi Almaniya anbarında',
   cargoRules: {
     standard_cosmetics_bags: { carriers: ['Aser', 'Colibri', 'Expargo', 'Postlink', 'KoliPlus'], days: '5–10' },
     supplements_vitamins: { carriers: ['Aser', 'Colibri', 'Expargo', 'Postlink', 'KoliPlus'], days: '7–14' },
@@ -69,6 +71,7 @@ export async function getSiteSettings(): Promise<SiteSettings> {
       whatsapp: (map.get('whatsapp') || DEFAULT_SETTINGS.whatsapp).replace(/\D/g, '') || DEFAULT_SETTINGS.whatsapp,
       bakuHubAddress: map.get('baku_hub_address') || DEFAULT_SETTINGS.bakuHubAddress,
       nextLiquidFlightDate: map.get('next_liquid_flight_date') || '',
+      nextEuDispatchLabel: map.get('next_eu_dispatch_label') || DEFAULT_SETTINGS.nextEuDispatchLabel,
       cargoRules,
     };
   } catch {

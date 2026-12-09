@@ -77,6 +77,22 @@ const formatTime = (ts: number) =>
                 {shp.status === 'customs_ready' && (
                   <p class="shipment__customs">{s.track.customsAlert}</p>
                 )}
+                {(shp.batchCode || shp.receiptUrl) && (
+                  <aside class="passport">
+                    <span class="passport__title">{s.track.passportTitle}</span>
+                    <div class="passport__facts">
+                      {shp.batchCode && (
+                        <span>{s.track.batchCode}: <strong class="num">{shp.batchCode}</strong></span>
+                      )}
+                      {shp.receiptUrl && (shp.receiptUrl.startsWith('https://') || shp.receiptUrl.startsWith('/media/')) && (
+                        <a class="text-link" href={shp.receiptUrl} target="_blank" rel="noopener">
+                          {s.track.receiptLink} →
+                        </a>
+                      )}
+                    </div>
+                    <p>{s.track.passportNote}</p>
+                  </aside>
+                )}
                 <ol class="timeline">
                   {statusOrder.map((st, i) => (
                     <li class:list={['timeline__step', { 'is-done': idx > i, 'is-now': idx === i }]}>

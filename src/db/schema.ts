@@ -132,6 +132,8 @@ export const orderShipments = sqliteTable('order_shipments', {
   status: text('status').notNull().default('pending_buy'),
   cargoFeeAzn: real('cargo_fee_azn').notNull().default(0),
   etaText: text('eta_text').notNull().default(''),
+  batchCode: text('batch_code').notNull().default(''),
+  receiptUrl: text('receipt_url').notNull().default(''),
   note: text('note').notNull().default(''),
   updatedAt: integer('updated_at').notNull(),
 });

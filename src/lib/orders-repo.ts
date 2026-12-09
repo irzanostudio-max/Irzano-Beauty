@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { asc, desc, eq } from 'drizzle-orm';
+import { asc, desc, eq, sql } from 'drizzle-orm';
 import { db, ensureReady } from '../db';
-import { analyticsEvents, orderEvents, orderItems, orderShipments, orders, priceInquiries } from '../db/schema';
+import { analyticsEvents, orderEvents, orderItems, orderShipments, orders, priceInquiries, products } from '../db/schema';
 import {
   buildOrderPlan,
   normalizeAzPhone,
@@ -11,6 +11,7 @@ import {
   type OrderableProduct,
   type ShipmentStatus,
 } from './checkout';
+import { invalidateLiveCatalogCache } from './live-catalog';
 import type { SiteSettings } from './settings-repo';
 
 export type OrderRow = typeof orders.$inferSelect;
@@ -57,7 +58,7 @@ export async function createOrder(
 
   const plan = buildOrderPlan(resolvedLines, siteSettings.usdAzn, siteSettings.customsFreeLimitUsd);
   const fin = normalizeFinCode(input.finCode);
-  if (plan.requiresFin && fin.length !== 7) {
+  if (plan.requiresFin && !input.finDeferred && fin.length !== 7) {
     throw new Error('fin_required');
   }
   if (input.deliveryMethod === 'courier' && input.address.trim().length < 5) {
@@ -79,12 +80,13 @@ export async function createOrder(
     customerName: input.customerName.trim(),
     phone: normalizedPhone,
     contact: input.contact.trim(),
-    finCode: fin || null,
+    finCode: fin.length === 7 ? fin : null,
     deliveryMethod: input.deliveryMethod,
     addressJson: JSON.stringify({
       address: input.address.trim(),
       customerNote: input.customerNote.trim(),
       bakuHub: siteSettings.bakuHubAddress,
+      finDeferred: Boolean(plan.requiresFin && input.finDeferred && fin.length !== 7),
     }),
     totalMinAzn: plan.totalMinAzn,
     totalMaxAzn: plan.totalMaxAzn,
@@ -97,6 +99,7 @@ export async function createOrder(
     updatedAt: now,
   });
 
+  let touchedBakuStock = false;
   for (const { product, qty, note } of resolvedLines) {
     await db.insert(orderItems).values({
       id: uid('oi'),
@@ -113,7 +116,15 @@ export async function createOrder(
       fulfillmentMode: product.fulfillmentMode,
       weightGrams: product.weightGrams,
     });
+    if (product.fulfillmentMode === 'baku_stock') {
+      touchedBakuStock = true;
+      await db
+        .update(products)
+        .set({ bakuStockQty: sql`MAX(0, ${products.bakuStockQty} - ${qty})`, updatedAt: now })
+        .where(eq(products.id, product.id));
+    }
   }
+  if (touchedBakuStock) invalidateLiveCatalogCache();
 
   for (const s of plan.shipments) {
     const isBaku = s.warehouse === 'BAKU';
@@ -235,12 +246,27 @@ export async function listAdminOrders(): Promise<
   }));
 }
 
+function safeReceiptUrl(raw: string): string {
+  const s = raw.trim();
+  if (!s) return '';
+  if (s.startsWith('/media/')) return s;
+  try {
+    const parsed = new URL(s);
+    if (parsed.protocol === 'https:') return parsed.href;
+  } catch {
+    // Reject malformed or non-HTTPS schemes such as javascript: or data:.
+  }
+  return '';
+}
+
 export async function updateOrderShipment(input: {
   shipmentId: string;
   cargoCompany: CargoCompany | '';
   cargoTrackingId: string;
   status: ShipmentStatus;
   cargoFeeAzn: number;
+  batchCode?: string;
+  receiptUrl?: string;
   note: string;
   actorName: string;
 }): Promise<boolean> {
@@ -248,6 +274,8 @@ export async function updateOrderShipment(input: {
   const [existing] = await db.select().from(orderShipments).where(eq(orderShipments.id, input.shipmentId)).limit(1);
   if (!existing) return false;
   const now = Date.now();
+  const cleanBatch = input.batchCode !== undefined ? input.batchCode.trim().slice(0, 80) : existing.batchCode;
+  const cleanReceipt = input.receiptUrl !== undefined ? safeReceiptUrl(input.receiptUrl) : existing.receiptUrl;
   await db
     .update(orderShipments)
     .set({
@@ -255,6 +283,8 @@ export async function updateOrderShipment(input: {
       cargoTrackingId: input.cargoTrackingId.trim(),
       status: input.status,
       cargoFeeAzn: Math.max(0, input.cargoFeeAzn),
+      batchCode: cleanBatch,
+      receiptUrl: cleanReceipt,
       note: input.note.trim(),
       updatedAt: now,
     })

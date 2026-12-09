@@ -11,7 +11,7 @@ import InBaku from '../../components/home/InBaku.astro';
 import Stats from '../../components/home/Stats.astro';
 import Process from '../../components/home/Process.astro';
 import { FEATURED, SITE } from '../../config';
-import { t } from '../../i18n/ui';
+import { localePath, t } from '../../i18n/ui';
 import Base from '../../layouts/Base.astro';
 import { coverImage, foundPicture, productById as staticProductById } from '../../lib/catalog';
 import { getLiveCatalog } from '../../lib/live-catalog';
@@ -50,6 +50,13 @@ const store = {
   <AccordionSlider lang={lang} id="new-in" title={s.slider.newTitle} lead={s.slider.newLead} products={newIn} />
   <Categories lang={lang} products={live.products} />
   <Brands lang={lang} brands={live.brands} />
+  <section class="routine-callout">
+    <div class="routine-callout__text">
+      <h2>{s.routine.title}</h2>
+      <p>{s.routine.homeLead}</p>
+    </div>
+    <a class="btn" href={localePath(lang, '/routine')}>{s.routine.homeCta}</a>
+  </section>
   <InBaku lang={lang} inBaku={live.inBaku} />
   <Process lang={lang} />
   <About lang={lang} productsCount={live.products.length} brandsCount={live.brands.length} allGuides={live.guides} />

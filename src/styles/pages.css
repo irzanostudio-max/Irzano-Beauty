@@ -60,13 +60,17 @@
 }
 .field input::placeholder { color: var(--muted); }
 .field input:hover, .field select:hover { border-bottom-color: var(--ink); }
-.field select { padding-right: 28px; -webkit-appearance: none; appearance: none; background-image: none; cursor: pointer; }
+.field select {
+  padding-right: 28px; -moz-appearance: none; -webkit-appearance: none; appearance: none;
+  background-color: transparent; background-image: none; cursor: pointer;
+}
+.field select::-ms-expand { display: none; }
 /* The select needs to look like one: a chevron, since the native arrow is turned off. */
 .field:has(select) { position: relative; }
 .field:has(select)::after {
-  content: ''; position: absolute; right: 8px; bottom: 20px;
-  width: 8px; height: 8px;
-  border-right: 1px solid var(--muted); border-bottom: 1px solid var(--muted);
+  content: ''; position: absolute; right: 6px; bottom: 19px;
+  width: 7px; height: 7px;
+  border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
   transform: rotate(45deg); pointer-events: none;
 }
 .field--search { flex: 1 1 280px; }
@@ -266,4 +270,64 @@ video.product__media { background: #111; }
 .track__events { list-style: none; display: grid; gap: 10px; padding: 20px 24px; background: var(--surface); font-size: var(--step-small); }
 .track__events li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; }
 .track__events span { color: var(--muted); }
+
+/* ---------- Proof-of-Origin Passport & SLA ---------- */
+
+.passport {
+  padding: 16px 18px; background: var(--gold-soft); border: 1px solid var(--gold);
+  display: grid; gap: 8px; font-size: var(--step-small);
+}
+.passport__title { font-weight: 600; color: var(--ink); letter-spacing: var(--track-label); }
+.passport__facts { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+.sla-box {
+  padding: 14px 16px; background: var(--ground); border-left: 2px solid var(--gold);
+  display: grid; gap: 6px; font-size: var(--step-small);
+}
+.product__az-details {
+  padding: 14px 16px; background: var(--surface); font-size: var(--step-small);
+  display: grid; gap: 10px;
+}
+.product__az-details summary { cursor: pointer; font-weight: 500; }
+.product__az-details-body { padding-top: 10px; display: grid; gap: 10px; border-top: 1px solid var(--line); }
+
+/* ---------- Routine Builder (/routine) ---------- */
+
+.routine { padding-bottom: var(--section); }
+.routine__form {
+  display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: end;
+  padding: 24px; background: var(--surface); margin-bottom: 32px;
+}
+.routine__goals { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; }
+.routine__pill {
+  position: relative; display: inline-flex; align-items: center;
+  min-height: 44px; padding: 0 18px; border: 1px solid var(--line-strong);
+  background: var(--bg); color: var(--ink); font-size: var(--step-small); font-weight: 500;
+  cursor: pointer; text-decoration: none;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+.routine__pill:hover { border-color: var(--ink); }
+.routine__pill[aria-current='true'] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.routine__grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gutter);
+  margin-bottom: 32px;
+}
+@media (max-width: 900px) { .routine__grid { grid-template-columns: 1fr; } }
+.routine-step { background: var(--surface); padding: 18px; display: grid; gap: 14px; align-content: start; border: 1px solid var(--line); }
+.routine-step__num { font-size: var(--step-label); color: var(--gold); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.routine-step__why { font-size: 0.82rem; color: var(--muted); }
+.routine__bar {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px 28px;
+  padding: 24px; background: var(--surface); border-top: 2px solid var(--accent);
+}
+.routine__totals { display: grid; gap: 4px; }
+
+/* ---------- Policies & FAQ (/policies) ---------- */
+
+.policies { padding-bottom: var(--section); display: grid; gap: 40px; max-width: 920px; }
+.policy-card { padding: clamp(22px, 3vw, 34px); background: var(--surface); border-left: 3px solid var(--accent); display: grid; gap: 12px; }
+.policy-card h2 { font-size: var(--step-lead); }
+.faq-list { display: grid; gap: 12px; }
+.faq-item { background: var(--surface); padding: 18px 22px; }
+.faq-item summary { cursor: pointer; font-weight: 500; font-size: var(--step-body); }
+.faq-item p { margin-top: 10px; color: var(--ink-soft); font-size: var(--step-small); line-height: 1.65; }
 

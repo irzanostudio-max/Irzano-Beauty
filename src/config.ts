@@ -24,7 +24,7 @@ export const SITE = {
  */
 export const FEATURED = {
   /** Frames that pass between the two halves of the hero sentence. */
-  heroReel: ['DfQPN-3jZCm', 'DemBpczjdW3', 'Ddjd15_jdms', 'DdLglk_jUgg'],
+  heroReel: ['DfQPN-3jZCm', 'DemBpczjdW3', 'DeVHIS-jZHp', 'DdLglk_jUgg'],
   /**
    * "New in": the newest catalogue additions whose cover is a clean product photograph
    * (newest first; infographic covers left out). Each is a real vault listing.
