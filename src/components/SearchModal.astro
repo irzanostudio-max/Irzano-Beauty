@@ -15,12 +15,16 @@ const s = t(lang);
   aria-label={s.nav.search}
   data-lang={lang}
   data-product-base={localePath(lang, '/product/')}
+  data-catalog-url={localePath(lang, '/catalog')}
   data-price-ask={s.product.priceOnRequest}
   data-baku-label={s.product.inBaku}
   data-empty-label={s.nav.searchEmpty}
+  data-all-label={s.nav.searchAll}
+  data-error-label={s.nav.loadError}
+  data-retry-label={s.nav.retry}
 >
   <div class="search-dialog__inner">
-    <div class="search-dialog__head">
+    <form class="search-dialog__head" data-search-dialog-form>
       <input
         type="search"
         class="search-dialog__input"
@@ -30,7 +34,7 @@ const s = t(lang);
         autocomplete="off"
       />
       <button type="button" class="search-dialog__close" data-search-close>{s.basket.close}</button>
-    </div>
-    <div class="search-dialog__results" data-search-results></div>
+    </form>
+    <div class="search-dialog__results" data-search-results aria-live="polite"></div>
   </div>
 </dialog>

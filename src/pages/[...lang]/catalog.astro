@@ -21,71 +21,159 @@ const categories = CATEGORY_ORDER.map((key) => ({
   label: categoryLabel(key, lang),
   count: products.filter((p) => p.category === key).length,
 })).filter((c) => c.count > 0);
-const countForms = lang === 'ru' ? ['товар', 'товара', 'товаров'] : lang === 'en' ? ['product', 'products', 'products'] : ['məhsul', 'məhsul', 'məhsul'];
+const countForms =
+  lang === 'ru'
+    ? ['товар', 'товара', 'товаров']
+    : lang === 'en'
+      ? ['product', 'products', 'products']
+      : ['məhsul', 'məhsul', 'məhsul'];
+const showTpl =
+  lang === 'ru'
+    ? 'Показать {n} {word}'
+    : lang === 'en'
+      ? 'Show {n} {word}'
+      : '{n} məhsulu göstər';
 ---
-<Base lang={lang} title={s.catalog.title} description={s.catalog.lead(products.length)}>
+<Base lang={lang} hasInlineSearch title={s.catalog.title} description={s.catalog.lead(products.length)}>
   <section class="catalog wrap" aria-labelledby="catalog-title">
-    <header class="page-head" data-reveal-group>
-      <h1 id="catalog-title" data-reveal>{s.catalog.title}</h1>
-      <p data-reveal style="--i:1">{s.catalog.lead(products.length)}</p>
+    <header class="page-head page-head--compact">
+      <h1 id="catalog-title">{s.catalog.title}</h1>
+      <p>{s.catalog.lead(products.length)}</p>
     </header>
 
-    <form class="filters" data-filters role="search" aria-label={s.catalog.search}>
-      <fieldset class="filters__cats">
-        <legend class="sr-only">{s.catalog.category}</legend>
-        <label><input type="radio" name="category" value="" checked /><span>{s.catalog.all} <span class="num">{products.length}</span></span></label>
-        {categories.map((c) => (
-          <label><input type="radio" name="category" value={c.key} /><span>{c.label} <span class="num">{c.count}</span></span></label>
-        ))}
-      </fieldset>
+    <form class="catalog__controls" data-filters role="search" aria-label={s.catalog.search}>
+      <div class="catalog__search-row">
+        <div class="inline-search__form catalog__search-box">
+          <svg class="inline-search__icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6" />
+            <path d="M13 13l4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" />
+          </svg>
+          <input
+            type="search"
+            name="q"
+            class="inline-search__input"
+            placeholder={s.catalog.searchPlaceholder}
+            aria-label={s.catalog.searchPlaceholder}
+            autocomplete="off"
+            data-catalog-search
+          />
+          <button type="button" class="inline-search__clear" data-search-clear aria-label={s.nav.searchClear} hidden>
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
 
-      <div class="filters__bar">
-        <label class="field field--search">
-          <span class="field__label">{s.catalog.search}</span>
-          <input type="search" name="q" placeholder={s.catalog.searchPlaceholder} autocomplete="off" />
-        </label>
+        <div class="catalog__toolbar">
+          <p class="catalog__count num" aria-live="polite" data-count data-lang={lang} data-forms={JSON.stringify(countForms)}>
+            {s.catalog.count(products.length)}
+          </p>
+          <button
+            type="button"
+            class="btn btn--outline btn--small catalog__filter-btn"
+            data-open-filters
+            aria-haspopup="dialog"
+            aria-controls="catalog-filter-sheet"
+          >
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+              <path d="M3 5h14M6 10h8M8 15h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" />
+            </svg>
+            <span>{s.catalog.filtersToggle}</span>
+            <span class="filter-badge num" data-filter-badge hidden>0</span>
+          </button>
+          <label class="catalog__sort-wrap">
+            <span class="sr-only">{s.catalog.sort}</span>
+            <select name="sort" aria-label={s.catalog.sort}>
+              <option value="featured" selected>{s.catalog.sortFeatured}</option>
+              <option value="new">{s.catalog.sortNew}</option>
+              <option value="price-up">{s.catalog.sortPriceUp}</option>
+              <option value="price-down">{s.catalog.sortPriceDown}</option>
+            </select>
+          </label>
+        </div>
+      </div>
 
-        <details class="filters__drawer" data-filter-drawer open>
-          <summary class="filters__toggle">{s.catalog.filtersToggle}</summary>
-          <div class="filters__row">
-            <label class="field">
-              <span class="field__label">{s.catalog.brand}</span>
-              <select name="brand">
-                <option value="">{s.catalog.allBrands}</option>
-                {brands.map((b) => <option value={b.slug}>{b.name}</option>)}
-              </select>
-            </label>
-            <label class="field">
-              <span class="field__label">{s.catalog.sort}</span>
-              <select name="sort">
-                <option value="featured" selected>{s.catalog.sortFeatured}</option>
-                <option value="new">{s.catalog.sortNew}</option>
-                <option value="price-up">{s.catalog.sortPriceUp}</option>
-                <option value="price-down">{s.catalog.sortPriceDown}</option>
-              </select>
-            </label>
-            <label class="check"><input type="checkbox" name="baku" value="1" /><span>{s.catalog.inBaku}</span></label>
-            <label class="check"><input type="checkbox" name="priced" value="1" /><span>{s.catalog.priced}</span></label>
+      <div class="active-chips" data-active-chips hidden aria-label={s.catalog.activeFilters}></div>
+
+      <div class="catalog__layout">
+        <dialog
+          class="filter-sheet"
+          id="catalog-filter-sheet"
+          data-filter-sheet
+          aria-labelledby="filter-sheet-title"
+          data-all-label={s.catalog.all}
+          data-all-brands-label={s.catalog.allBrands}
+          data-baku-label={s.catalog.inBaku}
+          data-priced-label={s.catalog.priced}
+          data-clear-label={s.catalog.clearAll}
+        >
+          <div class="filter-sheet__inner">
+            <div class="filter-sheet__head">
+              <h2 id="filter-sheet-title">{s.catalog.filtersToggle}</h2>
+              <button type="button" class="basket__close" data-close-filters>{s.basket.close}</button>
+            </div>
+
+            <div class="filter-sheet__body">
+              <fieldset class="filter-group">
+                <legend class="filter-group__title">{s.catalog.category}</legend>
+                <div class="filter-pills">
+                  <label class="filter-pill">
+                    <input type="radio" name="category" value="" checked />
+                    <span>{s.catalog.all} <span class="num">{products.length}</span></span>
+                  </label>
+                  {categories.map((c) => (
+                    <label class="filter-pill">
+                      <input type="radio" name="category" value={c.key} />
+                      <span>{c.label} <span class="num">{c.count}</span></span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
+              <div class="filter-group">
+                <label class="field">
+                  <span class="field__label">{s.catalog.brand}</span>
+                  <select name="brand">
+                    <option value="">{s.catalog.allBrands}</option>
+                    {brands.map((b) => <option value={b.slug}>{b.name}</option>)}
+                  </select>
+                </label>
+              </div>
+
+              <fieldset class="filter-group">
+                <legend class="filter-group__title">{s.catalog.availability}</legend>
+                <label class="check"><input type="checkbox" name="baku" value="1" /><span>{s.catalog.inBaku}</span></label>
+                <label class="check"><input type="checkbox" name="priced" value="1" /><span>{s.catalog.priced}</span></label>
+              </fieldset>
+            </div>
+
+            <div class="filter-sheet__foot">
+              <button type="button" class="btn btn--soft" data-reset>{s.catalog.clearAll}</button>
+              <button type="button" class="btn" data-apply-filters data-show-tpl={showTpl}>
+                {s.catalog.showResults(products.length)}
+              </button>
+            </div>
           </div>
-        </details>
+        </dialog>
+
+        <div class="catalog__main">
+          <div class="grid-products grid-products--catalog" data-grid>
+            {products.map((product) => <ProductCard product={product} lang={lang} />)}
+          </div>
+
+          <div class="catalog__pager" data-pager hidden>
+            <button type="button" class="btn btn--soft" data-load-more></button>
+            <button type="button" class="text-link catalog__top" data-scroll-top>{s.catalog.backToTop}</button>
+          </div>
+
+          <div class="catalog__none" data-none hidden>
+            <p>{s.catalog.none}</p>
+            <div class="catalog__none-actions">
+              <button type="button" class="btn btn--outline" data-edit-search>{s.catalog.editSearch}</button>
+              <button type="button" class="btn" data-reset>{s.catalog.reset}</button>
+            </div>
+          </div>
+        </div>
       </div>
     </form>
-
-    <p class="catalog__count num" aria-live="polite" data-count data-lang={lang} data-forms={JSON.stringify(countForms)}>{s.catalog.count(products.length)}</p>
-
-    <div class="grid-products" data-grid>
-      {products.map((product) => <ProductCard product={product} lang={lang} />)}
-    </div>
-
-    <div class="catalog__pager" data-pager hidden>
-      <button type="button" class="btn btn--soft" data-load-more data-label-tpl={s.catalog.loadMore(999)}></button>
-      <button type="button" class="text-link catalog__top" data-scroll-top>{s.catalog.backToTop}</button>
-    </div>
-
-    <div class="catalog__none" data-none hidden>
-      <p>{s.catalog.none}</p>
-      <button type="button" class="btn" data-reset>{s.catalog.reset}</button>
-    </div>
   </section>
   <script>
     import '../../scripts/catalog-filter';

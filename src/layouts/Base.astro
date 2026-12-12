@@ -33,12 +33,13 @@ interface Props {
   image?: string;
   productId?: string;
   tallFooter?: boolean;
+  hasInlineSearch?: boolean;
   credits?: readonly FoundPicture[];
   /** Structured data for this page (schema.org objects). */
   jsonLd?: readonly Record<string, unknown>[];
 }
 
-const { lang, title, description, image, productId, tallFooter = false, credits = [], jsonLd = [] } = Astro.props;
+const { lang, title, description, image, productId, tallFooter = false, hasInlineSearch = false, credits = [], jsonLd = [] } = Astro.props;
 const metaPixelId = String(import.meta.env.PUBLIC_META_PIXEL_ID ?? process.env.PUBLIC_META_PIXEL_ID ?? '').replace(/\D/g, '');
 const metaPixelScript = /^\d{6,20}$/.test(metaPixelId)
   ? `!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${metaPixelId}');fbq('track','PageView');`
@@ -88,7 +89,7 @@ const preloads: Record<Lang, string[]> = {
   </head>
   <body>
     <a class="skip" href="#main">{lang === 'ru' ? 'К содержанию' : lang === 'en' ? 'Skip to content' : 'Məzmuna keç'}</a>
-    <Header lang={lang} />
+    <Header lang={lang} hasInlineSearch={hasInlineSearch} />
     <main id="main" data-product-id={productId || undefined}>
       <slot />
     </main>

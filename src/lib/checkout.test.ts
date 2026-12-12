@@ -119,6 +119,24 @@ describe('buildOrderPlan', () => {
     const plan = buildOrderPlan([{ product: euDryItem, qty: 3 }], 1.7, 300);
     expect(plan.highQtyItems).toEqual(['Medik8 C-Tetra (3)']);
   });
+
+  it('keeps two different variants of the same product as separate lines in shipment summary', () => {
+    const plan = buildOrderPlan(
+      [
+        { product: euDryItem, qty: 1, note: '15 ml', unitPriceMin: 69, unitPriceMax: 69 },
+        { product: euDryItem, qty: 2, note: '30 ml', unitPriceMin: 100, unitPriceMax: 100 },
+      ],
+      1.7,
+      300,
+    );
+    expect(plan.shipments).toHaveLength(1);
+    expect(plan.shipments[0].lines).toEqual([
+      { id: 'eu-dry-1', qty: 1, note: '15 ml', unitPriceMin: 69, unitPriceMax: 69 },
+      { id: 'eu-dry-1', qty: 2, note: '30 ml', unitPriceMin: 100, unitPriceMax: 100 },
+    ]);
+    expect(plan.totalMinAzn).toBe(269);
+    expect(plan.totalMaxAzn).toBe(269);
+  });
 });
 
 describe('parseProductVariants', () => {

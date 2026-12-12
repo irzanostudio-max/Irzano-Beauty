@@ -146,11 +146,11 @@
 
 .catfilter { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-bottom: clamp(32px, 4vw, 56px); }
 .catfilter button {
-  padding: 11px 18px; border: 0; cursor: pointer;
+  min-height: 44px; padding: 10px 16px; border: 1px solid var(--line); cursor: pointer;
   background: var(--surface); color: var(--muted);
   font-family: var(--font-text); font-size: var(--step-label); font-weight: 500; line-height: 1;
   letter-spacing: var(--track-label);
-  transition: background-color 200ms ease, color 200ms ease;
+  transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
 }
 .catfilter button:hover { color: var(--ink); }
 .catfilter button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }

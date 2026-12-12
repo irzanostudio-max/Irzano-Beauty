@@ -14,43 +14,53 @@ interface Props {
 
 const { lang, lookupById } = Astro.props;
 const s = t(lang);
-const frames = FEATURED.heroReel
-  .map((id) => lookupById?.(id) ?? staticProductById(id))
-  .map((product) => {
-    const image = coverImage(product);
-    if (!image) return null;
-    const name = shortName(product.name, product.brand);
-    const price = formatRange(priceRange(product)) ?? s.product.priceOnRequest;
-    return { product, image, name, caption: `${product.brand}, ${name}: ${price}`, href: localePath(lang, `/product/${product.slug}`) };
-  })
-  .filter((f): f is NonNullable<typeof f> => f !== null);
+const leadId = FEATURED.heroReel[0];
+const leadProduct = lookupById?.(leadId) ?? staticProductById(leadId);
+const leadImage = leadProduct ? coverImage(leadProduct) : null;
+const leadName = leadProduct ? shortName(leadProduct.name, leadProduct.brand) : '';
+const leadPrice = leadProduct ? (formatRange(priceRange(leadProduct)) ?? s.product.priceOnRequest) : '';
 ---
-<section class="hero" data-hero aria-labelledby="hero-title">
-  <div class="hero__stage">
-    <h1 class="hero__title" id="hero-title">
-      <span class="hero__a">{s.hero.a}</span>
-      <span class="hero__b">{s.hero.b}</span>
-    </h1>
+<section class="hero wrap" aria-labelledby="hero-title">
+  <div class="hero__inner">
+    <div class="hero__copy">
+      <h1 class="hero__title" id="hero-title">{s.hero.a} {s.hero.b}</h1>
+      <p class="hero__lead">{s.hero.tagline}</p>
 
-    <div class="hero__column">
-      <div class="hero__reel" data-reel>
-        {frames.map((f, i) => (
-          <a class="hero__frame" href={f.href} data-morph data-frame data-caption={f.caption} data-href={f.href}>
-            <span class="pic hero__pic">
-              <Img image={f.image} alt={`${f.product.brand}: ${f.name}`} sizes="(max-width: 899px) 78vw, 38vw" eager={i === 0} />
-            </span>
-            <span class="hero__frame-caption">{f.caption}</span>
-          </a>
-        ))}
+      <div class="inline-search" data-inline-search>
+        <form class="inline-search__form" action={localePath(lang, '/catalog')} method="GET" role="search" aria-label={s.nav.search}>
+          <svg class="inline-search__icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6" />
+            <path d="M13 13l4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" />
+          </svg>
+          <input
+            type="search"
+            name="q"
+            class="inline-search__input"
+            placeholder={s.nav.searchInlinePlaceholder}
+            aria-label={s.nav.searchInlinePlaceholder}
+            autocomplete="off"
+            data-inline-input
+          />
+          <button type="button" class="inline-search__clear" data-inline-clear aria-label={s.nav.searchClear} hidden>
+            <span aria-hidden="true">×</span>
+          </button>
+          <button type="submit" class="btn btn--small inline-search__submit">{s.nav.searchSubmit}</button>
+        </form>
+        <div class="inline-search__drop" data-inline-results hidden></div>
       </div>
     </div>
 
-    <div class="hero__foot">
-      <p class="hero__lead">{s.hero.lead}</p>
-      <p class="hero__trust">{s.hero.trust}</p>
-      <a class="btn" href={localePath(lang, '/catalog')}>{s.hero.cta}</a>
-    </div>
-
-    {frames[0] && <a class="hero__caption" data-hero-caption href={frames[0].href}>{frames[0].caption}</a>}
+    {leadProduct && leadImage && (
+      <a class="hero__feature" href={localePath(lang, `/product/${leadProduct.slug}`)} data-morph data-morph-root>
+        <span class="pic hero__feature-pic">
+          <Img image={leadImage} alt={`${leadProduct.brand}: ${leadName}`} sizes="(max-width: 900px) 100vw, 28vw" eager placeholder={false} />
+        </span>
+        <span class="hero__feature-meta">
+          <span class="hero__feature-brand">{leadProduct.brand}</span>
+          <span class="hero__feature-name">{leadName}</span>
+          <span class="hero__feature-price num">{leadPrice}</span>
+        </span>
+      </a>
+    )}
   </div>
 </section>

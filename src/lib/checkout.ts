@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MAX_NOTE, MAX_QTY } from './basket';
+import type { Lang } from './types';
 
 export const PARCEL_TYPES = ['baku_stock', 'eu_dry', 'eu_liquid', 'uk_dry', 'uk_liquid'] as const;
 export type ParcelType = (typeof PARCEL_TYPES)[number];
@@ -77,11 +78,20 @@ export interface OrderableProduct {
   readonly weightGrams: number;
 }
 
+export interface PlannedShipmentLine {
+  readonly id: string;
+  readonly qty: number;
+  readonly note: string;
+  readonly unitPriceMin?: number | null;
+  readonly unitPriceMax?: number | null;
+}
+
 export interface PlannedShipment {
   readonly parcelType: ParcelType;
   readonly warehouse: 'BAKU' | 'DE' | 'UK';
   readonly etaText: string;
   readonly itemIds: string[];
+  readonly lines: readonly PlannedShipmentLine[];
   readonly totalWeightGrams: number;
   readonly totalQty: number;
   readonly subtotalMinAzn: number;
@@ -92,42 +102,81 @@ export interface OrderPlan {
   readonly shipments: readonly PlannedShipment[];
   readonly totalMinAzn: number;
   readonly totalMaxAzn: number;
+  readonly pricedLines: number;
   readonly unpricedCount: number;
   readonly crossBorderMaxAzn: number;
   readonly crossBorderUsd: number;
   readonly requiresFin: boolean;
+  readonly hasCrossBorder: boolean;
   readonly highQtyItems: readonly string[];
   readonly exceedsCustomsLimit: boolean;
 }
 
-export function classifyParcel(p: Pick<OrderableProduct, 'fulfillmentMode' | 'sourceCountry' | 'cargoClass'>): {
+const PARCEL_ETA: Readonly<Record<Lang, Readonly<Record<ParcelType, string>>>> = {
+  az: {
+    baku_stock: '1–2 iş günü',
+    eu_dry: '5–10 iş günü',
+    eu_liquid: '15–30 gün (aylıq maye reysi)',
+    uk_dry: '7–10 iş günü',
+    uk_liquid: '15–30 gün (xüsusi yoxlama)',
+  },
+  ru: {
+    baku_stock: '1–2 раб. дня',
+    eu_dry: '5–10 раб. дней',
+    eu_liquid: '15–30 дней (ежемесячный рейс)',
+    uk_dry: '7–10 раб. дней',
+    uk_liquid: '15–30 дней (спецрейс)',
+  },
+  en: {
+    baku_stock: '1–2 business days',
+    eu_dry: '5–10 business days',
+    eu_liquid: '15–30 days (monthly liquid flight)',
+    uk_dry: '7–10 business days',
+    uk_liquid: '15–30 days (special flight)',
+  },
+};
+
+export function parcelEtaLabel(parcelType: ParcelType, lang: Lang = 'az'): string {
+  return PARCEL_ETA[lang][parcelType];
+}
+
+export function classifyParcel(
+  p: Pick<OrderableProduct, 'fulfillmentMode' | 'sourceCountry' | 'cargoClass'>,
+  lang: Lang = 'az',
+): {
   parcelType: ParcelType;
   warehouse: 'BAKU' | 'DE' | 'UK';
   etaText: string;
 } {
   if (p.fulfillmentMode === 'baku_stock') {
-    return { parcelType: 'baku_stock', warehouse: 'BAKU', etaText: '1–2 iş günü' };
+    return { parcelType: 'baku_stock', warehouse: 'BAKU', etaText: parcelEtaLabel('baku_stock', lang) };
   }
   const isLiquid = p.cargoClass === 'perfume_aerosol_liquid';
   if (p.sourceCountry === 'GB') {
-    return isLiquid
-      ? { parcelType: 'uk_liquid', warehouse: 'UK', etaText: '15–30 gün (xüsusi yoxlama)' }
-      : { parcelType: 'uk_dry', warehouse: 'UK', etaText: '7–10 iş günü' };
+    const parcelType: ParcelType = isLiquid ? 'uk_liquid' : 'uk_dry';
+    return { parcelType, warehouse: 'UK', etaText: parcelEtaLabel(parcelType, lang) };
   }
-  return isLiquid
-    ? { parcelType: 'eu_liquid', warehouse: 'DE', etaText: '15–30 gün (aylıq maye reysi)' }
-    : { parcelType: 'eu_dry', warehouse: 'DE', etaText: '5–10 iş günü' };
+  const parcelType: ParcelType = isLiquid ? 'eu_liquid' : 'eu_dry';
+  return { parcelType, warehouse: 'DE', etaText: parcelEtaLabel(parcelType, lang) };
 }
 
 /**
  * Pure split-shipment & Smart Customs calculator.
  * Separates Baku stock, EU dry, EU monthly liquid, and UK parcels so dry items never wait on liquid flights.
  * Only cross-border items (excluding Baku stock) count toward the monthly 300 USD import customs limit.
+ * Preserves distinct variant lines (`note`) in each parcel's `lines` array.
  */
 export function buildOrderPlan(
-  lines: ReadonlyArray<{ product: OrderableProduct; qty: number }>,
+  lines: ReadonlyArray<{
+    product: OrderableProduct;
+    qty: number;
+    note?: string;
+    unitPriceMin?: number | null;
+    unitPriceMax?: number | null;
+  }>,
   usdAzn = 1.7,
   customsFreeLimitUsd = 300,
+  lang: Lang = 'az',
 ): OrderPlan {
   const groups = new Map<
     ParcelType,
@@ -135,6 +184,7 @@ export function buildOrderPlan(
       warehouse: 'BAKU' | 'DE' | 'UK';
       etaText: string;
       itemIds: string[];
+      lines: PlannedShipmentLine[];
       totalWeightGrams: number;
       totalQty: number;
       subtotalMinAzn: number;
@@ -144,16 +194,20 @@ export function buildOrderPlan(
 
   let totalMinAzn = 0;
   let totalMaxAzn = 0;
+  let pricedLines = 0;
   let unpricedCount = 0;
   let crossBorderMaxAzn = 0;
   let requiresFin = false;
   const highQtyItems: string[] = [];
 
-  for (const { product, qty } of lines) {
-    const info = classifyParcel(product);
-    const min = (product.priceMin ?? 0) * qty;
-    const max = (product.priceMax ?? product.priceMin ?? 0) * qty;
-    if (product.priceMin === null) unpricedCount += 1;
+  for (const { product, qty, note = '', unitPriceMin, unitPriceMax } of lines) {
+    const info = classifyParcel(product, lang);
+    const pMin = unitPriceMin ?? product.priceMin;
+    const pMax = unitPriceMax ?? unitPriceMin ?? product.priceMax ?? product.priceMin;
+    const min = (pMin ?? 0) * qty;
+    const max = (pMax ?? 0) * qty;
+    if (pMin === null) unpricedCount += 1;
+    else pricedLines += 1;
     totalMinAzn += min;
     totalMaxAzn += max;
     if (info.warehouse !== 'BAKU') {
@@ -166,12 +220,14 @@ export function buildOrderPlan(
       warehouse: info.warehouse,
       etaText: info.etaText,
       itemIds: [],
+      lines: [],
       totalWeightGrams: 0,
       totalQty: 0,
       subtotalMinAzn: 0,
       subtotalMaxAzn: 0,
     };
     existing.itemIds.push(product.id);
+    existing.lines.push({ id: product.id, qty, note, unitPriceMin: pMin, unitPriceMax: pMax });
     existing.totalWeightGrams += Math.max(0, product.weightGrams) * qty;
     existing.totalQty += qty;
     existing.subtotalMinAzn += min;
@@ -192,10 +248,12 @@ export function buildOrderPlan(
     shipments,
     totalMinAzn: Math.round(totalMinAzn * 100) / 100,
     totalMaxAzn: Math.round(totalMaxAzn * 100) / 100,
+    pricedLines,
     unpricedCount,
     crossBorderMaxAzn: Math.round(crossBorderMaxAzn * 100) / 100,
     crossBorderUsd,
     requiresFin,
+    hasCrossBorder: requiresFin,
     highQtyItems,
     exceedsCustomsLimit: crossBorderUsd > customsFreeLimitUsd,
   };

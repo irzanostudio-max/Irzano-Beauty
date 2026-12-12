@@ -1,6 +1,5 @@
 import { pluralRu } from '../lib/plural';
-
-// Client-side filtering + progressive pagination for the catalogue.
+import { matchesSearchQuery } from '../lib/search';
 
 const PAGE_SIZE = 24;
 
@@ -12,12 +11,6 @@ interface Filters {
   baku: boolean;
   priced: boolean;
 }
-
-const fold = (s: string): string =>
-  s
-    .toLowerCase()
-    .replace(/ə/g, 'e').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ö/g, 'o').replace(/ü/g, 'u')
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 function plural(n: number, forms: string[], lang: string): string {
   if (lang === 'ru') return pluralRu(n, forms[0], forms[1], forms[2]);
@@ -36,7 +29,7 @@ function readForm(f: HTMLFormElement): Filters {
   };
 }
 
-function writeUrl(filters: Filters): void {
+function writeUrl(filters: Filters, visibleLimit: number): void {
   const params = new URLSearchParams();
   if (filters.category) params.set('category', filters.category);
   if (filters.brand) params.set('brand', filters.brand);
@@ -45,7 +38,14 @@ function writeUrl(filters: Filters): void {
   if (filters.baku) params.set('baku', '1');
   if (filters.priced) params.set('priced', '1');
   const query = params.toString();
-  history.replaceState(null, '', query ? `?${query}` : location.pathname);
+  const nextUrl = query ? `${location.pathname}?${query}` : location.pathname;
+  const prevState = (history.state && typeof history.state === 'object' ? history.state : {}) as Record<string, unknown>;
+  history.replaceState({ ...prevState, limit: visibleLimit }, '', nextUrl);
+  try {
+    sessionStorage.setItem('irzano-last-catalog', nextUrl);
+  } catch {
+    // Ignore storage unavailability.
+  }
 }
 
 function readUrl(f: HTMLFormElement): void {
@@ -66,7 +66,7 @@ function matches(card: HTMLElement, f: Filters): boolean {
   if (f.brand && d.brand !== f.brand) return false;
   if (f.baku && d.baku !== '1') return false;
   if (f.priced && !d.price) return false;
-  if (f.q && !fold(d.search ?? '').includes(fold(f.q))) return false;
+  if (f.q && !matchesSearchQuery(d.search ?? '', f.q)) return false;
   return true;
 }
 
@@ -110,25 +110,120 @@ function initCatalog(): void {
   const pager = document.querySelector<HTMLElement>('[data-pager]');
   const loadMoreBtn = document.querySelector<HTMLButtonElement>('[data-load-more]');
   const scrollTopBtn = document.querySelector<HTMLButtonElement>('[data-scroll-top]');
-  const drawer = document.querySelector<HTMLDetailsElement>('[data-filter-drawer]');
+  const searchInput = form.querySelector<HTMLInputElement>('[data-catalog-search]');
+  const searchClearBtn = form.querySelector<HTMLButtonElement>('[data-search-clear]');
+  const chipsWrap = document.querySelector<HTMLElement>('[data-active-chips]');
+
+  const sheet = document.querySelector<HTMLDialogElement>('[data-filter-sheet]');
+  const openFiltersBtn = document.querySelector<HTMLButtonElement>('[data-open-filters]');
+  const closeFiltersBtn = document.querySelector<HTMLButtonElement>('[data-close-filters]');
+  const applyFiltersBtn = document.querySelector<HTMLButtonElement>('[data-apply-filters]');
+  const filterBadge = document.querySelector<HTMLElement>('[data-filter-badge]');
+
   const cards = [...grid.querySelectorAll<HTMLElement>('[data-card]')];
   cards.forEach((card, i) => (card.dataset.order = String(i)));
 
-  let visibleLimit = PAGE_SIZE;
+  const savedLimit = Number((history.state as { limit?: unknown } | null)?.limit);
+  let visibleLimit = Number.isFinite(savedLimit) && savedLimit >= PAGE_SIZE ? savedLimit : PAGE_SIZE;
+  let sheetOpener: HTMLElement | null = null;
 
-  const syncMobileDrawer = () => {
-    if (!drawer) return;
-    if (window.matchMedia('(max-width: 760px)').matches) {
-      const f = readForm(form);
-      const hasSecondary = Boolean(f.brand || f.baku || f.priced || (f.sort && f.sort !== 'featured'));
-      if (!hasSecondary) drawer.removeAttribute('open');
-    } else {
-      drawer.setAttribute('open', '');
+  const lang = countEl?.dataset.lang ?? 'az';
+  const forms = JSON.parse(countEl?.dataset.forms ?? '[]') as string[];
+
+  const renderChips = (f: Filters) => {
+    if (!chipsWrap) return;
+    const chips: Array<{ label: string; clear: () => void }> = [];
+
+    if (f.q) {
+      chips.push({
+        label: `“${f.q}”`,
+        clear: () => {
+          if (searchInput) searchInput.value = '';
+        },
+      });
+    }
+    if (f.category) {
+      const checkedRadio = form.querySelector<HTMLInputElement>(`input[name="category"][value="${CSS.escape(f.category)}"]`);
+      const text = checkedRadio?.nextElementSibling?.childNodes[0]?.textContent?.trim() ?? f.category;
+      chips.push({
+        label: text,
+        clear: () => {
+          const allRadio = form.querySelector<HTMLInputElement>('input[name="category"][value=""]');
+          if (allRadio) allRadio.checked = true;
+        },
+      });
+    }
+    if (f.brand) {
+      const sel = form.elements.namedItem('brand') as HTMLSelectElement | null;
+      const text = sel?.selectedOptions[0]?.textContent ?? f.brand;
+      chips.push({
+        label: text,
+        clear: () => {
+          if (sel) sel.value = '';
+        },
+      });
+    }
+    if (f.baku) {
+      chips.push({
+        label: sheet?.dataset.bakuLabel ?? 'Bakıda',
+        clear: () => {
+          const cb = form.querySelector<HTMLInputElement>('input[name="baku"]');
+          if (cb) cb.checked = false;
+        },
+      });
+    }
+    if (f.priced) {
+      chips.push({
+        label: sheet?.dataset.pricedLabel ?? 'Qiymətli',
+        clear: () => {
+          const cb = form.querySelector<HTMLInputElement>('input[name="priced"]');
+          if (cb) cb.checked = false;
+        },
+      });
+    }
+
+    const filterCount = [f.category, f.brand, f.baku, f.priced].filter(Boolean).length;
+    if (filterBadge) {
+      filterBadge.hidden = filterCount === 0;
+      filterBadge.textContent = String(filterCount);
+    }
+
+    chipsWrap.replaceChildren();
+    chipsWrap.hidden = chips.length === 0;
+    for (const c of chips) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'active-chip';
+      btn.innerHTML = '';
+      const txt = document.createElement('span');
+      txt.textContent = c.label;
+      const x = document.createElement('span');
+      x.setAttribute('aria-hidden', 'true');
+      x.textContent = '×';
+      btn.append(txt, x);
+      btn.setAttribute('aria-label', `${sheet?.dataset.clearLabel ?? 'Clear'}: ${c.label}`);
+      btn.addEventListener('click', () => {
+        c.clear();
+        run(true);
+      });
+      chipsWrap.append(btn);
+    }
+    if (chips.length >= 2) {
+      const clearAll = document.createElement('button');
+      clearAll.type = 'button';
+      clearAll.className = 'active-chip active-chip--clear';
+      clearAll.textContent = sheet?.dataset.clearLabel ?? 'Təmizlə';
+      clearAll.addEventListener('click', () => {
+        form.reset();
+        run(true);
+      });
+      chipsWrap.append(clearAll);
     }
   };
 
   const apply = () => {
     const filters = readForm(form);
+    if (searchClearBtn) searchClearBtn.hidden = filters.q.length === 0;
     const sorted = [...cards].sort(compare(filters.sort));
     grid.append(...sorted);
 
@@ -146,18 +241,23 @@ function initCatalog(): void {
       }
     }
 
+    const word = plural(matched, forms, lang);
     if (countEl) {
-      const forms = JSON.parse(countEl.dataset.forms ?? '[]') as string[];
-      countEl.textContent = `${matched} ${plural(matched, forms, countEl.dataset.lang ?? 'az')}`;
+      countEl.textContent = `${matched} ${word}`;
+    }
+    if (applyFiltersBtn) {
+      const tpl = applyFiltersBtn.dataset.showTpl ?? '{n} məhsulu göstər';
+      applyFiltersBtn.textContent = tpl.replace('{n}', String(matched)).replace('{word}', word);
     }
     if (none) none.hidden = matched > 0;
+
+    renderChips(filters);
 
     const remaining = Math.max(0, matched - visibleLimit);
     if (pager && loadMoreBtn) {
       pager.hidden = matched === 0 || (remaining === 0 && matched <= PAGE_SIZE);
       loadMoreBtn.hidden = remaining === 0;
       if (remaining > 0) {
-        const lang = countEl?.dataset.lang ?? 'az';
         const nextBatch = Math.min(PAGE_SIZE, remaining);
         loadMoreBtn.textContent =
           lang === 'ru'
@@ -167,7 +267,7 @@ function initCatalog(): void {
               : `Daha ${nextBatch} məhsul göstər (${remaining} qalıb)`;
       }
     }
-    writeUrl(filters);
+    writeUrl(filters, visibleLimit);
   };
 
   const run = (resetPage = false) => {
@@ -176,7 +276,28 @@ function initCatalog(): void {
   };
 
   readUrl(form);
-  syncMobileDrawer();
+
+  openFiltersBtn?.addEventListener('click', () => {
+    if (!sheet || sheet.open) return;
+    sheetOpener = openFiltersBtn;
+    sheet.showModal();
+  });
+
+  const closeSheet = () => {
+    if (sheet?.open) sheet.close();
+  };
+
+  closeFiltersBtn?.addEventListener('click', closeSheet);
+  applyFiltersBtn?.addEventListener('click', closeSheet);
+  sheet?.addEventListener('click', (e) => {
+    if (e.target === sheet) closeSheet();
+  });
+  sheet?.addEventListener('close', () => {
+    if (sheetOpener && document.contains(sheetOpener)) {
+      sheetOpener.focus();
+    }
+    sheetOpener = null;
+  });
 
   form.addEventListener('input', () => run(true));
   form.addEventListener('change', (e) => {
@@ -187,9 +308,24 @@ function initCatalog(): void {
   });
   form.addEventListener('submit', (event) => event.preventDefault());
 
-  document.querySelector('[data-reset]')?.addEventListener('click', () => {
-    form.reset();
+  searchClearBtn?.addEventListener('click', () => {
+    if (searchInput) {
+      searchInput.value = '';
+      searchInput.focus();
+    }
     run(true);
+  });
+
+  document.querySelectorAll('[data-reset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      form.reset();
+      run(true);
+    });
+  });
+
+  document.querySelector('[data-edit-search]')?.addEventListener('click', () => {
+    searchInput?.focus();
+    searchInput?.select();
   });
 
   loadMoreBtn?.addEventListener('click', (event) => {
@@ -203,7 +339,7 @@ function initCatalog(): void {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
-  run(true);
+  run(false);
 }
 
 initCatalog();

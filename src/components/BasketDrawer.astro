@@ -18,9 +18,16 @@ const strings = {
   total: s.basket.total,
   partial: s.basket.partial,
   priceOnRequest: s.product.priceOnRequest,
+  priceTBDShort: s.basket.priceTBDShort,
   added: s.product.added,
   slipEmpty: s.slip.empty,
   customsOver: s.basket.customsOver,
+  groupBaku: s.basket.groupBaku,
+  groupEurope: s.basket.groupEurope,
+  checkoutOrder: s.basket.checkout,
+  checkoutInquiry: s.basket.checkoutInquiry,
+  loadError: s.nav.loadError,
+  retry: s.nav.retry,
 };
 ---
 <dialog
@@ -39,11 +46,15 @@ const strings = {
     </div>
 
     <div class="basket__body">
+      <div class="basket__error" data-basket-error hidden role="alert">
+        <p>{s.nav.loadError}</p>
+        <button type="button" class="btn btn--soft btn--small" data-basket-retry>{s.nav.retry}</button>
+      </div>
       <div class="basket__empty" data-basket-empty>
         <p>{s.basket.empty}</p>
         <a class="btn" href={localePath(lang, '/catalog')}>{s.basket.browse}</a>
       </div>
-      <ul class="basket__lines" data-basket-lines></ul>
+      <div class="basket__groups" data-basket-lines></div>
       <div class="basket__meta" data-basket-meta hidden>
         <p class="basket__split" data-basket-split hidden></p>
         <div class="basket__customs" data-basket-customs hidden>
@@ -59,10 +70,16 @@ const strings = {
     </div>
 
     <div class="basket__foot" data-basket-foot hidden>
-      <p class="basket__total" aria-live="polite"><span data-basket-total-label>{s.basket.total}</span><span class="num" data-basket-total></span></p>
-      <p class="basket__ask" data-basket-ask hidden></p>
+      <div class="basket__summary" aria-live="polite">
+        <p class="basket__total">
+          <span data-basket-total-label>{s.basket.total}</span>
+          <span class="num basket__total-amount" data-basket-total></span>
+        </p>
+        <p class="basket__ask" data-basket-ask hidden></p>
+        <p class="basket__cargo" data-basket-cargo hidden></p>
+      </div>
       <a class="btn" data-basket-checkout href={localePath(lang, '/checkout')}>{s.basket.checkout}</a>
-      <a class="btn btn--soft" data-basket-send href={`https://wa.me/${SITE.whatsapp}`} rel="noopener" target="_blank">{s.basket.send}</a>
+      <a class="btn btn--outline" data-basket-send href={`https://wa.me/${SITE.whatsapp}`} rel="noopener" target="_blank">{s.basket.send}</a>
     </div>
   </div>
   <script type="application/json" id="basket-strings" set:html={JSON.stringify(strings)} />

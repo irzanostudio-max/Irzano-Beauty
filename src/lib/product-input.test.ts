@@ -50,7 +50,7 @@ describe('parsePriceInput', () => {
   test("the site's own formatted price survives a round trip", () => {
     // formatAzn emits a narrow no-break space, so pasting a displayed price back in
     // used to be read as a 1-250 range.
-    const shown = formatAzn(1250).replace(' AZN', '');
+    const shown = formatAzn(1250).replace(/ (?:AZN|₼)$/, '');
     expect(parsePriceInput(shown)).toEqual({ min: 1250, max: 1250, ok: true });
   });
 

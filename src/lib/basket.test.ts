@@ -4,11 +4,14 @@ import {
   addLine,
   basketTotals,
   buildOrderMessage,
+  lineKey,
   mergeNote,
   removeLine,
+  removeLineByKey,
   sanitizeLines,
   setNote,
   setQty,
+  setQtyByKey,
   wellFormed,
   whatsappLink,
   type BasketItemInfo,
@@ -19,6 +22,7 @@ const ITEMS: Record<string, BasketItemInfo> = {
   a: { id: 'a', brand: 'Guerlain', name: 'Rouge G Lipstick', priceMin: 105, priceMax: 110, path: '/product/rouge-g-a' },
   b: { id: 'b', brand: 'Medik8', name: 'Clinical Trio', priceMin: 265, priceMax: 265, path: '/product/clinical-trio-b' },
   c: { id: 'c', brand: 'Dior', name: 'La Mousse', priceMin: null, priceMax: null, path: '/product/la-mousse-c' },
+  d: { id: 'd', brand: 'Yves Saint Laurent', name: 'Couture Mini Clutch', priceMin: 125, priceMax: 125, path: '/product/ysl-d' },
 };
 const lookup = (id: string) => ITEMS[id];
 
@@ -31,9 +35,34 @@ describe('basket line operations', () => {
     expect(addLine([], 'a')).toEqual([{ id: 'a', qty: 1, note: '' }]);
   });
 
-  test('adding the same product again raises its quantity instead of duplicating it', () => {
+  test('adding the same product with the same variant raises its quantity instead of duplicating it', () => {
     const lines = addLine(addLine([], 'a'), 'a', 2);
     expect(lines).toEqual([{ id: 'a', qty: 3, note: '' }]);
+  });
+
+  test('adding two different variants of the same product keeps them as separate lines', () => {
+    let lines = addLine([], 'a', 1, '14 ml', { min: 69, max: 69 });
+    lines = addLine(lines, 'a', 2, '28 ml', { min: 100, max: 100 });
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toEqual({ id: 'a', qty: 1, note: '14 ml', unitPriceMin: 69, unitPriceMax: 69 });
+    expect(lines[1]).toEqual({ id: 'a', qty: 2, note: '28 ml', unitPriceMin: 100, unitPriceMax: 100 });
+    expect(basketTotals(lines, lookup)).toEqual({
+      min: 269,
+      max: 269,
+      pricedLines: 2,
+      unpricedLines: 0,
+      count: 3,
+    });
+  });
+
+  test('setQtyByKey and removeLineByKey only affect the targeted variant line', () => {
+    let lines = addLine([], 'a', 1, '14 ml');
+    lines = addLine(lines, 'a', 1, '28 ml');
+    lines = setQtyByKey(lines, lineKey('a', '14 ml'), 3);
+    expect(lines[0].qty).toBe(3);
+    expect(lines[1].qty).toBe(1);
+    lines = removeLineByKey(lines, lineKey('a', '14 ml'));
+    expect(lines).toEqual([{ id: 'a', qty: 1, note: '28 ml' }]);
   });
 
   test('adding never mutates the original list', () => {
@@ -83,7 +112,7 @@ describe('notes', () => {
   test('lone surrogates are replaced so the WhatsApp link can always be encoded', () => {
     const clean = wellFormed(`shade ${LONE_HIGH} 02`);
     expect(() => encodeURIComponent(clean)).not.toThrow();
-    expect(clean).toBe('shade � 02');
+    expect(clean).toBe('shade  02');
     const pair = `${String.fromCodePoint(0x1f484)} ok`;
     expect(wellFormed(pair)).toBe(pair);
   });
@@ -95,15 +124,17 @@ describe('notes', () => {
 });
 
 describe('sanitizeLines', () => {
-  test('keeps only well-formed lines for products that exist', () => {
+  test('keeps distinct variants and drops unknown products / malformed entries', () => {
     const raw = [
       { id: 'a', qty: 2, note: 'shade 219' },
+      { id: 'a', qty: 1, note: 'shade 220' },
       { id: 'zzz', qty: 1, note: '' },
       { id: 'b', qty: 'many' },
       'garbage',
     ];
     expect(sanitizeLines(raw, new Set(['a', 'b']))).toEqual([
       { id: 'a', qty: 2, note: 'shade 219' },
+      { id: 'a', qty: 1, note: 'shade 220' },
       { id: 'b', qty: 1, note: '' },
     ]);
   });
@@ -143,10 +174,10 @@ describe('basketTotals', () => {
 });
 
 describe('buildOrderMessage', () => {
-  test('writes every line with quantity, price, note and link, then an honest total', () => {
+  test('writes every line with quantity, price, note and link, without calling mixed partial sums Cəmi', () => {
     const message = buildOrderMessage(
       [
-        { id: 'a', qty: 2, note: 'shade 219' },
+        { id: 'd', qty: 1, note: '' },
         { id: 'c', qty: 1, note: '' },
       ],
       lookup,
@@ -157,30 +188,30 @@ describe('buildOrderMessage', () => {
       [
         'Salam! Irzano Beauty Studio saytından sifariş vermək istəyirəm:',
         '',
-        '1. Guerlain: Rouge G Lipstick',
-        '   Say: 2 · Qiymət: 105–110 AZN',
-        '   Qeyd: shade 219',
-        '   https://irzano.example/product/rouge-g-a',
+        '1. Yves Saint Laurent: Couture Mini Clutch',
+        '   Say: 1 · Qiymət: 125 ₼',
+        '   https://irzano.example/product/ysl-d',
         '',
         '2. Dior: La Mousse',
-        '   Say: 1 · Qiymət: soruşuram',
+        '   Say: 1 · Qiymət: dəqiqləşdiriləcək',
         '   https://irzano.example/product/la-mousse-c',
         '',
-        'Qiyməti bilinənlərin cəmi: 210–220 AZN',
-        '1 məhsulun qiymətini soruşuram.',
+        'Qiyməti məlum olan məhsullar: 125 ₼',
+        '1 məhsulun qiyməti dəqiqləşdiriləcək.',
       ].join('\n'),
     );
+    expect(message.toLowerCase()).not.toContain('cəmi');
   });
 
   test('writes the message in Russian when the visitor reads in Russian', () => {
     const message = buildOrderMessage([{ id: 'b', qty: 1, note: '' }], lookup, 'ru', '');
     expect(message.split('\n')[0]).toBe('Здравствуйте! Хочу оформить заказ с сайта Irzano Beauty Studio:');
-    expect(message).toContain('Итого: 265 AZN');
+    expect(message).toContain('265 ₼');
   });
 
   test('the Russian price request uses the right plural and counts products, not pieces', () => {
     const one = buildOrderMessage([{ id: 'c', qty: 3, note: '' }], lookup, 'ru', '');
-    expect(one.endsWith('Прошу уточнить цену 1 товара.')).toBe(true);
+    expect(one.endsWith('Цена 1 товара уточняется.')).toBe(true);
     const unpriced = (id: string) => ({ ...ITEMS.c, id });
     const many = buildOrderMessage(
       ['c', 'd', 'e', 'f', 'g'].map((id) => ({ id, qty: 1, note: '' })),
@@ -188,13 +219,13 @@ describe('buildOrderMessage', () => {
       'ru',
       '',
     );
-    expect(many.endsWith('Прошу уточнить цену 5 товаров.')).toBe(true);
+    expect(many.endsWith('Цена 5 товаров уточняется.')).toBe(true);
   });
 
   test('asks only for prices when nothing in the basket is priced', () => {
     const message = buildOrderMessage([{ id: 'c', qty: 1, note: '' }], lookup, 'en', '');
-    expect(message.endsWith('Please tell me the price of 1 item.')).toBe(true);
-    expect(message).not.toContain('Total');
+    expect(message.endsWith('Price for 1 item to be confirmed.')).toBe(true);
+    expect(message).not.toContain('Items subtotal');
   });
 });
 

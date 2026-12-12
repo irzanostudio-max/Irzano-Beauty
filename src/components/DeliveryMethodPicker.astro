@@ -1,0 +1,47 @@
+---
+import { t } from '../i18n/ui';
+import type { Lang } from '../lib/types';
+
+export interface PickupPointOption {
+  readonly id: string;
+  readonly label: string;
+  readonly address: string;
+  readonly feeLabel?: string;
+}
+
+interface Props {
+  lang: Lang;
+  bakuHubAddress: string;
+  pickupPoints?: readonly PickupPointOption[];
+}
+
+const { lang, bakuHubAddress, pickupPoints } = Astro.props;
+const s = t(lang);
+const points: readonly PickupPointOption[] = pickupPoints && pickupPoints.length > 0
+  ? pickupPoints
+  : [{ id: 'pickup', label: s.checkout.pickup, address: bakuHubAddress, feeLabel: s.checkout.pickupFree }];
+---
+<div class="checkout__radios">
+  {points.map((pt, idx) => (
+    <label class="radio-card">
+      <input type="radio" name="deliveryMethod" value={pt.id === 'pickup' ? 'pickup' : pt.id} checked={idx === 0} />
+      <span class="radio-card__body">
+        <span class="radio-card__top">
+          <strong>{pt.label}</strong>
+          {pt.feeLabel && <span class="radio-card__fee num">{pt.feeLabel}</span>}
+        </span>
+        <small class="checkout__hint">{pt.address}</small>
+      </span>
+    </label>
+  ))}
+
+  <label class="radio-card">
+    <input type="radio" name="deliveryMethod" value="courier" />
+    <span class="radio-card__body">
+      <span class="radio-card__top">
+        <strong>{s.checkout.courier}</strong>
+        <span class="radio-card__fee">{s.checkout.courierFeeNote}</span>
+      </span>
+    </span>
+  </label>
+</div>

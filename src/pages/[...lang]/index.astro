@@ -1,14 +1,13 @@
 ---
 import '../../styles/home.css';
 import '../../styles/cards.css';
-import AccordionSlider from '../../components/AccordionSlider.astro';
+import ProductCard from '../../components/ProductCard.astro';
 import About from '../../components/home/About.astro';
 import Brands from '../../components/home/Brands.astro';
 import Categories from '../../components/home/Categories.astro';
 import Closing from '../../components/home/Closing.astro';
 import Hero from '../../components/home/Hero.astro';
 import InBaku from '../../components/home/InBaku.astro';
-import Stats from '../../components/home/Stats.astro';
 import Process from '../../components/home/Process.astro';
 import { FEATURED, SITE } from '../../config';
 import { localePath, t } from '../../i18n/ui';
@@ -16,7 +15,9 @@ import Base from '../../layouts/Base.astro';
 import { coverImage, foundPicture, productById as staticProductById } from '../../lib/catalog';
 import { getLiveCatalog } from '../../lib/live-catalog';
 import { imageSrc } from '../../lib/media';
+import { getCardAction } from '../../lib/product-meta';
 import { resolveLang } from '../../lib/routes';
+import type { Product } from '../../lib/types';
 
 export const prerender = false;
 
@@ -30,9 +31,34 @@ const s = t(lang);
 const credits = [foundPicture(FEATURED.buyPicture), foundPicture(FEATURED.bringPicture)];
 const heroLead = live.productById(FEATURED.heroReel[0]) ?? staticProductById(FEATURED.heroReel[0]);
 const ogImage = coverImage(heroLead);
-const newIn = FEATURED.newIn
-  .map((id) => live.productById(id) ?? staticProductById(id))
-  .filter((p) => p.type === 'product');
+
+// Build ready-to-buy "Seçilmiş məhsullar" row dynamically from live catalog:
+// prefer featured clean-cover priced single items first, then remaining priced items.
+const preferredIds = [...FEATURED.heroReel, ...FEATURED.newIn];
+const seen = new Set<string>();
+const featuredProducts: Product[] = [];
+
+for (const id of preferredIds) {
+  const p = live.productById(id);
+  if (p && p.type === 'product' && p.priceMin !== null && getCardAction(p) === 'add_to_basket' && !seen.has(p.id)) {
+    seen.add(p.id);
+    featuredProducts.push(p);
+  }
+}
+for (const p of live.products) {
+  if (featuredProducts.length >= 8) break;
+  if (!seen.has(p.id) && p.priceMin !== null && getCardAction(p) === 'add_to_basket') {
+    seen.add(p.id);
+    featuredProducts.push(p);
+  }
+}
+for (const p of live.products) {
+  if (featuredProducts.length >= 8) break;
+  if (!seen.has(p.id) && p.priceMin !== null) {
+    seen.add(p.id);
+    featuredProducts.push(p);
+  }
+}
 
 const store = {
   '@context': 'https://schema.org',
@@ -44,12 +70,28 @@ const store = {
   ...(Astro.site ? { url: new URL('/', Astro.site).href } : {}),
 };
 ---
-<Base lang={lang} tallFooter credits={credits} image={ogImage ? imageSrc(ogImage, 1200) : undefined} jsonLd={[store]}>
+<Base lang={lang} hasInlineSearch tallFooter={false} credits={credits} image={ogImage ? imageSrc(ogImage, 1200) : undefined} jsonLd={[store]}>
   <Hero lang={lang} lookupById={(id) => live.productById(id)} />
-  <Stats lang={lang} productsCount={live.products.length} brandsCount={live.brands.length} guidesCount={live.guides.length} />
-  <AccordionSlider lang={lang} id="new-in" title={s.slider.newTitle} lead={s.slider.newLead} products={newIn} />
   <Categories lang={lang} products={live.products} />
+
+  <section class="home-products wrap" aria-labelledby="featured-products-title">
+    <header class="home-products__head">
+      <div>
+        <h2 class="home-products__title" id="featured-products-title">{s.home.featuredTitle}</h2>
+        <p class="home-products__lead">{s.home.featuredLead}</p>
+      </div>
+      <a class="band__link" href={localePath(lang, '/catalog')}>{s.home.featuredAll}</a>
+    </header>
+    <div class="grid-products">
+      {featuredProducts.map((product, i) => (
+        <ProductCard product={product} lang={lang} eager={i < 4} />
+      ))}
+    </div>
+  </section>
+
+  <InBaku lang={lang} inBaku={live.inBaku} />
   <Brands lang={lang} brands={live.brands} />
+
   <section class="routine-callout">
     <div class="routine-callout__text">
       <h2>{s.routine.title}</h2>
@@ -57,7 +99,7 @@ const store = {
     </div>
     <a class="btn" href={localePath(lang, '/routine')}>{s.routine.homeCta}</a>
   </section>
-  <InBaku lang={lang} inBaku={live.inBaku} />
+
   <Process lang={lang} />
   <About lang={lang} productsCount={live.products.length} brandsCount={live.brands.length} allGuides={live.guides} />
   <Closing lang={lang} />

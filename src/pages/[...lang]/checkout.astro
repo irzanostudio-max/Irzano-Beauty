@@ -1,5 +1,6 @@
 ---
 import '../../styles/pages.css';
+import DeliveryMethodPicker from '../../components/DeliveryMethodPicker.astro';
 import Base from '../../layouts/Base.astro';
 import { localePath, t } from '../../i18n/ui';
 import { resolveLang } from '../../lib/routes';
@@ -21,14 +22,20 @@ const clientConfig = {
   catalogUrl: localePath(lang, '/catalog'),
   labels: s.checkout,
   basketLabels: s.basket,
+  navLabels: s.nav,
 };
 ---
 <Base lang={lang} title={s.checkout.title} description={s.checkout.lead}>
   <section class="checkout wrap" aria-labelledby="checkout-title">
-    <header class="page-head" data-reveal-group>
-      <h1 id="checkout-title" data-reveal>{s.checkout.title}</h1>
-      <p data-reveal style="--i:1">{s.checkout.lead}</p>
+    <header class="page-head page-head--compact">
+      <h1 id="checkout-title">{s.checkout.title}</h1>
+      <p>{s.checkout.lead}</p>
     </header>
+
+    <div class="checkout__err" data-checkout-load-err hidden role="alert">
+      <p>{s.nav.loadError}</p>
+      <button type="button" class="btn btn--light btn--small" data-checkout-retry>{s.nav.retry}</button>
+    </div>
 
     <div class="checkout__empty" data-checkout-empty hidden>
       <p>{s.checkout.empty}</p>
@@ -36,26 +43,54 @@ const clientConfig = {
     </div>
 
     <div class="checkout__grid" data-checkout-wrap>
-      <form class="checkout__form" data-checkout-form>
+      <form class="checkout__form" id="checkout-form" data-checkout-form novalidate>
+        <section class="checkout__block">
+          <h2>{s.checkout.deliverySection}</h2>
+          <DeliveryMethodPicker lang={lang} bakuHubAddress={settings.bakuHubAddress} />
+
+          <div class="field" data-address-field hidden>
+            <label class="field">
+              <span class="field__label">{s.checkout.address}</span>
+              <input type="text" name="address" maxlength="260" autocomplete="street-address" />
+            </label>
+            <p class="field__err" data-field-err="address" hidden></p>
+          </div>
+
+          <div class="sla-box" data-co-cargo-box>
+            <strong>{s.checkout.cargoEstLabel}:</strong>
+            <span data-co-cargo-text>{s.checkout.pickupFree}</span>
+          </div>
+        </section>
+
         <section class="checkout__block">
           <h2>{s.checkout.customerSection}</h2>
-          <label class="field">
-            <span class="field__label">{s.checkout.name}</span>
-            <input type="text" name="customerName" required minlength="2" maxlength="120" autocomplete="name" />
-          </label>
-          <label class="field">
-            <span class="field__label">{s.checkout.phone}</span>
-            <input type="tel" name="phone" required placeholder="+994 50 123 45 67" autocomplete="tel" />
-          </label>
+          <div class="field">
+            <label class="field">
+              <span class="field__label">{s.checkout.name}</span>
+              <input type="text" name="customerName" required minlength="2" maxlength="120" autocomplete="name" />
+            </label>
+            <p class="field__err" data-field-err="customerName" hidden></p>
+          </div>
+
+          <div class="field">
+            <label class="field">
+              <span class="field__label">{s.checkout.phone}</span>
+              <input type="tel" name="phone" required placeholder="+994 50 123 45 67" autocomplete="tel" />
+            </label>
+            <p class="field__err" data-field-err="phone" hidden></p>
+          </div>
+
           <label class="field">
             <span class="field__label">{s.checkout.contact}</span>
             <input type="text" name="contact" maxlength="120" placeholder="email@example.com" />
           </label>
+
           <div class="field" data-fin-field>
             <label class="field">
               <span class="field__label">{s.checkout.fin}</span>
               <input type="text" name="finCode" maxlength="7" minlength="7" pattern="[A-Za-z0-9]{7}" style="text-transform:uppercase" placeholder="1ABC2DE" />
             </label>
+            <p class="field__err" data-field-err="finCode" hidden></p>
             <p class="checkout__hint">{s.checkout.finHint}</p>
             <p class="checkout__hint">{s.checkout.finPrivacy}</p>
             <label class="check">
@@ -63,89 +98,86 @@ const clientConfig = {
               <span>{s.checkout.finDefer}</span>
             </label>
           </div>
-        </section>
 
-        <section class="checkout__block">
-          <h2>{s.checkout.deliverySection}</h2>
-          <div class="checkout__radios">
-            <label class="radio-card">
-              <input type="radio" name="deliveryMethod" value="pickup" checked />
-              <span>
-                <strong>{s.checkout.pickup}</strong><br />
-                <small class="checkout__hint">{settings.bakuHubAddress}</small>
-              </span>
-            </label>
-            <label class="radio-card">
-              <input type="radio" name="deliveryMethod" value="courier" />
-              <span><strong>{s.checkout.courier}</strong></span>
-            </label>
-          </div>
-          <label class="field" data-address-field hidden>
-            <span class="field__label">{s.checkout.address}</span>
-            <input type="text" name="address" maxlength="260" autocomplete="street-address" />
-          </label>
           <label class="field">
             <span class="field__label">{s.checkout.note}</span>
             <input type="text" name="customerNote" maxlength="300" />
           </label>
         </section>
-
-        <div class="sla-box">
-          <strong>{s.checkout.dispatchCutoff}:</strong> {settings.nextEuDispatchLabel}
-        </div>
-        <div class="sla-box">{s.checkout.slaNote}</div>
-        <p class="checkout__notice">{s.checkout.customsNotice}</p>
-        <p class="checkout__err" data-checkout-err hidden role="alert"></p>
-        <button type="submit" class="btn" data-checkout-submit>{s.checkout.submit}</button>
       </form>
 
       <aside class="checkout__summary" aria-live="polite">
         <h2>{s.checkout.summarySection}</h2>
         <div class="parcel-groups" data-parcel-groups></div>
+
         <div class="checkout__customs" data-co-customs hidden>
           <p class="num" data-co-customs-text></p>
           <div class="customs-bar"><span data-co-customs-fill></span></div>
           <p class="basket__warn" data-co-customs-warn hidden>{s.basket.customsOver}</p>
         </div>
+
         <p class="checkout__hint" data-co-qty-warn hidden>{s.checkout.qtyWarn}</p>
+
         <div class="checkout__totals">
           <div class="checkout__total-row">
-            <span>{s.basket.total}</span>
+            <span data-co-total-label>{s.basket.total}</span>
             <span class="num" data-co-total>—</span>
           </div>
           <p class="checkout__hint" data-co-ask hidden></p>
+          <p class="checkout__hint" data-co-cargo-summary hidden></p>
         </div>
+
+        <div class="sla-box" data-co-dispatch>
+          <strong>{s.checkout.dispatchCutoff}:</strong> {settings.nextEuDispatchLabel}
+        </div>
+        <p class="checkout__notice">{s.checkout.customsNotice}</p>
+
+        <p class="checkout__err" data-checkout-err hidden role="alert"></p>
+        <button type="submit" form="checkout-form" class="btn checkout__submit" data-checkout-submit>
+          {s.checkout.submit}
+        </button>
       </aside>
     </div>
 
     <div class="checkout__done" data-checkout-done hidden>
-      <h2>{s.checkout.doneTitle}</h2>
+      <h2 data-done-title>{s.checkout.doneTitle}</h2>
       <p>{s.checkout.doneCode}: <strong class="checkout__code num" data-done-code></strong></p>
-      <p>{s.checkout.doneHint}</p>
+      <p data-done-hint>{s.checkout.doneHint}</p>
       <div class="checkout__done-actions">
         <a class="btn" data-done-track href={localePath(lang, '/track')}>{s.checkout.doneTrack}</a>
-        <a class="btn btn--soft" data-done-wa href={`https://wa.me/${settings.whatsapp}`} target="_blank" rel="noopener">{s.checkout.doneWhatsapp}</a>
+        <a class="btn btn--outline" data-done-wa href={`https://wa.me/${settings.whatsapp}`} target="_blank" rel="noopener">{s.checkout.doneWhatsapp}</a>
       </div>
     </div>
   </section>
 
   <script type="application/json" id="checkout-config" set:html={JSON.stringify(clientConfig)} />
   <script>
-    import { buildOrderPlan, estimateCargoFeeAzn, normalizeFinCode, type OrderableProduct } from '../../lib/checkout';
-    import { formatAzn, formatRange, priceRange } from '../../lib/price';
-    import type { BasketLine } from '../../lib/basket';
+    import { linePriceRange, sanitizeLines, type BasketLine } from '../../lib/basket';
+    import {
+      buildOrderPlan,
+      estimateCargoFeeAzn,
+      normalizeAzPhone,
+      normalizeFinCode,
+      type OrderableProduct,
+    } from '../../lib/checkout';
+    import { formatRange, summarizePricing } from '../../lib/price';
+    import type { Lang } from '../../lib/types';
     import { trackEvent } from '../../scripts/analytics-client';
 
     interface ClientCatalogItem extends OrderableProduct {
       slug: string;
       thumb: string | null;
       inStockBaku: boolean;
+      shortSpec?: string;
     }
 
     const cfg = JSON.parse(document.querySelector('#checkout-config')?.textContent ?? '{}');
+    const lang = (cfg.lang || 'az') as Lang;
     const STORAGE_KEY = 'irzano-basket-v1';
 
     const emptyBox = document.querySelector<HTMLElement>('[data-checkout-empty]');
+    const loadErrBox = document.querySelector<HTMLElement>('[data-checkout-load-err]');
+    const retryBtn = document.querySelector<HTMLButtonElement>('[data-checkout-retry]');
     const gridWrap = document.querySelector<HTMLElement>('[data-checkout-wrap]');
     const doneBox = document.querySelector<HTMLElement>('[data-checkout-done]');
     const form = document.querySelector<HTMLFormElement>('[data-checkout-form]');
@@ -160,12 +192,43 @@ const clientConfig = {
 
     let catalogMap = new Map<string, ClientCatalogItem>();
     let lines: BasketLine[] = [];
+    let currentRequiresFin = false;
+    let currentHasUnpriced = false;
 
-    try {
-      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
-      if (Array.isArray(raw)) lines = raw.filter((l) => l && typeof l.id === 'string' && Number(l.qty) > 0);
-    } catch {
-      lines = [];
+    function loadBasketLines(): void {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
+        lines = catalogMap.size > 0
+          ? sanitizeLines(raw, new Set(catalogMap.keys()))
+          : Array.isArray(raw)
+            ? raw.filter((l) => l && typeof l.id === 'string' && Number(l.qty) > 0)
+            : [];
+      } catch {
+        lines = [];
+      }
+    }
+
+    function clearFieldErrors(): void {
+      form?.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
+      form?.querySelectorAll<HTMLElement>('[data-field-err]').forEach((el) => {
+        el.hidden = true;
+        el.textContent = '';
+      });
+      if (errEl) {
+        errEl.hidden = true;
+        errEl.textContent = '';
+      }
+    }
+
+    function setFieldError(fieldName: string, message: string): HTMLInputElement | null {
+      const input = form?.querySelector<HTMLInputElement>(`[name="${CSS.escape(fieldName)}"]`) ?? null;
+      const msgEl = form?.querySelector<HTMLElement>(`[data-field-err="${CSS.escape(fieldName)}"]`);
+      if (input) input.setAttribute('aria-invalid', 'true');
+      if (msgEl) {
+        msgEl.textContent = message;
+        msgEl.hidden = false;
+      }
+      return input;
     }
 
     function toggleDeliveryFields(): void {
@@ -174,9 +237,18 @@ const clientConfig = {
       if (addrWrap) addrWrap.hidden = !isCourier;
       if (addrInput) addrInput.required = isCourier;
     }
+
     form?.addEventListener('change', () => {
       toggleDeliveryFields();
       renderSummary();
+    });
+    form?.addEventListener('input', (e) => {
+      const target = e.target;
+      if (target instanceof HTMLInputElement && target.name) {
+        target.removeAttribute('aria-invalid');
+        const msgEl = form.querySelector<HTMLElement>(`[data-field-err="${CSS.escape(target.name)}"]`);
+        if (msgEl) msgEl.hidden = true;
+      }
     });
     toggleDeliveryFields();
 
@@ -187,7 +259,9 @@ const clientConfig = {
     function renderSummary(): void {
       const resolved = lines.flatMap((l) => {
         const product = catalogMap.get(l.id);
-        return product ? [{ product, qty: Number(l.qty) || 1, note: String(l.note ?? '') }] : [];
+        return product
+          ? [{ product, qty: Number(l.qty) || 1, note: String(l.note ?? ''), unitPriceMin: l.unitPriceMin, unitPriceMax: l.unitPriceMax }]
+          : [];
       });
       if (resolved.length === 0) {
         if (emptyBox) emptyBox.hidden = false;
@@ -197,12 +271,45 @@ const clientConfig = {
       if (emptyBox) emptyBox.hidden = true;
       if (gridWrap) gridWrap.hidden = false;
 
-      const plan = buildOrderPlan(resolved, cfg.usdAzn || 1.7, cfg.customsLimitUsd || 300);
+      const plan = buildOrderPlan(resolved, cfg.usdAzn || 1.7, cfg.customsLimitUsd || 300, lang);
+      currentRequiresFin = plan.requiresFin;
+      currentHasUnpriced = plan.unpricedCount > 0;
       const isDeferred = Boolean(finDeferInput?.checked);
+
       if (finWrap && finInput) {
         finWrap.hidden = !plan.requiresFin;
         finInput.disabled = isDeferred;
         finInput.required = plan.requiresFin && !isDeferred;
+      }
+
+      const dispatchEl = document.querySelector<HTMLElement>('[data-co-dispatch]');
+      if (dispatchEl) dispatchEl.hidden = !plan.hasCrossBorder;
+
+      let cargoMin = 0;
+      let cargoMax = 0;
+      for (const s of plan.shipments) {
+        const est = estimateCargoFeeAzn(s.totalWeightGrams, s.warehouse);
+        cargoMin += est.minAzn;
+        cargoMax += est.maxAzn;
+      }
+
+      const method = form?.querySelector<HTMLInputElement>('input[name="deliveryMethod"]:checked')?.value ?? 'pickup';
+      const cargoTopText = document.querySelector<HTMLElement>('[data-co-cargo-text]');
+      const summaryPricing = summarizePricing(
+        {
+          min: plan.totalMinAzn,
+          max: plan.totalMaxAzn,
+          pricedLines: plan.pricedLines,
+          unpricedLines: plan.unpricedCount,
+          hasCrossBorder: plan.hasCrossBorder,
+          cargoMinAzn: cargoMin,
+          cargoMaxAzn: cargoMax,
+        },
+        lang,
+      );
+      if (cargoTopText) {
+        const baseCargo = summaryPricing.cargoNote;
+        cargoTopText.textContent = method === 'courier' ? `${baseCargo} · ${cfg.labels.courierFeeNote}` : baseCargo;
       }
 
       if (groupsEl) {
@@ -215,19 +322,26 @@ const clientConfig = {
             const title = document.createElement('span');
             title.textContent = cfg.labels.parcelLabels[s.parcelType] ?? s.parcelType;
             const eta = document.createElement('span');
-            eta.className = 'parcel-box__eta';
+            eta.className = 'parcel-box__eta num';
             const est = estimateCargoFeeAzn(s.totalWeightGrams, s.warehouse);
-            eta.textContent = est.maxAzn > 0 ? `${s.etaText} · ~${est.minAzn}–${est.maxAzn} AZN` : s.etaText;
+            const estRange = est.maxAzn > 0 ? formatRange({ min: est.minAzn, max: est.maxAzn }) : null;
+            eta.textContent = estRange ? `${s.etaText} · ~${estRange}` : s.etaText;
             head.append(title, eta);
 
             const ul = document.createElement('ul');
             ul.className = 'parcel-box__items';
-            for (const id of s.itemIds) {
-              const found = resolved.find((r) => r.product.id === id);
-              if (!found) continue;
+            for (const lineItem of s.lines) {
+              const product = catalogMap.get(lineItem.id);
+              if (!product) continue;
               const li = document.createElement('li');
-              const range = formatRange(priceRange(found.product)) ?? '—';
-              li.textContent = `${found.product.brand} ${found.product.name} ×${found.qty}${found.note ? ` (${found.note})` : ''} · ${range}`;
+              const range = linePriceRange(
+                { unitPriceMin: lineItem.unitPriceMin, unitPriceMax: lineItem.unitPriceMax },
+                product,
+              );
+              const lineRange = range ? { min: range.min * lineItem.qty, max: range.max * lineItem.qty } : null;
+              const priceStr = formatRange(lineRange) ?? cfg.basketLabels.priceTBDShort;
+              const variantStr = lineItem.note ? ` (${lineItem.note})` : '';
+              li.textContent = `${product.brand} ${product.name}${variantStr} ×${lineItem.qty} · ${priceStr}`;
               ul.append(li);
             }
             box.append(head, ul);
@@ -244,7 +358,12 @@ const clientConfig = {
         customsBox.hidden = !plan.requiresFin;
         if (plan.requiresFin) {
           const limit = cfg.customsLimitUsd || 300;
-          customsText.textContent = `Gömrük limiti təxmini: ${plan.crossBorderUsd.toFixed(0)} / ${limit} USD`;
+          customsText.textContent =
+            lang === 'ru'
+              ? `Таможенный лимит: ~${plan.crossBorderUsd.toFixed(0)} / ${limit} USD`
+              : lang === 'en'
+                ? `Est. customs limit: ${plan.crossBorderUsd.toFixed(0)} / ${limit} USD`
+                : `Gömrük limiti təxmini: ${plan.crossBorderUsd.toFixed(0)} / ${limit} USD`;
           customsFill.style.width = `${Math.min(100, Math.round((plan.crossBorderUsd / limit) * 100))}%`;
           customsFill.dataset.over = plan.exceedsCustomsLimit ? '1' : '0';
           customsWarn.hidden = !plan.exceedsCustomsLimit;
@@ -254,41 +373,93 @@ const clientConfig = {
       const qtyWarn = document.querySelector<HTMLElement>('[data-co-qty-warn]');
       if (qtyWarn) qtyWarn.hidden = plan.highQtyItems.length === 0;
 
+      const totalLabelEl = document.querySelector<HTMLElement>('[data-co-total-label]');
       const totalEl = document.querySelector<HTMLElement>('[data-co-total]');
-      if (totalEl) {
-        totalEl.textContent = plan.totalMaxAzn > 0
-          ? formatRange({ min: plan.totalMinAzn, max: plan.totalMaxAzn }) ?? formatAzn(0)
-          : 'Sorğu ilə';
-      }
       const askEl = document.querySelector<HTMLElement>('[data-co-ask]');
+      const cargoSummaryEl = document.querySelector<HTMLElement>('[data-co-cargo-summary]');
+
+      if (totalLabelEl) totalLabelEl.textContent = summaryPricing.primaryLabel;
+      if (totalEl) totalEl.textContent = summaryPricing.primaryAmount;
       if (askEl) {
-        askEl.hidden = plan.unpricedCount === 0;
-        if (plan.unpricedCount > 0) askEl.textContent = `+ ${plan.unpricedCount} məhsulun qiyməti təsdiqdə bildiriləcək`;
+        askEl.hidden = !summaryPricing.unpricedNote;
+        askEl.textContent = summaryPricing.unpricedNote;
+      }
+      if (cargoSummaryEl) {
+        cargoSummaryEl.hidden = !summaryPricing.cargoNote;
+        cargoSummaryEl.textContent =
+          method === 'courier' ? `${summaryPricing.cargoNote} · ${cfg.labels.courierFeeNote}` : summaryPricing.cargoNote;
+      }
+      if (submitBtn) {
+        submitBtn.textContent = plan.unpricedCount > 0 ? cfg.labels.submitInquiry : cfg.labels.submit;
       }
     }
 
     async function init(): Promise<void> {
-      const res = await fetch('/basket-data.json');
-      if (res.ok) {
+      if (loadErrBox) loadErrBox.hidden = true;
+      try {
+        const res = await fetch('/basket-data.json');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const list = (await res.json()) as ClientCatalogItem[];
         catalogMap = new Map(list.map((p) => [p.id, p]));
+        loadBasketLines();
+        renderSummary();
+        if (lines.length > 0) {
+          trackEvent('checkout_start', { meta: { items: lines.length }, fbqEvent: 'InitiateCheckout' });
+        }
+      } catch {
+        if (loadErrBox) loadErrBox.hidden = false;
+        if (gridWrap) gridWrap.hidden = true;
       }
-      renderSummary();
-      if (lines.length > 0) {
-        trackEvent('checkout_start', { meta: { items: lines.length }, fbqEvent: 'InitiateCheckout' });
+    }
+
+    retryBtn?.addEventListener('click', () => void init());
+
+    function validateClient(fd: FormData): HTMLInputElement | null {
+      let firstInvalid: HTMLInputElement | null = null;
+      const nameVal = String(fd.get('customerName') ?? '').trim();
+      const phoneVal = String(fd.get('phone') ?? '').trim();
+      const method = String(fd.get('deliveryMethod') ?? 'pickup');
+      const addrVal = String(fd.get('address') ?? '').trim();
+      const finDeferred = fd.get('finDeferred') === '1';
+      const finVal = normalizeFinCode(String(fd.get('finCode') ?? ''));
+
+      if (method === 'courier' && addrVal.length < 5) {
+        firstInvalid = firstInvalid ?? setFieldError('address', cfg.labels.errAddress);
       }
+      if (nameVal.length < 2) {
+        firstInvalid = firstInvalid ?? setFieldError('customerName', cfg.labels.errName);
+      }
+      if (!normalizeAzPhone(phoneVal)) {
+        firstInvalid = firstInvalid ?? setFieldError('phone', cfg.labels.errPhone);
+      }
+      if (currentRequiresFin && !finDeferred && finVal.length !== 7) {
+        firstInvalid = firstInvalid ?? setFieldError('finCode', cfg.labels.errFin);
+      }
+      return firstInvalid;
     }
 
     form?.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!form || !submitBtn) return;
-      if (errEl) errEl.hidden = true;
+      clearFieldErrors();
+
+      const fd = new FormData(form);
+      const invalidField = validateClient(fd);
+      if (invalidField) {
+        if (errEl) {
+          errEl.textContent = cfg.labels.errGeneric;
+          errEl.hidden = false;
+        }
+        invalidField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        invalidField.focus();
+        return;
+      }
+
       submitBtn.disabled = true;
       const prevLabel = submitBtn.textContent;
       submitBtn.textContent = cfg.labels.submitting;
 
       try {
-        const fd = new FormData(form);
         const payload = {
           lang: cfg.lang,
           customerName: String(fd.get('customerName') ?? ''),
@@ -309,10 +480,11 @@ const clientConfig = {
         const out = (await res.json()) as {
           success?: boolean;
           error?: string;
+          issues?: Record<string, string[]>;
           data?: { order: { code: string }; payment: { redirectUrl: string | null } };
         };
         if (!res.ok || !out.success || !out.data?.order) {
-          throw new Error(out.error || 'Sifariş göndərilmədi');
+          throw out;
         }
         const orderCode = out.data.order.code;
         if (out.data.payment?.redirectUrl) {
@@ -325,6 +497,14 @@ const clientConfig = {
         window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }));
         if (gridWrap) gridWrap.hidden = true;
         if (doneBox) doneBox.hidden = false;
+        const doneTitleEl = document.querySelector<HTMLElement>('[data-done-title]');
+        const doneHintEl = document.querySelector<HTMLElement>('[data-done-hint]');
+        if (doneTitleEl) {
+          doneTitleEl.textContent = currentHasUnpriced ? cfg.labels.doneTitleInquiry : cfg.labels.doneTitle;
+        }
+        if (doneHintEl) {
+          doneHintEl.textContent = currentHasUnpriced ? cfg.labels.doneHintInquiry : cfg.labels.doneHint;
+        }
         const codeEl = document.querySelector<HTMLElement>('[data-done-code]');
         if (codeEl) codeEl.textContent = orderCode;
         const trackLink = document.querySelector<HTMLAnchorElement>('[data-done-track]');
@@ -335,17 +515,30 @@ const clientConfig = {
           waLink.href = `https://wa.me/${cfg.whatsapp}?text=${encodeURIComponent(msg)}`;
         }
       } catch (err) {
+        const code = (err as { error?: string })?.error ?? (err instanceof Error ? err.message : 'error');
+        let focusTarget: HTMLInputElement | null = null;
+        if (code === 'invalid_phone') focusTarget = setFieldError('phone', cfg.labels.errPhone);
+        else if (code === 'fin_required') focusTarget = setFieldError('finCode', cfg.labels.errFin);
+        else if (code === 'address_required') focusTarget = setFieldError('address', cfg.labels.errAddress);
+        else if (code === 'validation_failed') {
+          const issues = (err as { issues?: Record<string, string[]> })?.issues ?? {};
+          if (issues.customerName) focusTarget = setFieldError('customerName', cfg.labels.errName);
+          if (issues.phone) focusTarget = focusTarget ?? setFieldError('phone', cfg.labels.errPhone);
+        }
         if (errEl) {
-          const code = err instanceof Error ? err.message : 'error';
           errEl.textContent =
             code === 'invalid_phone'
-              ? 'Mobil nömrəni düzgün daxil edin (+994 50 123 45 67).'
+              ? cfg.labels.errPhone
               : code === 'fin_required'
-                ? 'Avropa/UK sifarişi üçün 7 simvollu FİN kod tələb olunur.'
+                ? cfg.labels.errFin
                 : code === 'address_required'
-                  ? 'Kuryer çatdırılması üçün ünvanı daxil edin.'
-                  : 'Məlumatları yoxlayıb yenidən cəhd edin.';
+                  ? cfg.labels.errAddress
+                  : cfg.labels.errGeneric;
           errEl.hidden = false;
+        }
+        if (focusTarget) {
+          focusTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          focusTarget.focus();
         }
       } finally {
         submitBtn.disabled = false;

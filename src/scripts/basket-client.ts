@@ -1,19 +1,19 @@
 import {
   addLine,
-  basketTotals,
   buildOrderMessage,
-  mergeNote,
-  removeLine,
+  lineKey,
+  linePriceRange,
+  removeLineByKey,
   sanitizeLines,
-  setNote,
-  setQty,
+  setNoteByKey,
+  setQtyByKey,
   whatsappLink,
   type BasketItemInfo,
   type BasketLine,
 } from '../lib/basket';
-import { buildOrderPlan, type OrderableProduct } from '../lib/checkout';
+import { buildOrderPlan, estimateCargoFeeAzn, type OrderableProduct } from '../lib/checkout';
 import { t } from '../i18n/ui';
-import { formatAzn, formatRange, priceRange } from '../lib/price';
+import { formatRange, summarizePricing, type PriceRange } from '../lib/price';
 import type { Lang } from '../lib/types';
 import { trackEvent } from './analytics-client';
 
@@ -21,6 +21,9 @@ export interface ClientItem extends OrderableProduct {
   slug: string;
   thumb: string | null;
   inStockBaku: boolean;
+  shortSpec?: string;
+  singleVariant?: boolean;
+  isCollage?: boolean;
 }
 
 interface Strings {
@@ -32,9 +35,16 @@ interface Strings {
   total: string;
   partial: string;
   priceOnRequest: string;
+  priceTBDShort: string;
   added: string;
   slipEmpty: string;
   customsOver: string;
+  groupBaku: string;
+  groupEurope: string;
+  checkoutOrder: string;
+  checkoutInquiry: string;
+  loadError: string;
+  retry: string;
 }
 
 const STORAGE_KEY = 'irzano-basket-v1';
@@ -49,6 +59,8 @@ const productBase = dialog?.dataset.productBase ?? '/product/';
 
 let items = new Map<string, ClientItem>();
 let lines: BasketLine[] = readStorage();
+let loadFailed = false;
+let lastOpener: HTMLElement | null = null;
 
 function readStorage(): BasketLine[] {
   try {
@@ -76,7 +88,11 @@ const lookup = (id: string): BasketItemInfo | undefined => {
   return item && { ...item, path: `${productBase}${item.slug}` };
 };
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, children: (Node | string)[] = []): HTMLElementTagNameMap[K] {
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  props: Partial<HTMLElementTagNameMap[K]> = {},
+  children: (Node | string)[] = [],
+): HTMLElementTagNameMap[K] {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...children);
   return node;
@@ -92,31 +108,61 @@ function actionButton(text: string, label: string, action: string, className?: s
 
 function lineView(line: BasketLine, item: ClientItem): HTMLLIElement {
   const product = `${item.brand} ${item.name}`;
-  const price = formatRange(priceRange(item)) ?? strings.priceOnRequest;
-  const pic = el('div', { className: 'basket-line__pic' }, item.thumb ? [el('img', { src: item.thumb, alt: '', width: 72, height: 90, loading: 'lazy' })] : []);
+  const unitRange = linePriceRange(line, item);
+  const lineTotalRange: PriceRange | null = unitRange
+    ? { min: unitRange.min * line.qty, max: unitRange.max * line.qty }
+    : null;
+  const price = formatRange(lineTotalRange) ?? strings.priceTBDShort;
+  const key = lineKey(line.id, line.note);
+
+  const pic = el(
+    'div',
+    { className: 'basket-line__pic' },
+    item.thumb ? [el('img', { src: item.thumb, alt: '', width: 64, height: 80, loading: 'lazy' })] : [],
+  );
   const qty = el('div', { className: 'qty' }, [
     actionButton('−', `${strings.decrease}: ${product}`, 'dec'),
     el('output', { textContent: String(line.qty) }),
     actionButton('+', `${strings.increase}: ${product}`, 'inc'),
   ]);
   const remove = actionButton(strings.remove, `${strings.remove}: ${product}`, 'remove', 'basket-line__remove');
-  const note = el('input', { type: 'text', className: 'basket-line__note', value: line.note, placeholder: strings.notePlaceholder, maxLength: 200 });
-  note.setAttribute('aria-label', `${strings.note}: ${product}`);
-  note.dataset.action = 'note';
-
   const priceBlock = el('div', { className: 'basket-line__price-col' }, [
-    el('span', { className: 'num basket-line__price', textContent: price }),
+    el('span', {
+      className: unitRange ? 'num basket-line__price' : 'basket-line__price basket-line__price--tbd',
+      textContent: price,
+    }),
     remove,
   ]);
 
-  const li = el('li', { className: 'basket-line' }, [
+  const children: (Node | string)[] = [
     pic,
     el('p', { className: 'basket-line__brand', textContent: item.brand }),
     el('p', { className: 'basket-line__name' }, [el('a', { href: `${productBase}${item.slug}`, textContent: item.name })]),
-    el('div', { className: 'basket-line__row' }, [qty, priceBlock]),
-    note,
-  ]);
+  ];
+
+  const variantText = line.note.trim() || (item.singleVariant ? item.shortSpec ?? '' : '');
+  if (variantText) {
+    children.push(el('p', { className: 'basket-line__variant', textContent: variantText }));
+  }
+
+  children.push(el('div', { className: 'basket-line__row' }, [qty, priceBlock]));
+
+  if (!item.singleVariant && !line.note.trim()) {
+    const note = el('input', {
+      type: 'text',
+      className: 'basket-line__note',
+      value: line.note,
+      placeholder: strings.notePlaceholder,
+      maxLength: 200,
+    });
+    note.setAttribute('aria-label', `${strings.note}: ${product}`);
+    note.dataset.action = 'note';
+    children.push(note);
+  }
+
+  const li = el('li', { className: 'basket-line' }, children);
   li.dataset.id = line.id;
+  li.dataset.key = key;
   return li;
 }
 
@@ -151,21 +197,13 @@ function renderSlips(): void {
 }
 
 function renderMetaAndTotals(): void {
-  const totals = basketTotals(lines, lookup);
-  const total = document.querySelector<HTMLElement>('[data-basket-total]');
-  const label = document.querySelector<HTMLElement>('[data-basket-total-label]');
-  const ask = document.querySelector<HTMLElement>('[data-basket-ask]');
-  if (total) total.textContent = totals.pricedLines ? formatRange({ min: totals.min, max: totals.max }) ?? formatAzn(0) : strings.priceOnRequest;
-  if (label) label.textContent = totals.unpricedLines && totals.pricedLines ? strings.partial : strings.total;
-  if (ask) {
-    ask.hidden = totals.unpricedLines === 0;
-    ask.textContent = totals.unpricedLines ? t(lang).basket.ask(totals.unpricedLines) : '';
-  }
-
   const resolved = lines.flatMap((l) => {
     const product = items.get(l.id);
-    return product ? [{ product, qty: l.qty }] : [];
+    return product
+      ? [{ product, qty: l.qty, note: l.note, unitPriceMin: l.unitPriceMin, unitPriceMax: l.unitPriceMax }]
+      : [];
   });
+
   const metaWrap = document.querySelector<HTMLElement>('[data-basket-meta]');
   const splitEl = document.querySelector<HTMLElement>('[data-basket-split]');
   const customsEl = document.querySelector<HTMLElement>('[data-basket-customs]');
@@ -173,12 +211,53 @@ function renderMetaAndTotals(): void {
   const customsFill = document.querySelector<HTMLElement>('[data-customs-fill]');
   const customsWarn = document.querySelector<HTMLElement>('[data-customs-warn]');
 
+  const totalEl = document.querySelector<HTMLElement>('[data-basket-total]');
+  const labelEl = document.querySelector<HTMLElement>('[data-basket-total-label]');
+  const askEl = document.querySelector<HTMLElement>('[data-basket-ask]');
+  const cargoEl = document.querySelector<HTMLElement>('[data-basket-cargo]');
+  const checkoutBtn = document.querySelector<HTMLAnchorElement>('[data-basket-checkout]');
+
   if (resolved.length === 0) {
     if (metaWrap) metaWrap.hidden = true;
     return;
   }
 
-  const plan = buildOrderPlan(resolved, 1.7, 300);
+  const plan = buildOrderPlan(resolved, 1.7, 300, lang);
+  let cargoMin = 0;
+  let cargoMax = 0;
+  for (const s of plan.shipments) {
+    const est = estimateCargoFeeAzn(s.totalWeightGrams, s.warehouse);
+    cargoMin += est.minAzn;
+    cargoMax += est.maxAzn;
+  }
+
+  const summary = summarizePricing(
+    {
+      min: plan.totalMinAzn,
+      max: plan.totalMaxAzn,
+      pricedLines: plan.pricedLines,
+      unpricedLines: plan.unpricedCount,
+      hasCrossBorder: plan.hasCrossBorder,
+      cargoMinAzn: cargoMin,
+      cargoMaxAzn: cargoMax,
+    },
+    lang,
+  );
+
+  if (labelEl) labelEl.textContent = summary.primaryLabel;
+  if (totalEl) totalEl.textContent = summary.primaryAmount;
+  if (askEl) {
+    askEl.hidden = !summary.unpricedNote;
+    askEl.textContent = summary.unpricedNote;
+  }
+  if (cargoEl) {
+    cargoEl.hidden = !summary.cargoNote;
+    cargoEl.textContent = summary.cargoNote;
+  }
+  if (checkoutBtn) {
+    checkoutBtn.textContent = plan.unpricedCount > 0 ? strings.checkoutInquiry : strings.checkoutOrder;
+  }
+
   if (metaWrap) metaWrap.hidden = !plan.requiresFin && plan.shipments.length <= 1;
   if (splitEl) {
     splitEl.hidden = plan.shipments.length <= 1;
@@ -197,16 +276,45 @@ function renderMetaAndTotals(): void {
 }
 
 function renderDrawer(): void {
-  const list = document.querySelector<HTMLUListElement>('[data-basket-lines]');
+  const container = document.querySelector<HTMLElement>('[data-basket-lines]');
+  const errorBox = document.querySelector<HTMLElement>('[data-basket-error]');
+  const emptyBox = document.querySelector<HTMLElement>('[data-basket-empty]');
+  const footBox = document.querySelector<HTMLElement>('[data-basket-foot]');
+  const previewBox = document.querySelector<HTMLElement>('[data-basket-preview]');
+
+  if (errorBox) errorBox.hidden = !loadFailed;
+
   const known = lines.flatMap((l) => {
     const item = items.get(l.id);
     return item ? [{ line: l, item }] : [];
   });
-  list?.replaceChildren(...known.map(({ line, item }) => lineView(line, item)));
+
+  if (container) {
+    container.replaceChildren();
+    const bakuItems = known.filter(({ item }) => item.fulfillmentMode === 'baku_stock' || item.inStockBaku);
+    const euItems = known.filter(({ item }) => item.fulfillmentMode !== 'baku_stock' && !item.inStockBaku);
+
+    const appendGroup = (groupList: typeof known, headingText?: string) => {
+      if (!groupList.length) return;
+      if (headingText) {
+        container.append(el('p', { className: 'basket__group-title', textContent: headingText }));
+      }
+      const ul = el('ul', { className: 'basket__lines' }, groupList.map(({ line, item }) => lineView(line, item)));
+      container.append(ul);
+    };
+
+    if (bakuItems.length > 0 && euItems.length > 0) {
+      appendGroup(bakuItems, strings.groupBaku);
+      appendGroup(euItems, strings.groupEurope);
+    } else {
+      appendGroup(known);
+    }
+  }
+
   const empty = known.length === 0;
-  document.querySelector<HTMLElement>('[data-basket-empty]')?.toggleAttribute('hidden', !empty);
-  document.querySelector<HTMLElement>('[data-basket-foot]')?.toggleAttribute('hidden', empty);
-  document.querySelector<HTMLElement>('[data-basket-preview]')?.toggleAttribute('hidden', empty);
+  if (emptyBox) emptyBox.hidden = !empty || loadFailed;
+  if (footBox) footBox.hidden = empty;
+  if (previewBox) previewBox.hidden = empty;
   renderMetaAndTotals();
 }
 
@@ -234,15 +342,24 @@ function flashAdded(button: HTMLElement): void {
   }, ADDED_FEEDBACK_MS);
 }
 
-function openDrawer(): void {
-  if (dialog && !dialog.open) dialog.showModal();
+function openDrawer(opener?: HTMLElement | null): void {
+  if (!dialog) return;
+  lastOpener = opener ?? (document.activeElement as HTMLElement | null);
+  if (!dialog.open) dialog.showModal();
 }
 
-function restoreFocus(id: string, action: string, index: number): void {
-  const list = document.querySelector<HTMLUListElement>('[data-basket-lines]');
-  const same = list?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"] [data-action="${action}"]`);
+dialog?.addEventListener('close', () => {
+  if (lastOpener && document.contains(lastOpener)) {
+    lastOpener.focus();
+  }
+  lastOpener = null;
+});
+
+function restoreFocus(key: string, action: string, index: number): void {
+  const container = document.querySelector<HTMLElement>('[data-basket-lines]');
+  const same = container?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"] [data-action="${action}"]`);
   if (same) return same.focus();
-  const rows = list ? [...list.querySelectorAll<HTMLElement>('[data-id]')] : [];
+  const rows = container ? [...container.querySelectorAll<HTMLElement>('[data-key]')] : [];
   const neighbour = rows[Math.min(index, rows.length - 1)]?.querySelector<HTMLElement>('[data-action="remove"]');
   (neighbour ?? document.querySelector<HTMLElement>('[data-basket-close]'))?.focus();
 }
@@ -250,14 +367,36 @@ function restoreFocus(id: string, action: string, index: number): void {
 document.addEventListener('click', (event) => {
   const target = event.target as HTMLElement;
 
+  if (target.closest('[data-basket-retry]')) {
+    void loadItems();
+    return;
+  }
+
   const variantBtn = target.closest<HTMLButtonElement>('[data-variant-val]');
   if (variantBtn) {
     const val = variantBtn.dataset.variantVal ?? '';
-    const noteInput = document.querySelector<HTMLInputElement>('[data-pdp-note]');
+    const pMin = variantBtn.dataset.priceMin;
+    const pMax = variantBtn.dataset.priceMax;
+    const form = variantBtn.closest('.product__info')?.querySelector<HTMLFormElement>('[data-basket-form]');
+    const noteInput = form?.querySelector<HTMLInputElement>('[data-pdp-note]');
+    const hiddenNote = form?.querySelector<HTMLInputElement>('[data-pdp-variant-note]');
+    const minInput = form?.querySelector<HTMLInputElement>('[data-pdp-price-min]');
+    const maxInput = form?.querySelector<HTMLInputElement>('[data-pdp-price-max]');
+    const priceDisplay = document.querySelector<HTMLElement>('[data-pdp-price-display]');
+
     document.querySelectorAll<HTMLButtonElement>('[data-variant-val]').forEach((b) => {
       b.setAttribute('aria-pressed', b === variantBtn ? 'true' : 'false');
     });
+    if (hiddenNote) hiddenNote.value = val;
     if (noteInput && val) noteInput.value = val;
+    if (minInput) minInput.value = pMin ?? '';
+    if (maxInput) maxInput.value = pMax ?? '';
+    if (priceDisplay && pMin) {
+      const lo = Number(pMin);
+      const hi = Number(pMax || pMin);
+      const formatted = formatRange({ min: lo, max: hi });
+      if (formatted) priceDisplay.textContent = formatted;
+    }
     return;
   }
 
@@ -281,24 +420,27 @@ document.addEventListener('click', (event) => {
     commit(next);
     if (bundleBtn.dataset.bundleDone) bundleBtn.textContent = bundleBtn.dataset.bundleDone;
     trackEvent('routine_build', { meta: { count: ids.length }, fbqEvent: 'AddToCart', fbqPayload: { content_ids: ids, content_type: 'product' } });
-    openDrawer();
+    openDrawer(bundleBtn);
     return;
   }
 
   const add = target.closest<HTMLElement>('[data-add-to-basket]');
   if (add?.dataset.addToBasket) {
     const id = add.dataset.addToBasket;
-    commit(addLine(lines, id));
+    const variant = add.dataset.variant ?? '';
+    commit(addLine(lines, id, 1, variant));
     flashAdded(add);
     trackEvent('add_to_basket', { productId: id, fbqEvent: 'AddToCart', fbqPayload: { content_ids: [id], content_type: 'product' } });
     return;
   }
+
   const openBtn = target.closest<HTMLElement>('[data-basket-open]');
   if (openBtn) {
     event.preventDefault();
-    openDrawer();
+    openDrawer(openBtn);
     return;
   }
+
   if (target.closest('[data-basket-close]') || target === dialog) dialog?.close();
 });
 
@@ -328,7 +470,7 @@ document.addEventListener('submit', async (event) => {
       if (status) status.textContent = t(lang).product.inquirySent(out.data.code);
       inquiryForm.reset();
     } catch {
-      if (status) status.textContent = 'Xəta: adı və +994 nömrəsini düzgün daxil edin.';
+      if (status) status.textContent = t(lang).checkout.errPhone;
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -341,33 +483,41 @@ document.addEventListener('submit', async (event) => {
   event.preventDefault();
   const data = new FormData(form);
   const qty = Number(data.get('qty')) || 1;
-  const note = String(data.get('note') ?? '');
-  const next = addLine(lines, id, qty);
-  const existing = next.find((l) => l.id === id)?.note ?? '';
-  commit(setNote(next, id, mergeNote(existing, note)));
+  const note = String(data.get('note') ?? data.get('variantNote') ?? '').trim();
+  const rawMin = String(data.get('unitPriceMin') ?? '').trim();
+  const rawMax = String(data.get('unitPriceMax') ?? '').trim();
+  const unitPrice: PriceRange | null =
+    rawMin && Number.isFinite(Number(rawMin)) && Number(rawMin) > 0
+      ? { min: Number(rawMin), max: Number(rawMax || rawMin) }
+      : null;
+
+  commit(addLine(lines, id, qty, note, unitPrice));
   trackEvent('add_to_basket', { productId: id, meta: { qty }, fbqEvent: 'AddToCart', fbqPayload: { content_ids: [id], content_type: 'product' } });
-  openDrawer();
+  const submitBtn = form.querySelector<HTMLElement>('button[type="submit"]');
+  openDrawer(submitBtn);
 });
 
-const list = document.querySelector<HTMLUListElement>('[data-basket-lines]');
-list?.addEventListener('click', (event) => {
+const listWrap = document.querySelector<HTMLElement>('[data-basket-lines]');
+listWrap?.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]');
-  const row = button?.closest<HTMLElement>('[data-id]');
-  const id = row?.dataset.id;
+  const row = button?.closest<HTMLElement>('[data-key]');
+  const key = row?.dataset.key;
   const action = button?.dataset.action;
-  if (!button || !row || !id || !action) return;
-  const index = [...list.querySelectorAll('[data-id]')].indexOf(row);
-  const current = lines.find((l) => l.id === id)?.qty ?? 0;
-  if (action === 'inc') commit(setQty(lines, id, current + 1));
-  if (action === 'dec') commit(setQty(lines, id, current - 1));
-  if (action === 'remove') commit(removeLine(lines, id));
-  restoreFocus(id, action, index);
+  if (!button || !row || !key || !action) return;
+  const index = [...listWrap.querySelectorAll('[data-key]')].indexOf(row);
+  const current = lines.find((l) => lineKey(l.id, l.note) === key)?.qty ?? 0;
+  if (action === 'inc') commit(setQtyByKey(lines, key, current + 1));
+  if (action === 'dec') commit(setQtyByKey(lines, key, current - 1));
+  if (action === 'remove') commit(removeLineByKey(lines, key));
+  restoreFocus(key, action, index);
 });
-list?.addEventListener('input', (event) => {
+listWrap?.addEventListener('input', (event) => {
   const input = event.target as HTMLInputElement;
-  const id = input.closest<HTMLElement>('[data-id]')?.dataset.id;
-  if (input.dataset.action !== 'note' || !id) return;
-  lines = setNote(lines, id, input.value);
+  const row = input.closest<HTMLElement>('[data-key]');
+  const key = row?.dataset.key;
+  if (input.dataset.action !== 'note' || !key) return;
+  lines = setNoteByKey(lines, key, input.value);
+  if (row) row.dataset.key = lineKey(row.dataset.id ?? '', input.value);
   writeStorage();
   renderSlips();
 });
@@ -379,6 +529,7 @@ window.addEventListener('storage', (event) => {
 });
 
 async function loadItems(): Promise<void> {
+  loadFailed = false;
   try {
     const response = await fetch('/basket-data.json');
     if (!response.ok) throw new Error(`basket data ${response.status}`);
@@ -387,7 +538,7 @@ async function loadItems(): Promise<void> {
     lines = readStorage();
     writeStorage();
   } catch {
-    // Offline or blocked.
+    loadFailed = true;
   }
   render();
   window.dispatchEvent(new CustomEvent('irzano:basket-ready', { detail: { items, lines } }));

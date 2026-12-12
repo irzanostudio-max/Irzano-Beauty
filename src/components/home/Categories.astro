@@ -1,8 +1,7 @@
 ---
 import { localePath, t } from '../../i18n/ui';
-import { CATEGORY_ORDER, PRODUCTS, categoryCardFrom, categoryLabel } from '../../lib/catalog';
+import { CATEGORY_ORDER, PRODUCTS, categoryLabel } from '../../lib/catalog';
 import type { Lang, Product } from '../../lib/types';
-import Img from '../Img.astro';
 
 interface Props {
   lang: Lang;
@@ -11,23 +10,27 @@ interface Props {
 
 const { lang, products = PRODUCTS } = Astro.props;
 const s = t(lang);
-const cats = CATEGORY_ORDER.map((category) => ({ category, ...categoryCardFrom(products, category) })).filter((c) => c.count > 0);
+const cats = CATEGORY_ORDER.map((category) => ({
+  category,
+  label: categoryLabel(category, lang),
+  count: products.filter((p) => p.category === category).length,
+})).filter((c) => c.count > 0);
 ---
-<section class="band" aria-labelledby="cats-title">
-  <header class="band__head" data-reveal-group>
-    <div data-reveal>
-      <h2 class="band__title" id="cats-title" data-lines>{s.home.categoriesTitle}</h2>
-      <p class="band__lead">{s.home.categoriesLead}</p>
-    </div>
-  </header>
-  <div class="catgrid" data-reveal-group>
-    {cats.map((c, i) => (
-      <a class="ccard" href={`${localePath(lang, '/catalog')}?category=${c.category}`} data-reveal style={`--i:${Math.min(i, 5)}`}>
-        {c.hero && <Img image={c.hero} alt="" sizes="(max-width: 900px) 50vw, 16vw" placeholder={false} />}
-        <span class="ccard__scrim" aria-hidden="true"></span>
-        <span class="ccard__name">{categoryLabel(c.category, lang)}</span>
-        <span class="ccard__count">{s.brands.products(c.count)}</span>
+<nav class="cat-strip wrap" aria-label={s.home.categoriesTitle}>
+  <ul class="cat-strip__list">
+    <li>
+      <a class="cat-chip cat-chip--all" href={localePath(lang, '/catalog')}>
+        <span>{s.catalog.all}</span>
+        <span class="cat-chip__count num">{products.length}</span>
       </a>
+    </li>
+    {cats.map((c) => (
+      <li>
+        <a class="cat-chip" href={`${localePath(lang, '/catalog')}?category=${c.category}`}>
+          <span>{c.label}</span>
+          <span class="cat-chip__count num">{c.count}</span>
+        </a>
+      </li>
     ))}
-  </div>
-</section>
+  </ul>
+</nav>

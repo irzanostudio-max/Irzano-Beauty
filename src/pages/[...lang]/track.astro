@@ -4,7 +4,7 @@ import Base from '../../layouts/Base.astro';
 import { t } from '../../i18n/ui';
 import { SHIPMENT_STATUSES } from '../../lib/checkout';
 import { trackOrder, type TrackedOrderView } from '../../lib/orders-repo';
-import { formatAzn, formatRange } from '../../lib/price';
+import { formatAzn, formatRange, priceRange, summarizePricing } from '../../lib/price';
 import { resolveLang } from '../../lib/routes';
 
 export const prerender = false;
@@ -20,17 +20,33 @@ const order: TrackedOrderView | null = searched && code && phone4.length === 4 ?
 
 const statusOrder = [...SHIPMENT_STATUSES];
 const statusLabel = (key: string) => (s.track.statuses as Record<string, string>)[key] ?? key;
+const statusHint = (key: string) => (s.track.statusHints as Record<string, string>)[key] ?? '';
 const parcelLabel = (key: string) => (s.checkout.parcelLabels as Record<string, string>)[key] ?? key;
 const formatTime = (ts: number) =>
   new Date(ts).toLocaleString(lang === 'az' ? 'az-AZ' : lang === 'ru' ? 'ru-RU' : 'en-GB', {
     day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit',
   });
+
+const orderSummary = order
+  ? summarizePricing(
+      {
+        min: order.totalMinAzn,
+        max: order.totalMaxAzn,
+        pricedLines: order.items.filter((i) => i.priceMinSnapshot != null).length,
+        unpricedLines: order.items.filter((i) => i.priceMinSnapshot == null).length,
+        hasCrossBorder: order.shipments.some((sh) => sh.warehouse !== 'BAKU'),
+        cargoMinAzn: order.shipments.reduce((sum, sh) => sum + (sh.cargoFeeAzn || 0), 0),
+        cargoMaxAzn: order.shipments.reduce((sum, sh) => sum + (sh.cargoFeeAzn || 0), 0),
+      },
+      lang,
+    )
+  : null;
 ---
 <Base lang={lang} title={s.track.title} description={s.track.lead}>
   <section class="track wrap" aria-labelledby="track-title">
-    <header class="page-head" data-reveal-group>
-      <h1 id="track-title" data-reveal>{s.track.title}</h1>
-      <p data-reveal style="--i:1">{s.track.lead}</p>
+    <header class="page-head page-head--compact">
+      <h1 id="track-title">{s.track.title}</h1>
+      <p>{s.track.lead}</p>
     </header>
 
     <form class="track__search" method="GET">
@@ -49,26 +65,55 @@ const formatTime = (ts: number) =>
       <p class="checkout__err" role="alert">{s.track.notFound}</p>
     )}
 
-    {order && (
+    {order && orderSummary && (
       <div class="track__card">
         <dl class="track__meta">
           <div><dt>{s.track.code}</dt><dd class="num">{order.code}</dd></div>
           <div><dt>{s.track.customer}</dt><dd>{order.customerName}</dd></div>
           {order.maskedFin && <div><dt>{s.track.fin}</dt><dd class="num">{order.maskedFin}</dd></div>}
-          <div><dt>{s.basket.total}</dt><dd class="num">{formatRange({ min: order.totalMinAzn, max: order.totalMaxAzn }) ?? s.product.priceOnRequest}</dd></div>
+          <div>
+            <dt>{orderSummary.primaryLabel}</dt>
+            <dd class="num">
+              {orderSummary.primaryAmount || '—'}
+              {orderSummary.unpricedNote && <span class="track__subnote">{orderSummary.unpricedNote}</span>}
+            </dd>
+          </div>
           <div><dt>{s.track.payment}</dt><dd>{order.paymentStatus}</dd></div>
         </dl>
+
+        {order.items.length > 0 && (
+          <section class="track__items">
+            <h2>{s.track.itemsTitle}</h2>
+            <ul class="track__items-list">
+              {order.items.map((it) => {
+                const unit = priceRange({ priceMin: it.priceMinSnapshot, priceMax: it.priceMaxSnapshot });
+                const total = unit ? formatRange({ min: unit.min * it.qty, max: unit.max * it.qty }) : null;
+                return (
+                  <li>
+                    <span>
+                      <strong>{it.brandSnapshot}</strong> {it.nameSnapshot}
+                      {it.note && ` (${it.note})`} ×{it.qty}
+                    </span>
+                    <span class="num">{total ?? s.basket.priceTBDShort}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
 
         <section class="shipments">
           <h2>{s.track.shipmentsTitle}</h2>
           {order.shipments.map((shp) => {
             const idx = statusOrder.indexOf(shp.status as (typeof SHIPMENT_STATUSES)[number]);
+            const hint = statusHint(shp.status);
             return (
               <article class="shipment">
                 <div class="shipment__head">
                   <h3>{parcelLabel(shp.parcelType)}</h3>
                   <span class="num">{shp.etaText}</span>
                 </div>
+                {hint && <p class="shipment__status-hint">{hint}</p>}
                 <div class="shipment__facts">
                   <span>{s.track.cargo}: <strong>{shp.cargoCompany || '—'}</strong></span>
                   <span>{s.track.trackingId}: <strong class="num">{shp.cargoTrackingId || '—'}</strong></span>

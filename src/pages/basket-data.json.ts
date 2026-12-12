@@ -1,16 +1,20 @@
 import type { APIRoute } from 'astro';
+import { CATEGORY_LABELS } from '../i18n/ui';
 import { coverImage } from '../lib/catalog';
 import { getLiveCatalog } from '../lib/live-catalog';
 import { imageSrc } from '../lib/media';
+import { extractShortSpec, hasSingleConfirmedVariant, isMultiProductCollage } from '../lib/product-meta';
+import { buildSearchHaystack } from '../lib/search';
 import { shortName } from '../lib/text';
 
 export const prerender = false;
 
-/** Everything the basket and checkout preview need about each published product. */
+/** Everything the basket, search, and checkout preview need about each published product. */
 export const GET: APIRoute = async () => {
   const { products } = await getLiveCatalog();
   const items = products.map((p) => {
     const cover = coverImage(p);
+    const catLabels = Object.values(CATEGORY_LABELS[p.category] ?? {});
     return {
       id: p.id,
       brand: p.brand,
@@ -24,7 +28,10 @@ export const GET: APIRoute = async () => {
       sourceCountry: p.sourceCountry ?? 'DK',
       cargoClass: p.cargoClass ?? 'standard_cosmetics_bags',
       weightGrams: p.weightGrams ?? 0,
-      actives: p.keyActives.slice(0, 4).join(' '),
+      shortSpec: extractShortSpec(p, 'az'),
+      singleVariant: hasSingleConfirmedVariant(p),
+      isCollage: isMultiProductCollage(p),
+      searchText: buildSearchHaystack(p, catLabels),
     };
   });
   return new Response(JSON.stringify(items), {

@@ -1,8 +1,10 @@
 ---
+import { CATEGORY_LABELS, localePath, t } from '../i18n/ui';
 import { coverImage, images } from '../lib/catalog';
-import { localePath, t } from '../i18n/ui';
 import { imageSrc } from '../lib/media';
 import { formatRange, priceRange } from '../lib/price';
+import { extractShortSpec, getCardAction, hasSingleConfirmedVariant } from '../lib/product-meta';
+import { buildSearchHaystack } from '../lib/search';
 import { shortName } from '../lib/text';
 import type { Lang, Product } from '../lib/types';
 import Img from './Img.astro';
@@ -11,15 +13,23 @@ interface Props {
   product: Product;
   lang: Lang;
   sizes?: string;
+  eager?: boolean;
 }
 
-const { product, lang, sizes = '(max-width: 760px) 50vw, (max-width: 1100px) 33vw, 25vw' } = Astro.props;
+const { product, lang, sizes = '(max-width: 760px) 50vw, (max-width: 1100px) 33vw, 25vw', eager = false } = Astro.props;
 const s = t(lang);
 const cover = coverImage(product);
 const range = priceRange(product);
 const price = formatRange(range);
 const name = shortName(product.name, product.brand);
 const second = images(product)[1];
+const shortSpec = extractShortSpec(product, lang);
+const action = getCardAction(product);
+const singleVariant = hasSingleConfirmedVariant(product);
+const catLabels = Object.values(CATEGORY_LABELS[product.category] ?? {});
+const searchText = buildSearchHaystack(product, catLabels);
+const productUrl = localePath(lang, `/product/${product.slug}`);
+
 const etaLabel = product.inStockBaku
   ? s.catalog.etaBaku
   : product.sourceCountry === 'GB'
@@ -38,23 +48,52 @@ const etaLabel = product.inStockBaku
   data-baku={product.inStockBaku ? '1' : '0'}
   data-price={range ? String(range.min) : ''}
   data-date={product.postedAt}
-  data-search={`${product.brand} ${product.name}`.toLowerCase()}
+  data-search={searchText}
 >
   <div class="pic card__pic">
-    {cover && <Img image={cover} alt={`${product.brand}: ${name}`} sizes={sizes} />}
+    {cover && <Img image={cover} alt={`${product.brand}: ${name}`} sizes={sizes} eager={eager} placeholder={false} />}
     {second && (
       <img class="card__alt" alt="" aria-hidden="true" data-src={imageSrc(second, 640)} width={second.w} height={second.h} decoding="async" />
     )}
     {product.inStockBaku && <span class="card__baku">{s.product.inBaku}</span>}
-    <button type="button" class="card__quick" data-add-to-basket={product.id} aria-label={`${s.product.add}: ${product.brand} ${name}`}>
-      <span class="card__quick-label" data-flash>{s.product.add}</span>
-      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" /></svg>
-    </button>
   </div>
-  <p class="card__brand">{product.brand}</p>
-  <h3 class="card__name"><a href={localePath(lang, `/product/${product.slug}`)} data-morph>{name}</a></h3>
-  <div class="card__meta">
-    {price ? <p class="card__price num">{price}</p> : <p class="card__price card__price--ask">{s.product.priceOnRequest}</p>}
+
+  <div class="card__body">
+    <p class="card__brand">{product.brand}</p>
+    <h3 class="card__name"><a href={productUrl} data-morph>{name}</a></h3>
+    {shortSpec && <p class="card__spec">{shortSpec}</p>}
+    <div class="card__meta">
+      {price ? <p class="card__price num">{price}</p> : <p class="card__price card__price--ask">{s.product.priceOnRequest}</p>}
+    </div>
+    <p class="card__origin">{etaLabel}</p>
   </div>
-  <p class="card__origin">{etaLabel}</p>
+
+  <div class="card__foot">
+    {action === 'add_to_basket' && (
+      <button
+        type="button"
+        class="card__cta card__cta--primary"
+        data-add-to-basket={product.id}
+        data-variant={singleVariant && shortSpec ? shortSpec : ''}
+        aria-label={`${s.product.add}: ${product.brand} ${name}`}
+      >
+        <span data-flash>{s.product.add}</span>
+      </button>
+    )}
+    {action === 'select_variant' && (
+      <a class="card__cta card__cta--outline" href={productUrl} data-morph>
+        {s.product.selectVariant}
+      </a>
+    )}
+    {action === 'ask_price' && (
+      <a class="card__cta card__cta--outline" href={`${productUrl}#inquiry`}>
+        {s.product.askPrice}
+      </a>
+    )}
+    {action === 'out_of_stock' && (
+      <button type="button" class="card__cta card__cta--disabled" disabled>
+        {s.product.outOfStock}
+      </button>
+    )}
+  </div>
 </article>
