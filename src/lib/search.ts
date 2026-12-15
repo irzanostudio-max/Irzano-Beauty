@@ -1,3 +1,4 @@
+import { categoryLabelsFor } from './category-labels.mjs';
 import type { Product } from './types';
 
 /** Normalizes Azerbaijani, Turkish, Russian, and Latin accented characters for reliable search. */
@@ -55,7 +56,11 @@ export function buildSearchHaystack(
     Product,
     'brand' | 'brandKey' | 'name' | 'title' | 'category' | 'subcategory' | 'volume' | 'keyActives' | 'summary'
   >,
-  categoryLabels: readonly string[] = [],
+  // Derived from the product by default rather than left to the caller. Passing them was optional,
+  // and so the client card passed them while the stored `search_blob` did not — which meant a
+  // category word found products in the browser but stopped finding them the moment the catalog
+  // grew past the render-all threshold and the same search started being answered by SQL.
+  categoryLabels: readonly string[] = categoryLabelsFor(product.category),
 ): string {
   const parts = [
     product.brand,
@@ -73,14 +78,29 @@ export function buildSearchHaystack(
   return foldSearch(parts.filter(Boolean).join(' '));
 }
 
+/**
+ * Splits a query into folded tokens and expands each into the alternatives that satisfy it.
+ * A product matches when EVERY token group is satisfied by ANY of its alternatives.
+ *
+ * Shared by the in-memory matcher below and by the SQL catalog query, so both agree on what a
+ * search means no matter which strategy serves the page.
+ */
+export function expandSearchTokens(query: string): readonly (readonly string[])[] {
+  const clean = foldSearch(query).trim();
+  if (!clean) return [];
+  return clean
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((token) => {
+      const alts = SYNONYMS[token];
+      // The literal token always satisfies its own group, synonyms or not.
+      return alts ? [token, ...alts.filter((alt) => alt !== token)] : [token];
+    });
+}
+
 /** Matches all query tokens against a folded haystack, expanding common AZ/RU/EN beauty terms. */
 export function matchesSearchQuery(foldedHaystack: string, query: string): boolean {
-  const clean = foldSearch(query).trim();
-  if (!clean) return true;
-  const tokens = clean.split(/\s+/).filter(Boolean);
-  return tokens.every((token) => {
-    if (foldedHaystack.includes(token)) return true;
-    const alts = SYNONYMS[token];
-    return alts ? alts.some((alt) => foldedHaystack.includes(alt)) : false;
-  });
+  return expandSearchTokens(query).every((alternatives) =>
+    alternatives.some((alt) => foldedHaystack.includes(alt)),
+  );
 }

@@ -4,14 +4,19 @@ import {
   addLine,
   basketTotals,
   buildOrderMessage,
+  findWeightHeadroomSuggestions,
+  isLineSelected,
   lineKey,
   mergeNote,
   removeLine,
   removeLineByKey,
   sanitizeLines,
+  selectWithinCustomsLimit,
+  setAllSelected,
   setNote,
   setQty,
   setQtyByKey,
+  toggleLineSelected,
   wellFormed,
   whatsappLink,
   type BasketItemInfo,
@@ -234,5 +239,35 @@ describe('whatsappLink', () => {
     expect(whatsappLink('+994 (50) 123-45-67', 'Salam & sağ ol')).toBe(
       'https://wa.me/994501234567?text=Salam%20%26%20sa%C4%9F%20ol',
     );
+  });
+
+  test('partial selection, 300 USD split, and weight headroom suggestions', () => {
+    let lines = addLine([], 'b', 1); // 265 AZN (~156 USD)
+    lines = addLine(lines, 'd', 2); // 250 AZN (~147 USD -> total ~303 USD > 300)
+    lines = addLine(lines, 'a', 1); // +110 AZN
+
+    const toggled = toggleLineSelected(lines, lineKey('a', ''));
+    expect(isLineSelected(toggled[2])).toBe(false);
+    expect(setAllSelected(toggled, true).every(isLineSelected)).toBe(true);
+
+    const split = selectWithinCustomsLimit(lines, (id) => ({
+      ...ITEMS[id],
+      inStockBaku: false,
+    }), 1.7, 300);
+    expect(split.uncheckedCount).toBe(1);
+    expect(isLineSelected(split.lines[0])).toBe(true);
+    expect(isLineSelected(split.lines[1])).toBe(false);
+    expect(isLineSelected(split.lines[2])).toBe(true);
+
+    const headroom = findWeightHeadroomSuggestions(
+      180,
+      [
+        { id: 'x1', brand: 'B', name: 'Lip Balm', slug: 'lip', priceMin: 25, priceMax: 25, weightGrams: 50, thumb: null, sourceCountry: 'DK', cargoClass: 'standard_cosmetics_bags' },
+        { id: 'x2', brand: 'B', name: 'Heavy Cream', slug: 'heavy', priceMin: 30, priceMax: 30, weightGrams: 120, thumb: null, sourceCountry: 'DK', cargoClass: 'standard_cosmetics_bags' },
+      ],
+      new Set(),
+    );
+    expect(headroom.freeGrams).toBe(70);
+    expect(headroom.items.map((i) => i.id)).toEqual(['x1']);
   });
 });

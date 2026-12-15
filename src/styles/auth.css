@@ -1,0 +1,53 @@
+@layer base {
+  html:has(dialog.auth-panel[open]) { overflow:hidden; }
+  .auth-panel { color:var(--ink); background:var(--bg); width:min(488px,100%); border:1px solid var(--line); padding:0; min-width:0; }
+  dialog.auth-panel { margin:auto; max-width:calc(100vw - 24px); max-height:calc(100dvh - 28px); overscroll-behavior:contain; box-shadow:0 12px 32px color-mix(in srgb,var(--deep) 18%,transparent); }
+  dialog.auth-panel::backdrop { background:color-mix(in srgb,var(--deep) 54%,transparent); }
+  .auth-shell { padding:clamp(16px,4vw,32px); font-size:var(--step-small); }
+  .auth-shell header,.auth-security,.auth-links,.auth-divider,.auth-networks button,.auth-terms {display:flex;align-items:center;gap:8px}
+  .auth-shell header,.auth-links {justify-content:space-between}
+  .auth-panel .auth-shell h2 {margin:0; font-size:clamp(1.25rem,4vw,1.6rem); letter-spacing:var(--track-head); line-height:1.12}
+  .auth-shell button,.auth-shell input,.claim-order input {min-height:44px;min-width:44px;padding:0;border:0;background:transparent;color:inherit;border-radius:0}
+  .auth-shell button {cursor:pointer;font-weight:500}
+  .auth-shell button:disabled {cursor:wait;color:var(--muted)}
+  .auth-shell [data-auth-close] {font-size:1.6rem;margin-right:-9px}
+  .auth-security {color:var(--accent);font-size:.8rem}
+  .auth-security svg,.auth-trust svg {width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.4}
+  .auth-trust,.auth-networks,.claim-order form {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .auth-trust {margin-block:20px;padding-block:16px;border-block:1px solid var(--line)}
+  .auth-trust div {display:grid;gap:4px;align-content:start}
+  .auth-trust strong {font-weight:600;line-height:1.3}
+  .auth-trust span,.auth-terms {font-size:.76rem;line-height:1.45;color:var(--muted)}
+  .auth-shell label,.claim-order label {display:grid;gap:6px;font-weight:500;margin-bottom:12px}
+  .auth-shell input,.claim-order input {width:100%;min-height:48px;padding:0 12px;background:var(--surface);border:1px solid var(--line-strong);font-size:1rem;font-weight:400}
+  .auth-shell input[readonly] {min-height:32px;padding:0;background:transparent;border:0}
+  .auth-shell input[name=code] {font-size:1.45rem;text-align:center;letter-spacing:.4em;font-variant-numeric:tabular-nums}
+  .auth-shell .btn {min-height:48px;width:100%;background:var(--accent);color:var(--accent-ink)}
+  .auth-shell [data-mode],.auth-links button {text-decoration:underline;text-underline-offset:4px}
+  .auth-shell [data-mode] {display:block;margin:auto}
+  .auth-divider {margin:8px 0 14px;color:var(--muted);font-size:.78rem;text-align:center}
+  .auth-divider::before,.auth-divider::after {content:"";height:1px;flex:1;background:var(--line)}
+  .auth-tabs {display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);background:var(--surface)}
+  .auth-tabs button {min-height:44px;padding:8px 12px;font-size:.875rem;font-weight:500;color:var(--muted);border-bottom:2px solid transparent}
+  .auth-tabs button[aria-selected=true] {color:var(--ink);background:var(--bg);border-bottom-color:var(--accent);font-weight:600}
+  .auth-networks {grid-template-columns:1fr;gap:8px}
+  .auth-networks button {width:100%;min-height:50px;justify-content:center;border:1px solid var(--line-strong)}
+  .auth-networks button[data-unconfigured] {background:var(--surface);color:var(--muted)}
+  .auth-networks button:hover {border-color:var(--accent)}
+  .auth-networks svg {width:19px;height:19px;flex:none}
+  .auth-terms {min-height:44px;margin-top:12px;text-align:center;justify-content:center}
+  .auth-shell [role=alert] {color:var(--danger);margin-block:8px}
+  .claim-order {margin-top:24px;border-block:1px solid var(--line)}
+  .claim-order summary {cursor:pointer;padding-block:16px;font-weight:500}
+  .claim-order form {gap:8px;align-items:end;padding-bottom:16px}
+  .claim-order button {grid-column:1/-1}
+  @media(max-width:470px) {
+    .auth-networks button {flex-direction:column;gap:4px;padding:9px 2px;font-size:.76rem}
+    .auth-trust {margin-block:12px;padding-block:12px}
+    .auth-links {font-size:.76rem}
+  }
+  @media(prefers-reduced-motion:no-preference) {
+    dialog.auth-panel[open],.auth-shell [data-otp]:not([hidden]) {animation:auth-enter var(--dur-ui) var(--ease-out)}
+    @keyframes auth-enter {from{opacity:0;transform:translateY(6px)}}
+  }
+}

@@ -19,6 +19,8 @@ export const GET: APIRoute = async ({ url, site }) => {
     { path: '/routine', priority: '0.9' },
     { path: '/brands', priority: '0.8' },
     { path: '/guides', priority: '0.8' },
+    { path: '/about', priority: '0.7' },
+    { path: '/contact', priority: '0.7' },
     { path: '/policies', priority: '0.7' },
     ...products.map((p) => ({ path: `/product/${p.slug}`, priority: '0.8' })),
     ...brands.map((b) => ({ path: `/brand/${b.slug}`, priority: '0.7' })),

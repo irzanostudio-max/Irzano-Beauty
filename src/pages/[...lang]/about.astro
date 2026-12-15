@@ -1,0 +1,27 @@
+---
+import '../../styles/pages.css';
+import Base from '../../layouts/Base.astro';
+import { trust } from '../../i18n/trust';
+import { localePath, t } from '../../i18n/ui';
+import { resolveLang } from '../../lib/routes';
+import CustomerProof from '../../components/CustomerProof.astro';
+export const prerender = false;
+const lang = resolveLang(Astro.params.lang);
+if (!lang) return new Response('Not found', { status: 404 });
+Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
+const c = trust(lang);
+---
+<Base lang={lang} title={c.about} description={c.story}>
+  <section class="policies wrap">
+    <header class="page-head"><h1>{c.about}</h1><p>{c.story}</p></header>
+    <article class="policy-card">
+      <h2>{c.origin}</h2>
+      <p>{c.route}</p><p>{c.passport}</p><p>{c.pickup}</p>
+      <nav class="trust-links">
+        <a href={localePath(lang, '/contact')}>{c.contact} →</a>
+        <a href={localePath(lang, '/policies')}>{t(lang).nav.policies} →</a>
+      </nav>
+    </article>
+  </section>
+  <CustomerProof lang={lang} />
+</Base>

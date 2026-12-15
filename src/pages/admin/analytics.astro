@@ -1,11 +1,11 @@
 ---
-import { desc, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import AdminShell from '../../components/admin/AdminShell.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { db, ensureReady } from '../../db';
-import { analyticsEvents } from '../../db/schema';
+import { analyticsDaily, analyticsEvents, settings } from '../../db/schema';
 import { canAccess } from '../../lib/auth';
-import { listAdminOrders, listPriceInquiries } from '../../lib/orders-repo';
+import { orderSummary, listPriceInquiries } from '../../lib/orders-repo';
 import { adminListProducts } from '../../lib/product-repo';
 import { getSiteSettings } from '../../lib/settings-repo';
 
@@ -16,30 +16,66 @@ if (!user) return Astro.redirect('/admin/login');
 if (!canAccess(user.role, 'analytics')) return new Response('Forbidden', { status: 403 });
 
 await ensureReady();
-const [ordersData, products, inquiries, events, eventCounts, siteSettings] = await Promise.all([
-  listAdminOrders(),
+
+/**
+ * analytics_events is pruned into analytics_daily by scripts/prune-analytics.mjs, so the event
+ * aggregates are read from two bounded ranges that never overlap: the summary table for everything
+ * below the rollup boundary, and the raw table from the boundary onwards. Nothing here scans the
+ * whole raw table.
+ */
+const DAY_MS = 86_400_000;
+const WINDOW_DAYS = Number(import.meta.env.ANALYTICS_WINDOW_DAYS ?? process.env.ANALYTICS_WINDOW_DAYS) || 730;
+const startOfUtcDay = (ms: number) => Math.floor(ms / DAY_MS) * DAY_MS;
+const dayKey = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+const windowStartMs = startOfUtcDay(Date.now()) - (WINDOW_DAYS - 1) * DAY_MS;
+const [rolledRow] = await db.select().from(settings).where(eq(settings.key, 'analytics_rolled_through_ms')).limit(1);
+const rolledThroughMs = Math.max(0, Number(rolledRow?.value ?? 0) || 0);
+// Raw rows start where the rollup stopped; if the job has never run, the display window bounds them.
+const rawFromMs = Math.max(windowStartMs, rolledThroughMs);
+const hasSummary = rolledThroughMs > windowStartMs;
+
+const [ordersData, products, inquiryPage, events, rawCounts, dailyCounts, siteSettings] = await Promise.all([
+  orderSummary(),
   adminListProducts(),
-  listPriceInquiries(),
-  db.select().from(analyticsEvents).orderBy(desc(analyticsEvents.createdAt)).limit(25),
-  db.select({ type: analyticsEvents.type, count: sql<number>`count(*)` }).from(analyticsEvents).groupBy(analyticsEvents.type),
+  listPriceInquiries(1, 10),
+  db
+    .select()
+    .from(analyticsEvents)
+    .where(gte(analyticsEvents.createdAt, rawFromMs))
+    .orderBy(desc(analyticsEvents.createdAt))
+    .limit(25),
+  db
+    .select({ type: analyticsEvents.type, count: sql<number>`count(*)` })
+    .from(analyticsEvents)
+    .where(gte(analyticsEvents.createdAt, rawFromMs))
+    .groupBy(analyticsEvents.type),
+  hasSummary
+    ? db
+        .select({ type: analyticsDaily.type, count: sql<number>`sum(${analyticsDaily.count})` })
+        .from(analyticsDaily)
+        .where(and(gte(analyticsDaily.day, dayKey(windowStartMs)), lt(analyticsDaily.day, dayKey(rolledThroughMs))))
+        .groupBy(analyticsDaily.type)
+    : Promise.resolve([] as { type: string; count: number }[]),
   getSiteSettings(),
 ]);
 
-const countOf = (t: string) => Number(eventCounts.find((r) => r.type === t)?.count ?? 0);
+const sumFor = (rows: readonly { type: string; count: number }[], t: string) =>
+  Number(rows.find((r) => r.type === t)?.count ?? 0);
+const countOf = (t: string) => sumFor(dailyCounts, t) + sumFor(rawCounts, t);
 const viewsCount = countOf('product_view');
 const basketsCount = countOf('add_to_basket');
 const checkoutsCount = countOf('checkout_start');
 const routineCount = countOf('routine_build');
 const searchCount = countOf('search_query');
 
-const totalOrders = ordersData.length;
-const paidOrders = ordersData.filter((o) => o.order.paymentStatus === 'paid');
-const paidRevenueAzn = Math.round(paidOrders.reduce((s, o) => s + o.order.totalMinAzn, 0));
-const totalGmvAzn = Math.round(ordersData.reduce((s, o) => s + o.order.totalMinAzn, 0));
-const crossBorderUsd = Math.round(ordersData.reduce((s, o) => s + o.order.usdTotal, 0) * 100) / 100;
+const { totalOrders, paidCount } = ordersData;
+const paidRevenueAzn = Math.round(ordersData.paidRevenue);
+const totalGmvAzn = Math.round(ordersData.gmv);
+const crossBorderUsd = Math.round(ordersData.usd * 100) / 100;
 const bakuStockCount = products.filter((p) => p.fulfillmentMode === 'baku_stock' && p.bakuStockQty > 0).length;
 const publishedCount = products.filter((p) => p.status === 'published').length;
-const openInquiries = inquiries.filter((i) => i.status === 'new').length;
+const openInquiries = inquiryPage.open;
 
 // Margin snapshot strictly for catalog items that have purchase cost populated.
 const costedProducts = products.filter((p) => (p.priceMin ?? 0) > 0 && ((p.costEur ?? 0) > 0 || (p.costDkk ?? 0) > 0));
@@ -68,7 +104,7 @@ const avgMarginPct = costedProducts.length
       <div class="kpi">
         <span class="kpi__label">Ümumi sifariş</span>
         <strong class="kpi__val num">{totalOrders}</strong>
-        <span class="kpi__sub num">Ödənilib: {paidOrders.length} ({paidRevenueAzn} ₼)</span>
+        <span class="kpi__sub num">Ödənilib: {paidCount} ({paidRevenueAzn} ₼)</span>
       </div>
       <div class="kpi">
         <span class="kpi__label">Ümumi GMV</span>
@@ -93,7 +129,7 @@ const avgMarginPct = costedProducts.length
     </div>
 
     <section class="media">
-      <h2 class="media__title">Son qiymət sorğuları ({inquiries.length})</h2>
+      <h2 class="media__title">Son qiymət sorğuları ({inquiryPage.total})</h2>
       <div class="tablewrap">
         <table class="dtable">
           <thead>
@@ -106,7 +142,7 @@ const avgMarginPct = costedProducts.length
             </tr>
           </thead>
           <tbody>
-            {inquiries.slice(0, 10).map((i) => (
+            {inquiryPage.rows.map((i) => (
               <tr>
                 <td class="num">{i.code}</td>
                 <td>{i.productName}</td>

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import catalogData from '../data/catalog.json';
-import { extractShortSpec, getCardAction, hasSingleConfirmedVariant, isMultiProductCollage, isOutOfStock } from './product-meta';
+import { estimateWeightGramsFromVolume, extractShortSpec, getCardAction, hasSingleConfirmedVariant, isMultiProductCollage, isOutOfStock } from './product-meta';
 import { parseDetailedVariants } from './product-variants';
 import type { RawItem } from './types';
 
@@ -58,5 +58,15 @@ describe('product-meta against real catalog.json items', () => {
     const depleted = { ...base, fulfillmentMode: 'baku_stock', bakuStockQty: 0, priceMin: 45, priceMax: 45 };
     expect(isOutOfStock(depleted)).toBe(true);
     expect(getCardAction(depleted)).toBe('out_of_stock');
+  });
+
+  test('estimateWeightGramsFromVolume derives realistic weight or returns 0 when absent', () => {
+    expect(estimateWeightGramsFromVolume('')).toBe(0);
+    expect(estimateWeightGramsFromVolume('Müxtəlif variantlar')).toBe(0);
+    const smallSerum = estimateWeightGramsFromVolume('30 ml', '01_Skincare_Deri_Baximi');
+    expect(smallSerum).toBeGreaterThanOrEqual(60);
+    expect(smallSerum).toBeLessThan(150);
+    expect(estimateWeightGramsFromVolume('100 ml', '04_Fragrance_and_Body')).toBeGreaterThan(250);
+    expect(estimateWeightGramsFromVolume('60 kapsul', '05_Supplements_Qida_Elaveleri')).toBe(135);
   });
 });

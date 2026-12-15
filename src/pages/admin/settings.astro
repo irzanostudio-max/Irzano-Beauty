@@ -24,6 +24,8 @@ if (Astro.request.method === 'POST') {
     ['customs_free_limit_usd', 50, 5000],
     ['customs_duty_rate', 0, 1],
     ['customs_declaration_fee_azn', 0, 200],
+    ['installment_months', 0, 24],
+    ['installment_min_azn', 1, 5000],
   ];
 
   const cargoRaw = str('cargo_rules');
@@ -107,6 +109,14 @@ const s = await getSiteSettings();
             <option value="manual" selected={s.paymentMode === 'manual'}>Manual (WhatsApp / Kart-to-Kart)</option>
             <option value="gateway" selected={s.paymentMode === 'gateway'}>Gateway (Epoint / Payriff hazır olduqda)</option>
           </select>
+        </label>
+        <label class="field">
+          <span>Taksit ayları (0 = deaktiv)</span>
+          <input type="number" step="1" min="0" max="24" name="installment_months" value={s.installmentMonths} required />
+        </label>
+        <label class="field">
+          <span>Minimum taksit məbləği (AZN)</span>
+          <input type="number" step="1" min="1" name="installment_min_azn" value={s.installmentMinAzn} required />
         </label>
         <label class="field">
           <span>WhatsApp nömrəsi (994...)</span>

@@ -1,20 +1,30 @@
+import { toast } from './toast';
+import { actions } from '../i18n/actions';
 import {
+  MAX_QTY,
   addLine,
   buildOrderMessage,
+  findWeightHeadroomSuggestions,
+  isLineSelected,
   lineKey,
   linePriceRange,
   removeLineByKey,
+  restoreLine,
   sanitizeLines,
+  selectWithinCustomsLimit,
+  setAllSelected,
   setNoteByKey,
   setQtyByKey,
+  toggleLineSelected,
   whatsappLink,
   type BasketItemInfo,
   type BasketLine,
 } from '../lib/basket';
 import { buildOrderPlan, estimateCargoFeeAzn, type OrderableProduct } from '../lib/checkout';
 import { t } from '../i18n/ui';
-import { formatRange, summarizePricing, type PriceRange } from '../lib/price';
+import { formatAzn, formatRange, summarizePricing, type PriceRange } from '../lib/price';
 import type { Lang } from '../lib/types';
+import { catalogFeed } from './catalog-feed';
 import { trackEvent } from './analytics-client';
 
 export interface ClientItem extends OrderableProduct {
@@ -24,6 +34,26 @@ export interface ClientItem extends OrderableProduct {
   shortSpec?: string;
   singleVariant?: boolean;
   isCollage?: boolean;
+}
+
+interface PlusStrings {
+  selectAll: string;
+  deselectAll: string;
+  selectedCount: (sel: number, total: number) => string;
+  noneSelectedHint: string;
+  splitLimitBtn: string;
+  splitApplied: string;
+  savedForLaterTag: string;
+  weightHeadroomTitle: string;
+  weightHeadroomLead: string;
+  costSummaryTitle: string;
+  costProducts: string;
+  costCargo: string;
+  costCustomsOk: string;
+  costCustomsOver: string;
+  costDelivery: string;
+  lineToggledOn: string;
+  lineToggledOff: string;
 }
 
 interface Strings {
@@ -45,17 +75,43 @@ interface Strings {
   checkoutInquiry: string;
   loadError: string;
   retry: string;
+  addCta?: string;
+  usdAzn?: number;
+  customsLimitUsd?: number;
+  plus?: Partial<PlusStrings>;
+  alerts?: {
+    saved: string;
+    duplicate: string;
+    invalidContact: string;
+    contactPlaceholderPhone: string;
+    contactPlaceholderEmail: string;
+  };
+  reorder?: {
+    addedAll: string;
+    addedPartial: string;
+    noneAvailable: string;
+  };
 }
 
 const STORAGE_KEY = 'irzano-basket-v1';
 const ADDED_FEEDBACK_MS = 1600;
 const POST_CODE = /^[A-Za-z0-9_-]{5,40}$/;
 
-const dialog = document.querySelector<HTMLDialogElement>('#basket');
-const strings: Strings = JSON.parse(document.querySelector('#basket-strings')?.textContent ?? '{}');
-const lang = (dialog?.dataset.lang ?? 'az') as Lang;
-const phone = dialog?.dataset.whatsapp ?? '';
-const productBase = dialog?.dataset.productBase ?? '/product/';
+const getDialog = () => document.querySelector<HTMLDialogElement>('#basket');
+function getStrings(): Strings {
+  try {
+    return JSON.parse(document.querySelector('#basket-strings')?.textContent ?? '{}') as Strings;
+  } catch {
+    return {} as Strings;
+  }
+}
+function getLang(): Lang {
+  const raw = getDialog()?.dataset.lang || document.documentElement.lang || 'az';
+  return raw === 'ru' || raw === 'en' ? raw : 'az';
+}
+function getFeedback() {
+  return actions(getLang());
+}
 
 let items = new Map<string, ClientItem>();
 let lines: BasketLine[] = readStorage();
@@ -75,16 +131,19 @@ function readStorage(): BasketLine[] {
   }
 }
 
-function writeStorage(): void {
+function writeStorage(next: BasketLine[]): boolean {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(lines));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    return true;
   } catch {
-    // Private browsing or full quota.
+    toast(getFeedback().storage, { type: 'error' });
+    return false;
   }
 }
 
 const lookup = (id: string): BasketItemInfo | undefined => {
   const item = items.get(id);
+  const productBase = getDialog()?.dataset.productBase ?? '/product/';
   return item && { ...item, path: `${productBase}${item.slug}` };
 };
 
@@ -106,7 +165,8 @@ function actionButton(text: string, label: string, action: string, className?: s
   return button;
 }
 
-function lineView(line: BasketLine, item: ClientItem): HTMLLIElement {
+function lineView(line: BasketLine, item: ClientItem, strings: Strings): HTMLLIElement {
+  const productBase = getDialog()?.dataset.productBase ?? '/product/';
   const product = `${item.brand} ${item.name}`;
   const unitRange = linePriceRange(line, item);
   const lineTotalRange: PriceRange | null = unitRange
@@ -114,6 +174,13 @@ function lineView(line: BasketLine, item: ClientItem): HTMLLIElement {
     : null;
   const price = formatRange(lineTotalRange) ?? strings.priceTBDShort;
   const key = lineKey(line.id, line.note);
+  const selected = isLineSelected(line);
+
+  const checkWrap = el('label', { className: 'basket-line__check' });
+  const checkbox = el('input', { type: 'checkbox', checked: selected });
+  checkbox.dataset.action = 'select';
+  checkbox.setAttribute('aria-label', product);
+  checkWrap.append(checkbox);
 
   const pic = el(
     'div',
@@ -135,6 +202,7 @@ function lineView(line: BasketLine, item: ClientItem): HTMLLIElement {
   ]);
 
   const children: (Node | string)[] = [
+    checkWrap,
     pic,
     el('p', { className: 'basket-line__brand', textContent: item.brand }),
     el('p', { className: 'basket-line__name' }, [el('a', { href: `${productBase}${item.slug}`, textContent: item.name })]),
@@ -143,6 +211,9 @@ function lineView(line: BasketLine, item: ClientItem): HTMLLIElement {
   const variantText = line.note.trim() || (item.singleVariant ? item.shortSpec ?? '' : '');
   if (variantText) {
     children.push(el('p', { className: 'basket-line__variant', textContent: variantText }));
+  }
+  if (!selected && strings.plus?.savedForLaterTag) {
+    children.push(el('p', { className: 'basket-line__saved-tag', textContent: strings.plus.savedForLaterTag }));
   }
 
   children.push(el('div', { className: 'basket-line__row' }, [qty, priceBlock]));
@@ -163,6 +234,7 @@ function lineView(line: BasketLine, item: ClientItem): HTMLLIElement {
   const li = el('li', { className: 'basket-line' }, children);
   li.dataset.id = line.id;
   li.dataset.key = key;
+  li.dataset.selected = selected ? '1' : '0';
   return li;
 }
 
@@ -183,8 +255,10 @@ function renderCount(): void {
   lastCount = count;
 }
 
-function renderSlips(): void {
-  const known = lines.filter((l) => items.has(l.id));
+function renderSlips(strings: Strings): void {
+  const lang = getLang();
+  const phone = getDialog()?.dataset.whatsapp ?? '';
+  const known = lines.filter((l) => items.has(l.id) && isLineSelected(l));
   const message = known.length ? buildOrderMessage(known, lookup, lang, location.origin) : '';
   document.querySelectorAll<HTMLElement>('[data-slip-text]').forEach((n) => {
     n.textContent = message || n.dataset.emptyText || strings.slipEmpty;
@@ -196,13 +270,93 @@ function renderSlips(): void {
   document.querySelectorAll<HTMLElement>('[data-slip-try]').forEach((b) => b.toggleAttribute('hidden', Boolean(message)));
 }
 
-function renderMetaAndTotals(): void {
-  const resolved = lines.flatMap((l) => {
+function renderHeadroom(plan: ReturnType<typeof buildOrderPlan>, strings: Strings): void {
+  const wrap = document.querySelector<HTMLElement>('[data-basket-headroom]');
+  const titleEl = document.querySelector<HTMLElement>('[data-headroom-title]');
+  const listEl = document.querySelector<HTMLElement>('[data-headroom-list]');
+  if (!wrap || !titleEl || !listEl) return;
+
+  const euDry = plan.shipments.find((s) => s.parcelType === 'eu_dry');
+  if (!euDry || euDry.totalWeightGrams <= 0 || euDry.totalWeightGrams >= 250) {
+    wrap.hidden = true;
+    listEl.replaceChildren();
+    return;
+  }
+
+  const exclude = new Set(lines.map((l) => l.id));
+  const { freeGrams, items: suggestions } = findWeightHeadroomSuggestions(
+    euDry.totalWeightGrams,
+    Array.from(items.values()),
+    exclude,
+    3,
+  );
+  if (!suggestions.length) {
+    wrap.hidden = true;
+    listEl.replaceChildren();
+    return;
+  }
+
+  const lang = getLang();
+  const unitG = lang === 'ru' ? 'г' : lang === 'en' ? 'g' : 'q';
+  titleEl.textContent =
+    lang === 'ru'
+      ? `В вашей сухой посылке из Германии свободно ~${freeGrams} г без доплаты за вес`
+      : lang === 'en'
+        ? `Your EU dry parcel has ~${freeGrams} g left within its current weight bracket`
+        : `Almaniya quru bağlamanızda əlavə karqo haqqı olmadan ~${freeGrams} q yer qalıb`;
+
+  const productBase = getDialog()?.dataset.productBase ?? '/product/';
+  listEl.replaceChildren(
+    ...suggestions.map((sg) => {
+      const link = el('a', { href: `${productBase}${sg.slug}`, textContent: `${sg.brand} ${sg.name}` });
+      const priceStr = formatRange({ min: sg.priceMin ?? 0, max: sg.priceMax ?? sg.priceMin ?? 0 }) ?? '';
+      const meta = el('div', { className: 'headroom-item__meta' }, [
+        link,
+        el('span', { className: 'num', textContent: `${priceStr} · ${sg.weightGrams} ${unitG}` }),
+      ]);
+      const addBtn = el('button', {
+        type: 'button',
+        className: 'btn btn--soft btn--small',
+        textContent: strings.addCta ?? '+',
+      });
+      addBtn.dataset.addToBasket = sg.id;
+      return el('div', { className: 'headroom-item' }, [meta, addBtn]);
+    }),
+  );
+  wrap.hidden = false;
+}
+
+function renderMetaAndTotals(strings: Strings): void {
+  const lang = getLang();
+  const knownAll = lines.filter((l) => items.has(l.id));
+  const selectedLines = knownAll.filter(isLineSelected);
+  const resolved = selectedLines.flatMap((l) => {
     const product = items.get(l.id);
     return product
       ? [{ product, qty: l.qty, note: l.note, unitPriceMin: l.unitPriceMin, unitPriceMax: l.unitPriceMax }]
       : [];
   });
+
+  const selectBar = document.querySelector<HTMLElement>('[data-basket-select-bar]');
+  const selectAllCb = document.querySelector<HTMLInputElement>('[data-basket-select-all]');
+  const selectAllLabel = document.querySelector<HTMLElement>('[data-basket-select-all-label]');
+  const selectedCountEl = document.querySelector<HTMLElement>('[data-basket-selected-count]');
+
+  if (selectBar && selectAllCb && selectedCountEl) {
+    selectBar.hidden = knownAll.length === 0;
+    const allChecked = knownAll.length > 0 && selectedLines.length === knownAll.length;
+    selectAllCb.checked = allChecked;
+    selectAllCb.indeterminate = selectedLines.length > 0 && selectedLines.length < knownAll.length;
+    if (selectAllLabel && strings.plus) {
+      selectAllLabel.textContent = allChecked ? (strings.plus.deselectAll ?? 'Deselect all') : (strings.plus.selectAll ?? 'Select all');
+    }
+    selectedCountEl.textContent =
+      lang === 'ru'
+        ? `Выбрано ${selectedLines.length} из ${knownAll.length}`
+        : lang === 'en'
+          ? `${selectedLines.length} of ${knownAll.length} selected`
+          : `${selectedLines.length} / ${knownAll.length} seçilib`;
+  }
 
   const metaWrap = document.querySelector<HTMLElement>('[data-basket-meta]');
   const splitEl = document.querySelector<HTMLElement>('[data-basket-split]');
@@ -210,19 +364,48 @@ function renderMetaAndTotals(): void {
   const customsText = document.querySelector<HTMLElement>('[data-customs-text]');
   const customsFill = document.querySelector<HTMLElement>('[data-customs-fill]');
   const customsWarn = document.querySelector<HTMLElement>('[data-customs-warn]');
+  const splitBtn = document.querySelector<HTMLButtonElement>('[data-split-customs]');
+
+  const costDetails = document.querySelector<HTMLElement>('[data-basket-cost-details]');
+  const costList = document.querySelector<HTMLElement>('[data-basket-cost-list]');
+  const noneSelectedWarn = document.querySelector<HTMLElement>('[data-basket-none-selected]');
 
   const totalEl = document.querySelector<HTMLElement>('[data-basket-total]');
   const labelEl = document.querySelector<HTMLElement>('[data-basket-total-label]');
   const askEl = document.querySelector<HTMLElement>('[data-basket-ask]');
   const cargoEl = document.querySelector<HTMLElement>('[data-basket-cargo]');
   const checkoutBtn = document.querySelector<HTMLAnchorElement>('[data-basket-checkout]');
+  const sendBtn = document.querySelector<HTMLAnchorElement>('[data-basket-send]');
+  const usdAzn = strings.usdAzn && strings.usdAzn > 0 ? strings.usdAzn : 1.7;
+  const limitUsd = strings.customsLimitUsd && strings.customsLimitUsd > 0 ? strings.customsLimitUsd : 300;
 
   if (resolved.length === 0) {
     if (metaWrap) metaWrap.hidden = true;
+    if (costDetails) costDetails.hidden = true;
+    renderHeadroom(buildOrderPlan([], usdAzn, limitUsd, lang), strings);
+    if (labelEl) labelEl.textContent = strings.total;
+    if (totalEl) totalEl.textContent = '0 ₼';
+    if (askEl) askEl.hidden = true;
+    if (cargoEl) cargoEl.hidden = true;
+    if (noneSelectedWarn) noneSelectedWarn.hidden = knownAll.length === 0;
+    for (const btn of [checkoutBtn, sendBtn]) {
+      if (btn) {
+        btn.setAttribute('aria-disabled', 'true');
+        btn.tabIndex = -1;
+      }
+    }
     return;
   }
 
-  const plan = buildOrderPlan(resolved, 1.7, 300, lang);
+  if (noneSelectedWarn) noneSelectedWarn.hidden = true;
+  for (const btn of [checkoutBtn, sendBtn]) {
+    if (btn) {
+      btn.removeAttribute('aria-disabled');
+      btn.removeAttribute('tabindex');
+    }
+  }
+
+  const plan = buildOrderPlan(resolved, usdAzn, limitUsd, lang);
   let cargoMin = 0;
   let cargoMax = 0;
   for (const s of plan.shipments) {
@@ -266,16 +449,41 @@ function renderMetaAndTotals(): void {
   if (customsEl && customsText && customsFill && customsWarn) {
     customsEl.hidden = !plan.requiresFin;
     if (plan.requiresFin) {
-      customsText.textContent = t(lang).basket.customsGauge(plan.crossBorderUsd, 300);
-      const pct = Math.min(100, Math.round((plan.crossBorderUsd / 300) * 100));
+      customsText.textContent = t(lang).basket.customsGauge(plan.crossBorderUsd, limitUsd);
+      const pct = Math.min(100, Math.round((plan.crossBorderUsd / limitUsd) * 100));
       customsFill.style.width = `${pct}%`;
       customsFill.dataset.over = plan.exceedsCustomsLimit ? '1' : '0';
       customsWarn.hidden = !plan.exceedsCustomsLimit;
+      if (splitBtn) splitBtn.hidden = !plan.exceedsCustomsLimit;
     }
   }
+
+  if (costDetails && costList) {
+    const plus = strings.plus;
+    const rows: HTMLElement[] = [];
+    const addRow = (k: string, v: string) => {
+      rows.push(el('div', { className: 'cost-breakdown__row' }, [el('dt', { textContent: k }), el('dd', { className: 'num', textContent: v })]));
+    };
+    addRow(plus?.costProducts ?? 'Products', `${summary.primaryAmount || '—'}${plan.hasCrossBorder ? ` (~$${plan.crossBorderUsd.toFixed(0)} USD)` : ''}`);
+    addRow(
+      plus?.costCargo ?? 'Cargo',
+      cargoMax > 0 ? `~${formatRange({ min: cargoMin, max: cargoMax })}` : formatAzn(0),
+    );
+    if (plan.requiresFin) {
+      addRow(
+        'Smart Customs',
+        plan.exceedsCustomsLimit ? (plus?.costCustomsOver ?? 'Over 300 USD') : (plus?.costCustomsOk ?? '0 ₼'),
+      );
+    }
+    costList.replaceChildren(...rows);
+    costDetails.hidden = false;
+  }
+
+  renderHeadroom(plan, strings);
 }
 
 function renderDrawer(): void {
+  const strings = getStrings();
   const container = document.querySelector<HTMLElement>('[data-basket-lines]');
   const errorBox = document.querySelector<HTMLElement>('[data-basket-error]');
   const emptyBox = document.querySelector<HTMLElement>('[data-basket-empty]');
@@ -299,7 +507,7 @@ function renderDrawer(): void {
       if (headingText) {
         container.append(el('p', { className: 'basket__group-title', textContent: headingText }));
       }
-      const ul = el('ul', { className: 'basket__lines' }, groupList.map(({ line, item }) => lineView(line, item)));
+      const ul = el('ul', { className: 'basket__lines' }, groupList.map(({ line, item }) => lineView(line, item, strings)));
       container.append(ul);
     };
 
@@ -315,22 +523,68 @@ function renderDrawer(): void {
   if (emptyBox) emptyBox.hidden = !empty || loadFailed;
   if (footBox) footBox.hidden = empty;
   if (previewBox) previewBox.hidden = empty;
-  renderMetaAndTotals();
+  renderMetaAndTotals(strings);
 }
 
 function render(): void {
+  const strings = getStrings();
   renderCount();
   renderDrawer();
-  renderSlips();
+  renderSlips(strings);
 }
 
-function commit(next: BasketLine[]): void {
+function commit(next: BasketLine[]): boolean {
+  if (!writeStorage(next)) return false;
   lines = next;
-  writeStorage();
   render();
+  window.dispatchEvent(new Event('irzano:basket-change'));
+  return true;
+}
+
+function productName(id: string): string {
+  const item = items.get(id);
+  return item ? [item.brand, item.name].join(' ').trim() : '';
+}
+
+function confirmAdd(ids: string[], button: HTMLElement | null, open: boolean): void {
+  const feedback = getFeedback();
+  if (button) flashAdded(button);
+  if (open) openDrawer(button);
+  toast(ids.length === 1 ? feedback.added(productName(ids[0])) : feedback.bundle, {
+    type: 'success',
+    action: { label: feedback.view, run: () => openDrawer(button) },
+  });
+}
+
+async function readyForAdd(button: HTMLButtonElement | null, ids: string[]): Promise<boolean> {
+  const strings = getStrings();
+  const feedback = getFeedback();
+  if (!items.size) {
+    if (button) button.disabled = true;
+    try { await loading; }
+    finally { if (button) button.disabled = false; }
+  }
+  if (!ids.length || ids.some((id) => !items.has(id))) {
+    toast(strings.loadError, { type: 'error', action: { label: strings.retry, run: () => { loading = loadItems(); } } });
+    return false;
+  }
+  if (ids.some((id) => items.get(id)?.fulfillmentMode === 'baku_stock' && !items.get(id)?.inStockBaku)) {
+    toast(feedback.limit, { type: 'warning' });
+    return false;
+  }
+  lines = readStorage();
+  return true;
+}
+
+function capped(id: string, note: string, qty: number, basket = lines): boolean {
+  const key = lineKey(id, note);
+  if ((basket.find((line) => lineKey(line.id, line.note) === key)?.qty ?? 0) + qty <= MAX_QTY) return false;
+  toast(getFeedback().limit, { type: 'warning' });
+  return true;
 }
 
 function flashAdded(button: HTMLElement): void {
+  const strings = getStrings();
   const target = button.querySelector<HTMLElement>('[data-flash]') ?? button;
   const original = target.dataset.label ?? target.textContent ?? '';
   target.dataset.label = original;
@@ -343,17 +597,11 @@ function flashAdded(button: HTMLElement): void {
 }
 
 function openDrawer(opener?: HTMLElement | null): void {
+  const dialog = getDialog();
   if (!dialog) return;
   lastOpener = opener ?? (document.activeElement as HTMLElement | null);
   if (!dialog.open) dialog.showModal();
 }
-
-dialog?.addEventListener('close', () => {
-  if (lastOpener && document.contains(lastOpener)) {
-    lastOpener.focus();
-  }
-  lastOpener = null;
-});
 
 function restoreFocus(key: string, action: string, index: number): void {
   const container = document.querySelector<HTMLElement>('[data-basket-lines]');
@@ -364,16 +612,89 @@ function restoreFocus(key: string, action: string, index: number): void {
   (neighbour ?? document.querySelector<HTMLElement>('[data-basket-close]'))?.focus();
 }
 
-document.addEventListener('click', (event) => {
+document.addEventListener('click', async (event) => {
   const target = event.target as HTMLElement;
+  const dialog = getDialog();
+  const feedback = getFeedback();
+  const strings = getStrings();
+  const lang = getLang();
 
   if (target.closest('[data-basket-retry]')) {
-    void loadItems();
+    loading = loadItems();
+    return;
+  }
+
+  if (target.closest('[data-split-customs]')) {
+    const usdAzn = strings.usdAzn && strings.usdAzn > 0 ? strings.usdAzn : 1.7;
+    const limitUsd = strings.customsLimitUsd && strings.customsLimitUsd > 0 ? strings.customsLimitUsd : 300;
+    const res = selectWithinCustomsLimit(lines, (id) => items.get(id), usdAzn, limitUsd);
+    if (res.uncheckedCount > 0 && commit(res.lines)) {
+      const msg =
+        lang === 'ru'
+          ? `${res.uncheckedCount} поз. отложены для следующего заказа (в пределах ${limitUsd} USD).`
+          : lang === 'en'
+            ? `${res.uncheckedCount} item(s) saved for your next order to stay within ${limitUsd} USD.`
+            : `${res.uncheckedCount} məhsul növbəti sifariş üçün saxlanıldı (${limitUsd} USD limiti daxilində).`;
+      toast(msg, { type: 'success' });
+    }
+    return;
+  }
+
+  const reorderBtn = target.closest<HTMLButtonElement>('[data-reorder-ids]');
+  if (reorderBtn?.dataset.reorderIds) {
+    const reqIds = reorderBtn.dataset.reorderIds.split(',').map((s) => s.trim()).filter(Boolean);
+    if (!items.size) {
+      reorderBtn.disabled = true;
+      try { await loading; }
+      finally { reorderBtn.disabled = false; }
+    }
+    lines = readStorage();
+    let next = lines;
+    let added = 0;
+    let skipped = 0;
+    for (const pid of reqIds) {
+      const item = items.get(pid);
+      if (!item || (item.fulfillmentMode === 'baku_stock' && !item.inStockBaku)) {
+        skipped += 1;
+        continue;
+      }
+      if (!capped(pid, '', 1, next)) {
+        next = addLine(next, pid, 1);
+        added += 1;
+      }
+    }
+    if (added === 0) {
+      toast(strings.reorder?.noneAvailable ?? feedback.error, { type: 'warning' });
+      return;
+    }
+    if (!commit(next)) return;
+    openDrawer(reorderBtn);
+    const msg =
+      skipped > 0
+        ? (lang === 'ru'
+            ? `${added} добавлено · ${skipped} сейчас недоступны`
+            : lang === 'en'
+              ? `${added} added · ${skipped} currently unavailable`
+              : `${added} məhsul səbətə əlavə edildi · ${skipped} məhsul hazırda mövcud deyil`)
+        : (lang === 'ru'
+            ? `${added} товаров добавлены по актуальным ценам`
+            : lang === 'en'
+              ? `${added} items added at current prices`
+              : `${added} məhsul cari qiymətlərlə səbətə əlavə edildi`);
+    toast(msg, { type: skipped > 0 ? 'warning' : 'success' });
+    return;
+  }
+
+  const checkoutBtn = target.closest<HTMLAnchorElement>('[data-basket-checkout], [data-basket-send]');
+  if (checkoutBtn?.getAttribute('aria-disabled') === 'true') {
+    event.preventDefault();
+    toast(strings.plus?.noneSelectedHint ?? feedback.error, { type: 'warning' });
     return;
   }
 
   const variantBtn = target.closest<HTMLButtonElement>('[data-variant-val]');
   if (variantBtn) {
+    toast(feedback.variant, { type: 'info' });
     const val = variantBtn.dataset.variantVal ?? '';
     const pMin = variantBtn.dataset.priceMin;
     const pMax = variantBtn.dataset.priceMax;
@@ -407,7 +728,9 @@ document.addEventListener('click', (event) => {
     if (input) {
       const delta = Number(pdpQtyBtn.dataset.pdpQty) || 0;
       const cur = Number(input.value) || 1;
-      input.value = String(Math.max(1, Math.min(20, cur + delta)));
+      input.value = String(Math.max(1, Math.min(MAX_QTY, cur + delta)));
+      if (cur + delta > MAX_QTY) toast(feedback.limit, { type: 'warning' });
+      else toast(feedback.qty(Number(input.value)), { type: 'info' });
     }
     return;
   }
@@ -415,21 +738,25 @@ document.addEventListener('click', (event) => {
   const bundleBtn = target.closest<HTMLButtonElement>('[data-add-bundle]');
   if (bundleBtn?.dataset.addBundle) {
     const ids = bundleBtn.dataset.addBundle.split(',').map((s) => s.trim()).filter(Boolean);
+    if (!await readyForAdd(bundleBtn, ids)) return;
     let next = lines;
-    for (const id of ids) next = addLine(next, id, 1);
-    commit(next);
-    if (bundleBtn.dataset.bundleDone) bundleBtn.textContent = bundleBtn.dataset.bundleDone;
+    for (const id of ids) {
+      if (capped(id, '', 1, next)) return;
+      next = addLine(next, id, 1);
+    }
+    if (!commit(next)) return;
+    confirmAdd(ids, bundleBtn, true);
     trackEvent('routine_build', { meta: { count: ids.length }, fbqEvent: 'AddToCart', fbqPayload: { content_ids: ids, content_type: 'product' } });
-    openDrawer(bundleBtn);
     return;
   }
 
-  const add = target.closest<HTMLElement>('[data-add-to-basket]');
+  const add = target.closest<HTMLButtonElement>('[data-add-to-basket]');
   if (add?.dataset.addToBasket) {
     const id = add.dataset.addToBasket;
     const variant = add.dataset.variant ?? '';
-    commit(addLine(lines, id, 1, variant));
-    flashAdded(add);
+    if (!await readyForAdd(add, [id]) || capped(id, variant, 1)) return;
+    if (!commit(addLine(lines, id, 1, variant))) return;
+    confirmAdd([id], add, false);
     trackEvent('add_to_basket', { productId: id, fbqEvent: 'AddToCart', fbqPayload: { content_ids: [id], content_type: 'product' } });
     return;
   }
@@ -444,14 +771,106 @@ document.addEventListener('click', (event) => {
   if (target.closest('[data-basket-close]') || target === dialog) dialog?.close();
 });
 
+document.addEventListener('change', (event) => {
+  const target = event.target;
+  const strings = getStrings();
+
+  if (target instanceof HTMLSelectElement && target.name === 'contactChannel') {
+    const form = target.closest<HTMLFormElement>('[data-alert-form]');
+    const contactInput = form?.querySelector<HTMLInputElement>('input[name="contactValue"]');
+    if (contactInput && strings.alerts) {
+      contactInput.type = target.value === 'email' ? 'email' : 'tel';
+      contactInput.placeholder = target.value === 'email'
+        ? strings.alerts.contactPlaceholderEmail
+        : strings.alerts.contactPlaceholderPhone;
+    }
+    return;
+  }
+
+  if (!(target instanceof HTMLInputElement)) return;
+
+  if (target.matches('[data-basket-select-all]')) {
+    if (commit(setAllSelected(lines, target.checked))) {
+      toast(target.checked ? (strings.plus?.lineToggledOn ?? 'Selected') : (strings.plus?.lineToggledOff ?? 'Saved for later'), { type: 'info' });
+    }
+    return;
+  }
+
+  if (target.dataset.action === 'select') {
+    const row = target.closest<HTMLElement>('[data-key]');
+    const key = row?.dataset.key;
+    if (!key) return;
+    if (commit(toggleLineSelected(lines, key))) {
+      toast(target.checked ? (strings.plus?.lineToggledOn ?? 'Selected') : (strings.plus?.lineToggledOff ?? 'Saved for later'), { type: 'info' });
+    }
+    return;
+  }
+});
+
 document.addEventListener('submit', async (event) => {
   const target = event.target as HTMLElement;
+  const lang = getLang();
+  const feedback = getFeedback();
+  const strings = getStrings();
+
+  const alertForm = target.closest<HTMLFormElement>('[data-alert-form]');
+  if (alertForm) {
+    event.preventDefault();
+    const status = alertForm.querySelector<HTMLElement>('[data-alert-status]');
+    const btn = alertForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (btn?.disabled) return;
+    const fd = new FormData(alertForm);
+    const contactChannel = String(fd.get('contactChannel') ?? 'whatsapp');
+    const contactValue = String(fd.get('contactValue') ?? '').trim();
+    if (!contactValue) {
+      const msg = strings.alerts?.invalidContact ?? feedback.error;
+      if (status) status.textContent = msg;
+      toast(msg, { type: 'error' });
+      return;
+    }
+    if (btn) btn.disabled = true;
+    try {
+      const res = await fetch('/api/alerts', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          productId: alertForm.dataset.productId,
+          alertType: alertForm.dataset.alertType ?? 'price_ready',
+          contactChannel,
+          contactValue,
+          lang,
+        }),
+      });
+      if (res.status === 429) throw Error('rate_limit');
+      const out = (await res.json()) as { success?: boolean; data?: { alreadySubscribed?: boolean }; error?: string };
+      if (!res.ok || !out.success) throw new Error(out.error || 'error');
+      const okMsg = out.data?.alreadySubscribed
+        ? (strings.alerts?.duplicate ?? feedback.order)
+        : (strings.alerts?.saved ?? feedback.order);
+      if (status) status.textContent = okMsg;
+      toast(okMsg, { type: out.data?.alreadySubscribed ? 'info' : 'success' });
+      alertForm.reset();
+    } catch (err) {
+      const code = err instanceof Error ? err.message : '';
+      const msg = code === 'rate_limit'
+        ? feedback.rate
+        : code === 'invalid_contact' || code === 'validation_failed'
+          ? (strings.alerts?.invalidContact ?? feedback.error)
+          : feedback.error;
+      if (status) status.textContent = msg;
+      toast(msg, { type: 'error' });
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+    return;
+  }
 
   const inquiryForm = target.closest<HTMLFormElement>('[data-inquiry-form]');
   if (inquiryForm) {
     event.preventDefault();
     const status = inquiryForm.querySelector<HTMLElement>('[data-inquiry-status]');
     const btn = inquiryForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (btn?.disabled) return;
     const fd = new FormData(inquiryForm);
     if (btn) btn.disabled = true;
     try {
@@ -465,12 +884,20 @@ document.addEventListener('submit', async (event) => {
           note: String(fd.get('note') ?? ''),
         }),
       });
+      if (res.status === 429) throw Error('rate_limit');
       const out = (await res.json()) as { success?: boolean; data?: { code?: string }; error?: string };
       if (!res.ok || !out.success || !out.data?.code) throw new Error(out.error || 'error');
-      if (status) status.textContent = t(lang).product.inquirySent(out.data.code);
+      const message = t(lang).product.inquirySent(out.data.code);
+      if (status) status.textContent = message;
+      toast(message, { type: 'success' });
       inquiryForm.reset();
-    } catch {
-      if (status) status.textContent = t(lang).checkout.errPhone;
+    } catch (err) {
+      const code = err instanceof Error ? err.message : '';
+      const message = code === 'invalid_phone' ? t(lang).checkout.errPhone
+        : code === 'rate_limit' ? feedback.rate
+        : code === 'validation_failed' ? t(lang).checkout.errGeneric : feedback.error;
+      if (status) status.textContent = message;
+      toast(message, { type: 'error' });
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -491,39 +918,79 @@ document.addEventListener('submit', async (event) => {
       ? { min: Number(rawMin), max: Number(rawMax || rawMin) }
       : null;
 
-  commit(addLine(lines, id, qty, note, unitPrice));
+  const submitBtn = event.submitter instanceof HTMLButtonElement ? event.submitter : form.querySelector<HTMLButtonElement>('button[type="submit"]');
+  if (!await readyForAdd(submitBtn, [id]) || capped(id, note, qty)) return;
+  if (!commit(addLine(lines, id, qty, note, unitPrice))) return;
+  confirmAdd([id], submitBtn, true);
   trackEvent('add_to_basket', { productId: id, meta: { qty }, fbqEvent: 'AddToCart', fbqPayload: { content_ids: [id], content_type: 'product' } });
-  const submitBtn = form.querySelector<HTMLElement>('button[type="submit"]');
-  openDrawer(submitBtn);
 });
 
-const listWrap = document.querySelector<HTMLElement>('[data-basket-lines]');
-listWrap?.addEventListener('click', (event) => {
-  const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]');
-  const row = button?.closest<HTMLElement>('[data-key]');
-  const key = row?.dataset.key;
-  const action = button?.dataset.action;
-  if (!button || !row || !key || !action) return;
-  const index = [...listWrap.querySelectorAll('[data-key]')].indexOf(row);
-  const current = lines.find((l) => lineKey(l.id, l.note) === key)?.qty ?? 0;
-  if (action === 'inc') commit(setQtyByKey(lines, key, current + 1));
-  if (action === 'dec') commit(setQtyByKey(lines, key, current - 1));
-  if (action === 'remove') commit(removeLineByKey(lines, key));
-  restoreFocus(key, action, index);
-});
-listWrap?.addEventListener('input', (event) => {
-  const input = event.target as HTMLInputElement;
-  const row = input.closest<HTMLElement>('[data-key]');
-  const key = row?.dataset.key;
-  if (input.dataset.action !== 'note' || !key) return;
-  lines = setNoteByKey(lines, key, input.value);
-  if (row) row.dataset.key = lineKey(row.dataset.id ?? '', input.value);
-  writeStorage();
-  renderSlips();
-});
+function bindDrawer(): void {
+  const dialog = getDialog();
+  if (dialog && dialog.dataset.bound !== '1') {
+    dialog.dataset.bound = '1';
+    dialog.addEventListener('close', () => {
+      if (lastOpener && document.contains(lastOpener)) {
+        lastOpener.focus();
+      }
+      lastOpener = null;
+    });
+  }
+
+  const listWrap = document.querySelector<HTMLElement>('[data-basket-lines]');
+  if (listWrap && listWrap.dataset.bound !== '1') {
+    listWrap.dataset.bound = '1';
+    listWrap.addEventListener('click', (event) => {
+      const feedback = getFeedback();
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]');
+      const row = button?.closest<HTMLElement>('[data-key]');
+      const key = row?.dataset.key;
+      const action = button?.dataset.action;
+      if (!button || !row || !key || !action) return;
+      const index = [...listWrap.querySelectorAll('[data-key]')].indexOf(row);
+      const sourceIndex = lines.findIndex((l) => lineKey(l.id, l.note) === key);
+      const current = lines[sourceIndex];
+      if (!current) return;
+      if (action === 'remove' || (action === 'dec' && current.qty === 1)) {
+        if (!commit(removeLineByKey(lines, key))) return;
+        const options = {
+          type: 'info' as const,
+          key,
+          action: {
+            label: feedback.undo,
+            run() {
+              const latest = readStorage();
+              if (capped(current.id, current.note, current.qty, latest)) return;
+              if (commit(restoreLine(latest, current, sourceIndex))) toast(feedback.restored);
+            },
+          },
+        };
+        toast(feedback.removed(productName(current.id)), options);
+      } else if (action === 'inc' || action === 'dec') {
+        if (action === 'inc' && capped(current.id, current.note, 1)) return;
+        const qty = current.qty + (action === 'inc' ? 1 : -1);
+        if (commit(setQtyByKey(lines, key, qty))) toast(feedback.qty(qty), { type: 'info' });
+      }
+      restoreFocus(key, action, index);
+    });
+
+    listWrap.addEventListener('input', (event) => {
+      const input = event.target as HTMLInputElement;
+      const row = input.closest<HTMLElement>('[data-key]');
+      const key = row?.dataset.key;
+      if (input.dataset.action !== 'note' || !key) return;
+      const next = setNoteByKey(lines, key, input.value);
+      if (!writeStorage(next)) return;
+      lines = next;
+      if (row) row.dataset.key = lineKey(row.dataset.id ?? '', input.value);
+      renderSlips(getStrings());
+      window.dispatchEvent(new Event('irzano:basket-change'));
+    });
+  }
+}
 
 window.addEventListener('storage', (event) => {
-  if (event.key !== STORAGE_KEY) return;
+  if (event.key !== STORAGE_KEY && event.key !== null) return;
   lines = readStorage();
   render();
 });
@@ -531,18 +998,30 @@ window.addEventListener('storage', (event) => {
 async function loadItems(): Promise<void> {
   loadFailed = false;
   try {
-    const response = await fetch('/basket-data.json');
-    if (!response.ok) throw new Error(`basket data ${response.status}`);
-    const data = (await response.json()) as ClientItem[];
+    const data = await catalogFeed();
     items = new Map(data.map((item) => [item.id, item]));
     lines = readStorage();
-    writeStorage();
   } catch {
     loadFailed = true;
+    const strings = getStrings();
+    toast(strings.loadError, { type: 'error', action: { label: strings.retry, run: () => { loading = loadItems(); } } });
   }
   render();
   window.dispatchEvent(new CustomEvent('irzano:basket-ready', { detail: { items, lines } }));
 }
 
+bindDrawer();
 renderCount();
-void loadItems();
+let loading = loadItems();
+
+document.addEventListener('astro:page-load', () => {
+  bindDrawer();
+  lines = readStorage();
+  render();
+});
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) {
+    lines = readStorage();
+    render();
+  }
+});

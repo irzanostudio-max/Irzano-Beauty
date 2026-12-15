@@ -11,7 +11,7 @@ const row = {
   summaryAz: 'Az təsvir', summaryRu: 'Ру', summaryEn: 'En', keyActivesJson: '["Niacinamide"]', benefitsJson: '["Nəmləndirir"]',
   howToUse: 'Axşam', target: 'Yağlı dəri', safety: '', volume: '30 ml', hook: 'Hook', caption: '', instagramUrl: '', postedAt: '',
   fulfillmentMode: 'baku_stock', bakuStockQty: 3, sourceCountry: 'DK', cargoClass: 'standard_cosmetics_bags',
-  weightGrams: 100, costEur: 18.5, costDkk: 140, createdBy: 'user_owner', createdAt: 1, updatedAt: 1,
+  weightGrams: 100, costEur: 18.5, costDkk: 140, searchBlob: '', createdBy: 'user_owner', createdAt: 1, updatedAt: 1,
 } satisfies ProductRow;
 
 const image = {

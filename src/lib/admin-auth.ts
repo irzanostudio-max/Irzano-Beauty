@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { AstroCookies } from 'astro';
-import { eq } from 'drizzle-orm';
+import { eq, lt, or } from 'drizzle-orm';
 import { db, ensureReady } from '../db';
 import { loginRateLimits, sessions, users } from '../db/schema';
 import {
@@ -44,15 +44,24 @@ export function clientIpFromRequest(request: Request, fallbackAddress?: string):
   return fwd || fallbackAddress || 'unknown';
 }
 
+function hashSessionToken(token: string): string {
+  return createHash('sha256').update(`irz-admin-session:${token}`).digest('hex');
+}
+
 /** The signed-in admin for this request, or null. Expired sessions are cleared. */
 export async function currentUser(cookies: AstroCookies): Promise<AdminUser | null> {
   const token = cookies.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   await ensureReady();
-  const [session] = await db.select().from(sessions).where(eq(sessions.id, token)).limit(1);
+  const digest = hashSessionToken(token);
+  const [session] = await db
+    .select()
+    .from(sessions)
+    .where(or(eq(sessions.id, digest), eq(sessions.id, token)))
+    .limit(1);
   if (!session) return null;
   if (session.expiresAt <= Date.now()) {
-    await db.delete(sessions).where(eq(sessions.id, token));
+    await db.delete(sessions).where(eq(sessions.id, session.id));
     return null;
   }
   const [user] = await db.select().from(users).where(eq(users.id, session.userId)).limit(1);
@@ -82,7 +91,7 @@ export async function login(account: string, password: string, cookies: AstroCoo
   if (!user) return { ok: false, reason: 'invalid' };
 
   const lock = lockState(user.lockedUntil, now);
-  if (lock.locked && (!ipLimit || ipLimit.attempts >= 1)) {
+  if (lock.locked && ipLimit && ipLimit.attempts >= 1) {
     return { ok: false, reason: 'locked', remainingMs: lock.remainingMs };
   }
 
@@ -107,9 +116,15 @@ export async function login(account: string, password: string, cookies: AstroCoo
   }
 
   await db.delete(loginRateLimits).where(eq(loginRateLimits.ipHash, ipHash));
+  await db.delete(sessions).where(lt(sessions.expiresAt, now));
   await db.update(users).set({ failedAttempts: 0, lockedUntil: null, lastLoginAt: now }).where(eq(users.id, user.id));
   const token = generateToken();
-  await db.insert(sessions).values({ id: token, userId: user.id, createdAt: now, expiresAt: now + SESSION_TTL_MS });
+  await db.insert(sessions).values({
+    id: hashSessionToken(token),
+    userId: user.id,
+    createdAt: now,
+    expiresAt: now + SESSION_TTL_MS,
+  });
   cookies.set(SESSION_COOKIE, token, cookieOptions(SESSION_TTL_MS));
   return { ok: true, user: { id: user.id, role: user.role as Role, name: user.name } };
 }
@@ -118,7 +133,7 @@ export async function logout(cookies: AstroCookies): Promise<void> {
   const token = cookies.get(SESSION_COOKIE)?.value;
   if (token) {
     await ensureReady();
-    await db.delete(sessions).where(eq(sessions.id, token));
+    await db.delete(sessions).where(or(eq(sessions.id, hashSessionToken(token)), eq(sessions.id, token)));
   }
   cookies.delete(SESSION_COOKIE, { path: '/' });
 }

@@ -52,8 +52,8 @@ export function registerFailure(failedAttempts: number, now: number): { failedAt
 }
 
 /** Sections of the admin, and which role may reach each. The partner sources and fulfils; the owner also sees money. */
-const OWNER_ONLY = new Set(['analytics', 'settings', 'users', 'costs', 'export']);
-const SHARED = new Set(['products', 'orders', 'media']);
+const OWNER_ONLY = new Set(['reviews', 'analytics', 'settings', 'users', 'costs', 'export']);
+const SHARED = new Set(['products', 'orders', 'media', 'questions']);
 
 export function canAccess(role: Role, section: string): boolean {
   if (role === 'owner') return OWNER_ONLY.has(section) || SHARED.has(section);

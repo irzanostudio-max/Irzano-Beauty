@@ -40,4 +40,12 @@ describe('migrate', () => {
     for (const col of ['fin_code', 'usd_total', 'duty_azn', 'code']) expect(cols).toContain(col);
     client.close();
   });
+
+  test('reviews table carries skin_profile and photo_key columns', async () => {
+    const client = await freshDb();
+    const info = await client.execute('PRAGMA table_info(reviews)');
+    const cols = info.rows.map((r) => String(r.name));
+    expect(cols).toEqual(expect.arrayContaining(['skin_profile', 'photo_key']));
+    client.close();
+  });
 });

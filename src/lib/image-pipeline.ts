@@ -87,11 +87,13 @@ export function busyness(g: Buffer | Uint8Array, w: number, h: number): number {
   return n ? Math.round((sum / n / 255) * 1000) / 1000 : 0;
 }
 
+const SHARP_LIMIT = { limitInputPixels: 32_000_000 } as const;
+
 /** Trims uniform borders (letterbox bars, white frames), but never down to a sliver. */
 async function trimmedBuffer(input: Buffer): Promise<{ data: Buffer; info: OutputInfo }> {
-  const original = await sharp(input).rotate().toBuffer({ resolveWithObject: true });
+  const original = await sharp(input, SHARP_LIMIT).rotate().toBuffer({ resolveWithObject: true });
   try {
-    const trimmed = await sharp(original.data).trim({ threshold: 18 }).toBuffer({ resolveWithObject: true });
+    const trimmed = await sharp(original.data, SHARP_LIMIT).trim({ threshold: 18 }).toBuffer({ resolveWithObject: true });
     const kept = (trimmed.info.width * trimmed.info.height) / (original.info.width * original.info.height);
     return kept >= MIN_KEPT_AFTER_TRIM ? trimmed : original;
   } catch {
@@ -107,13 +109,13 @@ export async function processImageBuffer(
   input: Buffer,
   { clean = true, widths: targetWidths = [...UPLOAD_WIDTHS] }: { clean?: boolean; widths?: number[] } = {},
 ): Promise<ProcessedImage> {
-  const meta = await sharp(input).metadata();
+  const meta = await sharp(input, SHARP_LIMIT).metadata();
   if (!meta.format || !ALLOWED_IMAGE_FORMATS.has(meta.format)) {
     throw new Error(`unsupported decoded image format: ${meta.format ?? 'unknown'}`);
   }
   const { data, info } = clean
     ? await trimmedBuffer(input)
-    : await sharp(input).rotate().toBuffer({ resolveWithObject: true });
+    : await sharp(input, SHARP_LIMIT).rotate().toBuffer({ resolveWithObject: true });
   const inset = clean ? INSET : 0;
   const dx = Math.round(info.width * inset);
   const dy = Math.round(info.height * inset);

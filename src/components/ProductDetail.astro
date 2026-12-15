@@ -1,9 +1,14 @@
 ---
+import Consult from './Consult.astro';
+import Heart from './Heart.astro';
+import { discovery } from '../i18n/discovery';
+import TrustDialog from './TrustDialog.astro';
+import Stars from './Stars.astro';
 import { SITE } from '../config';
 import { localePath, t } from '../i18n/ui';
 import { whatsappLink } from '../lib/basket';
 import { categoryLabel } from '../lib/catalog';
-import { estimateCargoFeeAzn } from '../lib/checkout';
+import { classifyParcel, estimateCargoFeeAzn, estimateDeliveryWindow } from '../lib/checkout';
 import { imageSrc, imageSrcset } from '../lib/media';
 import { formatRange, priceRange } from '../lib/price';
 import { extractShortSpec, hasSingleConfirmedVariant, isMultiProductCollage, isOutOfStock } from '../lib/product-meta';
@@ -17,12 +22,17 @@ interface Props {
   lang: Lang;
   title?: string;
   buyable?: boolean;
+  stats?: {n: number; mean: number} | null;
   crumbs?: readonly Crumb[];
   nextLiquidFlightDate?: string;
+  installmentMonths?: number;
+  installmentMinAzn?: number;
 }
 
-const { item, lang, title, buyable = true, crumbs = [], nextLiquidFlightDate = '' } = Astro.props;
+const { item, lang, title, buyable = true, crumbs = [], nextLiquidFlightDate = '', installmentMonths = 0, installmentMinAzn = 100 } = Astro.props;
 const s = t(lang);
+const d = discovery(lang);
+const {stats} = Astro.props;
 const name = title ?? shortName(item.name, item.brand);
 const range = priceRange(item);
 const price = formatRange(range);
@@ -40,6 +50,15 @@ const initialPriceDisplay =
   defaultVariant?.priceMin != null
     ? (formatRange({ min: defaultVariant.priceMin, max: defaultVariant.priceMax ?? defaultVariant.priceMin }) ?? price)
     : price;
+const effectiveMinPrice = defaultVariant?.priceMin ?? item.priceMin;
+const showInstallment =
+  buyable &&
+  installmentMonths >= 2 &&
+  effectiveMinPrice !== null &&
+  effectiveMinPrice >= installmentMinAzn;
+const monthlyEstimate = showInstallment && effectiveMinPrice !== null
+  ? Math.ceil(effectiveMinPrice / installmentMonths)
+  : 0;
 
 const benefits = isAz ? item.benefits : [];
 const usageDetails = isAz
@@ -68,6 +87,15 @@ const etaShort = item.inStockBaku
     : item.cargoClass === 'perfume_aerosol_liquid'
       ? `${s.catalog.etaLiquid}${nextLiquidFlightDate ? ` (${nextLiquidFlightDate})` : ''}`
       : s.catalog.etaEu;
+const deliveryParcel = classifyParcel(
+  {
+    fulfillmentMode: item.inStockBaku ? 'baku_stock' : (item.fulfillmentMode ?? 'eu_cargo'),
+    sourceCountry: item.sourceCountry ?? 'DE',
+    cargoClass: item.cargoClass ?? 'standard_cosmetics_bags',
+  },
+  lang,
+);
+const deliveryWindow = buyable ? estimateDeliveryWindow(deliveryParcel.parcelType, new Date(), lang) : null;
 const deliverySummary = item.inStockBaku
   ? s.product.deliveryBaku
   : item.sourceCountry === 'GB'
@@ -93,6 +121,7 @@ const backHref = localePath(lang, buyable ? '/catalog' : '/guides');
             height={m.h}
             alt={`${item.brand}: ${name}${i > 0 ? `, ${i + 1}` : ''}`}
             loading={i === 0 ? 'eager' : 'lazy'}
+            fetchpriority={i === 0 ? 'high' : undefined}
             decoding="async"
             style={i === 0 ? 'view-transition-name:product-hero' : undefined}
             data-vt-marked={i === 0 ? '' : undefined}
@@ -120,7 +149,7 @@ const backHref = localePath(lang, buyable ? '/catalog' : '/guides');
           <li>
             <button type="button" data-show={i} aria-pressed={i === 0 ? 'true' : 'false'} aria-label={`${s.product.photos} ${i + 1}`}>
               {m.kind === 'image' ? (
-                <img src={imageSrc(m, 200)} alt="" width="64" height="80" loading="eager" decoding="async" />
+                <img src={imageSrc(m, 200)} alt="" width="64" height="80" loading={i < 4 ? 'eager' : 'lazy'} decoding="async" />
               ) : (
                 <span class="product__thumb-video">▶</span>
               )}
@@ -145,6 +174,10 @@ const backHref = localePath(lang, buyable ? '/catalog' : '/guides');
       <span class="product__cat">{categoryLabel(item.category, lang)}</span>
     </p>
     <h1 class="product__name">{name}</h1>
+    {buyable && <div class="review-link">
+      <Heart lang={lang} id={item.id}/>
+      {stats && Number(stats.n) > 0 && <a href="#reviews"><Stars value={stats.mean} /> {stats.mean.toFixed(1)} ({stats.n}) ↓</a>}
+    </div>}
 
     {buyable && (
       <>
@@ -186,8 +219,20 @@ const backHref = localePath(lang, buyable ? '/catalog' : '/guides');
             </div>
           )}
         </div>
+        {showInstallment && (
+          <p class="product__installment num">{d.installment.line(installmentMonths, monthlyEstimate)}</p>
+        )}
 
         <div class="product__delivery-compact">
+          {deliveryWindow && (
+            <p class="product__delivery-eta">
+              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+                <rect x="3" y="4.5" width="14" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+                <path d="M3 8h14M7 3v3M13 3v3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" />
+              </svg>
+              <span>{s.product.deliveryBy}: <strong class="num">{deliveryWindow.label}</strong></span>
+            </p>
+          )}
           <p class="product__delivery-line">
             <strong>{etaShort}</strong>
             <span> · </span>
@@ -201,17 +246,32 @@ const backHref = localePath(lang, buyable ? '/catalog' : '/guides');
           </p>
         </div>
 
+        <TrustDialog lang={lang} />
         {isCollage && <p class="product__collage-note">{s.product.collageNote}</p>}
 
         {outOfStock ? (
-          <div class="product__buy">
-            <button type="button" class="btn product__add" disabled>{s.product.outOfStock}</button>
+          <div class="product__inquiry-primary">
+            <div class="product__buy">
+              <button type="button" class="btn product__add" disabled>{s.product.outOfStock}</button>
+            </div>
+            <form class="alert-form" data-alert-form data-product-id={item.id} data-alert-type="back_in_stock" novalidate>
+              <p class="alert-form__title">{d.alerts.titleStock}</p>
+              <div class="alert-form__row">
+                <select name="contactChannel" aria-label="Channel">
+                  <option value="whatsapp">{d.alerts.channelWhatsapp}</option>
+                  <option value="email">{d.alerts.channelEmail}</option>
+                </select>
+                <input type="tel" name="contactValue" required placeholder={d.alerts.contactPlaceholderPhone} aria-label={d.alerts.titleStock} />
+                <button type="submit" class="btn btn--outline btn--small">{d.alerts.submit}</button>
+              </div>
+              <p class="inquiry-form__status" data-alert-status role="status" aria-live="polite"></p>
+            </form>
           </div>
         ) : price === null ? (
           <div class="product__inquiry-primary" id="inquiry">
             <details class="inquiry-box" open>
               <summary class="btn product__add">{s.product.askPrice}</summary>
-              <form class="inquiry-form" data-inquiry-form data-product-id={item.id}>
+              <form class="inquiry-form" method="post" data-inquiry-form data-product-id={item.id}>
                 <input type="text" name="customerName" required minlength="2" placeholder={s.product.inquiryName} aria-label={s.product.inquiryName} />
                 <input type="tel" name="phone" required placeholder={s.product.inquiryPhone} aria-label={s.product.inquiryPhone} />
                 <input type="text" name="note" placeholder={s.product.inquiryNote} aria-label={s.product.inquiryNote} />
@@ -219,7 +279,19 @@ const backHref = localePath(lang, buyable ? '/catalog' : '/guides');
                 <p class="inquiry-form__status" data-inquiry-status role="status" aria-live="polite"></p>
               </form>
             </details>
-            <form class="product__buy product__buy--secondary" data-basket-form data-id={item.id}>
+            <form class="alert-form" data-alert-form data-product-id={item.id} data-alert-type="price_ready" novalidate>
+              <p class="alert-form__title">{d.alerts.titlePrice}</p>
+              <div class="alert-form__row">
+                <select name="contactChannel" aria-label="Channel">
+                  <option value="whatsapp">{d.alerts.channelWhatsapp}</option>
+                  <option value="email">{d.alerts.channelEmail}</option>
+                </select>
+                <input type="tel" name="contactValue" required placeholder={d.alerts.contactPlaceholderPhone} aria-label={d.alerts.titlePrice} />
+                <button type="submit" class="btn btn--outline btn--small">{d.alerts.submit}</button>
+              </div>
+              <p class="inquiry-form__status" data-alert-status role="status" aria-live="polite"></p>
+            </form>
+            <form class="product__buy product__buy--secondary" method="post" data-basket-form data-id={item.id}>
               <input type="hidden" name="qty" value="1" />
               {!singleConfirmed && (
                 <label class="field field--note">
@@ -239,7 +311,7 @@ const backHref = localePath(lang, buyable ? '/catalog' : '/guides');
           </div>
         ) : (
           <>
-            <form class="product__buy" data-basket-form data-id={item.id}>
+            <form class="product__buy" id="pdp-buy-form" method="post" data-basket-form data-id={item.id}>
               <input
                 type="hidden"
                 name="variantNote"
@@ -279,16 +351,25 @@ const backHref = localePath(lang, buyable ? '/catalog' : '/guides');
                   />
                 </label>
               )}
-              <button type="submit" class="btn product__add">{s.product.add}</button>
+              <button type="submit" class="btn product__add" data-pdp-add-anchor>{s.product.add}</button>
             </form>
             <div class="product__actions-row">
               <a class="text-link" href={askHref} rel="noopener" target="_blank">{s.product.ask}</a>
+            </div>
+
+            <div class="pdp-sticky" data-pdp-sticky hidden aria-hidden="true">
+              <div class="pdp-sticky__info">
+                <span class="pdp-sticky__name">{name}</span>
+                <span class="pdp-sticky__price num" data-pdp-sticky-price>{initialPriceDisplay ?? s.product.priceOnRequest}</span>
+              </div>
+              <button type="submit" form="pdp-buy-form" class="btn pdp-sticky__add">{s.product.add}</button>
             </div>
           </>
         )}
       </>
     )}
 
+    {buyable && <Consult lang={lang} product={item.brand + ' ' + name} />}
     <div class="product__accordions">
       {(summary || actives.length > 0 || benefits.length > 0) && (
         <details class="product__accordion" open>
@@ -383,16 +464,56 @@ const backHref = localePath(lang, buyable ? '/catalog' : '/guides');
 </article>
 
 <script>
-  const backLink = document.querySelector<HTMLAnchorElement>('[data-back-catalog]');
-  if (backLink) {
-    try {
-      const saved = sessionStorage.getItem('irzano-last-catalog');
-      const prefix = backLink.dataset.langPrefix ?? '';
-      if (saved && (saved.startsWith(`${prefix}/catalog`) || (prefix === '' && saved.startsWith('/catalog')))) {
-        backLink.href = saved;
+  import '../scripts/gallery';
+
+  let stickyObserver: IntersectionObserver | null = null;
+  let priceObserver: MutationObserver | null = null;
+
+  function initPdp() {
+    stickyObserver?.disconnect();
+    priceObserver?.disconnect();
+    stickyObserver = null;
+    priceObserver = null;
+
+    const backLink = document.querySelector<HTMLAnchorElement>('[data-back-catalog]');
+    if (backLink) {
+      try {
+        const saved = sessionStorage.getItem('irzano-last-catalog');
+        const prefix = backLink.dataset.langPrefix ?? '';
+        if (saved && (saved.startsWith(`${prefix}/catalog`) || (prefix === '' && saved.startsWith('/catalog')))) {
+          backLink.href = saved;
+        }
+      } catch {
+        // Ignore storage unavailability.
       }
-    } catch {
-      // Ignore storage unavailability.
+    }
+
+    const stickyBar = document.querySelector<HTMLElement>('[data-pdp-sticky]');
+    const addAnchor = document.querySelector<HTMLElement>('[data-pdp-add-anchor]');
+    if (stickyBar && addAnchor) {
+      const setVisible = (visible: boolean) => {
+        stickyBar.toggleAttribute('hidden', !visible);
+        stickyBar.setAttribute('aria-hidden', visible ? 'false' : 'true');
+        stickyBar.classList.toggle('is-visible', visible);
+      };
+      stickyObserver = new IntersectionObserver(
+        ([entry]) => setVisible(!entry.isIntersecting),
+        { rootMargin: '0px 0px -40px 0px' },
+      );
+      stickyObserver.observe(addAnchor);
+
+      const livePrice = document.querySelector<HTMLElement>('[data-pdp-price-display]');
+      const stickyPrice = stickyBar.querySelector<HTMLElement>('[data-pdp-sticky-price]');
+      if (livePrice && stickyPrice) {
+        const sync = () => {
+          if (livePrice.textContent) stickyPrice.textContent = livePrice.textContent;
+        };
+        priceObserver = new MutationObserver(sync);
+        priceObserver.observe(livePrice, { childList: true, characterData: true, subtree: true });
+      }
     }
   }
+
+  initPdp();
+  document.addEventListener('astro:page-load', initPdp);
 </script>

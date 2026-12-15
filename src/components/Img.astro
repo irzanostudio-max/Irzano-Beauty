@@ -7,6 +7,8 @@ interface Props {
   alt: string;
   sizes: string;
   eager?: boolean;
+  /** The one picture that is this page's largest paint: loads eagerly and jumps the fetch queue. */
+  priority?: boolean;
   class?: string;
   /** CSS object-position, for crops that must keep a subject in view. */
   position?: string;
@@ -14,8 +16,9 @@ interface Props {
   placeholder?: boolean;
 }
 
-const { image, alt, sizes, eager = false, class: className, position, placeholder = true } = Astro.props;
+const { image, alt, sizes, eager = false, priority = false, class: className, position, placeholder = true } = Astro.props;
 const style = [placeholder ? `background-color:${image.color}` : '', position ? `object-position:${position}` : ''].filter(Boolean).join(';');
+const loadsNow = eager || priority;
 ---
 <img
   class={className}
@@ -25,8 +28,8 @@ const style = [placeholder ? `background-color:${image.color}` : '', position ? 
   width={image.w}
   height={image.h}
   alt={alt}
-  loading={eager ? 'eager' : 'lazy'}
-  fetchpriority={eager ? 'high' : undefined}
+  loading={loadsNow ? 'eager' : 'lazy'}
+  fetchpriority={priority ? 'high' : undefined}
   decoding="async"
   style={style}
 />

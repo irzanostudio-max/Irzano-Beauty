@@ -1,0 +1,31 @@
+---
+import '../../styles/pages.css';
+import Base from '../../layouts/Base.astro';
+import { trust } from '../../i18n/trust';
+import { localePath, t } from '../../i18n/ui';
+import { resolveLang } from '../../lib/routes';
+import { getSiteSettings } from '../../lib/settings-repo';
+import { SITE } from '../../config';
+export const prerender = false;
+const lang = resolveLang(Astro.params.lang);
+if (!lang) return new Response('Not found', { status: 404 });
+Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
+const settings = await getSiteSettings();
+const c = trust(lang);
+---
+<Base lang={lang} title={c.contact} description={c.support}>
+  <section class="policies wrap">
+    <header class="page-head"><h1>{c.contact}</h1><p>{c.support}</p></header>
+    <nav class="trust-links">
+      <a class="btn" href={'https://wa.me/' + settings.whatsapp} rel="noopener noreferrer">{c.chat} →</a>
+      <a class="text-link" href={'https://www.instagram.com/' + SITE.instagram + '/'} rel="noopener noreferrer">@{SITE.instagram}</a>
+    </nav>
+    <article class="policy-card">
+      <h2>{c.returns}</h2><p>{c.pickup}</p><p>{c.inspect}</p>
+      <nav class="trust-links">
+        <a href={localePath(lang, '/track')}>{t(lang).nav.track} →</a>
+        <a href={localePath(lang, '/policies')}>{t(lang).nav.policies} →</a>
+      </nav>
+    </article>
+  </section>
+</Base>

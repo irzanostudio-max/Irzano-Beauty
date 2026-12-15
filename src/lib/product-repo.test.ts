@@ -8,7 +8,7 @@ const row = {
   summaryAz: '', summaryRu: '', summaryEn: '', keyActivesJson: '[]', benefitsJson: '[]',
   howToUse: '', target: '', safety: '', volume: '', hook: '', caption: '', instagramUrl: '', postedAt: '',
   fulfillmentMode: 'baku_stock', bakuStockQty: 4, sourceCountry: 'DK', cargoClass: 'standard_cosmetics_bags',
-  weightGrams: 100, costEur: 18.5, costDkk: 140, createdBy: 'user_owner', createdAt: 1, updatedAt: 1,
+  weightGrams: 100, costEur: 18.5, costDkk: 140, searchBlob: '', createdBy: 'user_owner', createdAt: 1, updatedAt: 1,
 } satisfies ProductRow;
 
 describe('toPublicProduct', () => {

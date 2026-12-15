@@ -1,0 +1,49 @@
+<div class="toast-region" data-toast-host transition:persist="feedback"></div>
+<script>
+  import { mountFeedback } from '../scripts/toast';
+  mountFeedback();
+</script>
+<style is:global>
+@layer base {
+  .toast-region {
+    position: fixed; inset: auto var(--margin) calc(16px + env(safe-area-inset-bottom)) auto;
+    padding: 0; margin: 0; border: 0; background: transparent; z-index: 1200;
+    width: min(420px, calc(100vw - 2 * var(--margin))); color: var(--ink);
+    max-height: 62dvh; overflow: visible; pointer-events: none;
+    font: 400 var(--step-small)/1.4 var(--font-text); text-align: start;
+  }
+  .toast-region:empty { display: none }
+  .toast-region::backdrop { pointer-events: none; background: transparent }
+  .toast-region .notice {
+    display: grid; grid-template-columns: 16px minmax(0,1fr) 44px;
+    gap: 10px; align-items: center; margin: 8px 0; padding: 6px 0 6px 14px;
+    position: relative; border: 0; border-left: 3px solid var(--gold);
+    background: var(--accent); color: var(--accent-ink); border-radius: 0;
+    pointer-events: auto; overflow-wrap: anywhere; text-align: start;
+    box-shadow: 0 10px 28px color-mix(in srgb, var(--deep) 24%, transparent);
+  }
+  .toast-region [data-type=info] { background: var(--ink); color: var(--bg) }
+  .toast-region [data-type=warning] {
+    background: var(--surface); color: var(--ink);
+    border: 2px solid var(--gold); border-left-width: 4px;
+  }
+  .toast-region [data-type=error] { background: var(--danger); color: var(--bg); border-color:var(--danger) }
+  .toast-region .notice button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px }
+  .toast-region .notice .lifetime {
+    position:absolute; inset:auto 0 0; height:2px; background:currentColor;
+    opacity:.7; transform-origin:left; pointer-events:none;
+  }
+  .toast-region .notice button {
+    font: inherit; color: inherit; min-width: 44px; min-height: 44px; border: 0;
+    padding: 0; background: transparent; cursor: pointer; text-decoration: underline;
+  }
+  .toast-region button:last-child[aria-label] { text-decoration: none; font-size: var(--step-lead) }
+  @media (max-width:768px) {
+    .toast-region { max-height:calc(85dvh - var(--buy-height,0px)); overflow:auto; bottom: calc(12px + env(safe-area-inset-bottom) + var(--buy-height,0px)) }
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .toast-region .notice { animation: notify-in var(--dur-ui) var(--ease-out) }
+    @keyframes notify-in { from { opacity:0; transform:translateY(6px) } }
+  }
+}
+</style>

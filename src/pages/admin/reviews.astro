@@ -1,0 +1,52 @@
+---
+import AdminShell from '../../components/admin/AdminShell.astro';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { client, ensureReady } from '../../db';
+import { photoKeys } from '../../lib/reviews';
+import { allowAction } from '../../lib/public-limit';
+export const prerender = false;
+const user = Astro.locals.user;
+if (!user || user.role!=='owner') return new Response('Forbidden',{ status:403 });
+await ensureReady();
+const page = Math.max(0,Math.min(100000,Math.floor(Number(Astro.url.searchParams.get('page')) || 0)));
+let error = '';
+let saved = false;
+if (Astro.request.method === 'POST') {
+  const data = await Astro.request.formData();
+  const id = Number(data.get('id'));
+  if (!Number.isSafeInteger(id) || !await allowAction(client,'/admin/reviews', user.id)) error = 'Bir qədər sonra yenidən cəhd edin.';
+  else {
+    const result = await client.execute({
+      sql: 'UPDATE reviews SET hidden=? WHERE rowid=? AND created_at=?',
+      args: [data.get('hide')==='1' ? 1 : 0, id, Number(data.get('time'))],
+    });
+    if (result.rowsAffected) saved = true;
+    else error = 'Rəy dəyişib. Yenidən yoxlayın.';
+  }
+}
+const rows = (await client.execute({
+  sql: 'SELECT rowid AS reference,* FROM reviews ORDER BY created_at DESC,rowid DESC LIMIT 21 OFFSET ?', args:[page*20],
+})).rows;
+---
+<AdminLayout title="Rəylər">
+  <AdminShell user={user} back={{ href:'/admin',label:'İdarə paneli' }}>
+    <h1 class="admin__title">Rəylər</h1>
+    {saved && <p class="saved" role="status">Rəy yeniləndi.</p>}
+    {error && <p class="auth__error" role="alert">{error}</p>}
+    <div class="orders-grid">
+      {rows.slice(0,20).map(row => <article class="order-card">
+        <strong>{String(row.product_id)} · {String(row.rating)}/5 · {Number(row.verified_purchase) ? 'Təsdiqlənmiş alış' : 'İstifadəçi rəyi'}</strong>
+        <p>{String(row.author_name)} · {String(row.variant_label)}</p>
+        <p>{String(row.body)}</p>
+        {photoKeys(row).map(key => <a href={'/media/'+key} target="_blank" rel="noopener"><img width="92" height="92" src={'/media/'+key} alt="Rəy fotosu" /></a>)}
+        <form method="POST">
+          <input type="hidden" name="id" value={String(row.reference)} />
+          <input type="hidden" name="time" value={String(row.created_at)} />
+          <button class="btn" name="hide" value={Number(row.hidden)?'0':'1'}>{Number(row.hidden)?'Dərc et':'Gizlət'}</button>
+        </form>
+      </article>)}
+    </div>
+    {page>0 && <a class="btn" href={'?page='+(page-1)}>Geri</a>}
+    {rows.length>20 && <a class="btn" href={'?page='+(page+1)}>Növbəti</a>}
+  </AdminShell>
+</AdminLayout>

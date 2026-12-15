@@ -1,7 +1,8 @@
 ---
 import '../../styles/pages.css';
 import Base from '../../layouts/Base.astro';
-import { t } from '../../i18n/ui';
+import { trust } from '../../i18n/trust';
+import { localePath, t } from '../../i18n/ui';
 import { resolveLang } from '../../lib/routes';
 import { faqPageJsonLd } from '../../lib/seo';
 
@@ -22,13 +23,21 @@ const faqLd = faqPageJsonLd(s.policies.faq.map((f) => ({ question: f.q, answer: 
       <p data-reveal style="--i:1">{s.policies.lead}</p>
     </header>
 
-    {s.policies.cards.map((card) => (
-      <article class="policy-card">
+    <nav class="trust-links">
+      <a href={localePath(lang,'/about')}>{trust(lang).about} →</a>
+      <a href={localePath(lang,'/contact')}>{trust(lang).contact} →</a>
+    </nav>
+    {s.policies.cards.map((card, i) => (
+      <article class="policy-card" id={i===2 ? 'smart-customs' : undefined}>
         <h2>{card.title}</h2>
         <p>{card.body}</p>
       </article>
     ))}
 
+    <article class="policy-card" id="returns">
+      <h2>{trust(lang).returns}</h2>
+      <p>{trust(lang).inspect}</p>
+    </article>
     <section aria-labelledby="faq-title">
       <h2 id="faq-title" style="margin-bottom:16px">{s.policies.faqTitle}</h2>
       <div class="faq-list">

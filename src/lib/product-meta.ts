@@ -145,3 +145,36 @@ export function getCardAction(
   if (variants.length >= 2) return 'select_variant';
   return 'add_to_basket';
 }
+
+/**
+ * Estimates packaging-inclusive parcel weight (in grams) strictly from explicit volume/weight
+ * units present in `volumeText` (`ml`, `g`/`q`, `oz`, `kapsul`/`caps`/`tablet`).
+ * Returns 0 when no numeric unit exists — never fabricates weight for unspecified listings.
+ */
+export function estimateWeightGramsFromVolume(volumeText: string, category = ''): number {
+  const cleaned = (volumeText || '')
+    .replace(/#\d+[^|]*/g, '')
+    .replace(/Qiymət:[^|]*/gi, '')
+    .trim();
+  if (!cleaned) return 0;
+
+  const isFragrance = category === '04_Fragrance_and_Body';
+  const match = cleaned.match(/\b(\d+(?:[.,]\d+)?)\s*(ml|g|q|oz|fl\.?\s*oz|kapsul|caps(?:ules)?|tablet(?:s)?)\b/i);
+  if (!match) return 0;
+
+  const val = Number(match[1].replace(',', '.'));
+  if (!Number.isFinite(val) || val <= 0) return 0;
+  const unit = match[2].toLowerCase().replace(/\s+/g, '');
+
+  let raw = 0;
+  if (unit === 'ml') {
+    raw = val * 1.25 + (isFragrance ? 140 : 40);
+  } else if (unit === 'g' || unit === 'q') {
+    raw = val + 35;
+  } else if (unit === 'oz' || unit === 'fl.oz' || unit === 'floz') {
+    raw = val * 28.35 * 1.25 + (isFragrance ? 140 : 40);
+  } else {
+    raw = Math.max(70, val * 1.5 + 45);
+  }
+  return Math.max(30, Math.min(1500, Math.round(raw)));
+}

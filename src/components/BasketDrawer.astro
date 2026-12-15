@@ -1,6 +1,9 @@
 ---
 import { SITE } from '../config';
+import { discovery } from '../i18n/discovery';
 import { localePath, t } from '../i18n/ui';
+import { safeJsonScript } from '../lib/seo';
+import { getSiteSettings } from '../lib/settings-repo';
 import type { Lang } from '../lib/types';
 
 interface Props {
@@ -8,7 +11,11 @@ interface Props {
 }
 
 const { lang } = Astro.props;
-const s = t(lang);
+const [s, d, settings] = await Promise.all([
+  Promise.resolve(t(lang)),
+  Promise.resolve(discovery(lang)),
+  getSiteSettings(),
+]);
 const strings = {
   remove: s.basket.remove,
   decrease: s.basket.decrease,
@@ -28,6 +35,12 @@ const strings = {
   checkoutInquiry: s.basket.checkoutInquiry,
   loadError: s.nav.loadError,
   retry: s.nav.retry,
+  addCta: s.product.add,
+  usdAzn: settings.usdAzn,
+  customsLimitUsd: settings.customsFreeLimitUsd,
+  plus: d.basketPlus,
+  alerts: d.alerts,
+  reorder: d.reorder,
 };
 ---
 <dialog
@@ -54,15 +67,40 @@ const strings = {
         <p>{s.basket.empty}</p>
         <a class="btn" href={localePath(lang, '/catalog')}>{s.basket.browse}</a>
       </div>
+
+      <div class="basket__select-bar" data-basket-select-bar hidden>
+        <label class="check">
+          <input type="checkbox" data-basket-select-all checked />
+          <span data-basket-select-all-label>{d.basketPlus.selectAll}</span>
+        </label>
+        <span class="num basket__selected-count" data-basket-selected-count></span>
+      </div>
+
       <div class="basket__groups" data-basket-lines></div>
+
       <div class="basket__meta" data-basket-meta hidden>
         <p class="basket__split" data-basket-split hidden></p>
         <div class="basket__customs" data-basket-customs hidden>
           <p class="num" data-customs-text></p>
           <div class="customs-bar"><span data-customs-fill></span></div>
           <p class="basket__warn" data-customs-warn hidden>{s.basket.customsOver}</p>
+          <button type="button" class="btn btn--outline btn--small" data-split-customs hidden>
+            {d.basketPlus.splitLimitBtn}
+          </button>
         </div>
       </div>
+
+      <section class="basket__headroom" data-basket-headroom hidden>
+        <p class="basket__headroom-title" data-headroom-title></p>
+        <p class="basket__headroom-lead">{d.basketPlus.weightHeadroomLead}</p>
+        <div class="basket__headroom-list" data-headroom-list></div>
+      </section>
+
+      <details class="basket__cost-details" data-basket-cost-details hidden>
+        <summary>{d.basketPlus.costSummaryTitle}</summary>
+        <dl class="cost-breakdown" data-basket-cost-list></dl>
+      </details>
+
       <details class="basket__preview" data-basket-preview hidden>
         <summary>{s.basket.preview}</summary>
         <p class="slip__text" data-slip-text></p>
@@ -77,10 +115,11 @@ const strings = {
         </p>
         <p class="basket__ask" data-basket-ask hidden></p>
         <p class="basket__cargo" data-basket-cargo hidden></p>
+        <p class="basket__warn" data-basket-none-selected hidden>{d.basketPlus.noneSelectedHint}</p>
       </div>
       <a class="btn" data-basket-checkout href={localePath(lang, '/checkout')}>{s.basket.checkout}</a>
       <a class="btn btn--outline" data-basket-send href={`https://wa.me/${SITE.whatsapp}`} rel="noopener" target="_blank">{s.basket.send}</a>
     </div>
   </div>
-  <script type="application/json" id="basket-strings" set:html={JSON.stringify(strings)} />
+  <script type="application/json" id="basket-strings" set:html={safeJsonScript(strings)} />
 </dialog>

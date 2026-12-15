@@ -1,0 +1,95 @@
+---
+import { trust } from '../i18n/trust';
+import { localePath, t } from '../i18n/ui';
+import type { Lang } from '../lib/types';
+
+interface Props { lang: Lang; }
+const { lang } = Astro.props;
+const c = trust(lang);
+const s = t(lang);
+const images = [
+  { id: '003', width: 443, height: 565 },
+  { id: '005', width: 512, height: 812 },
+  { id: '036', width: 572, height: 690 },
+];
+---
+<section class="proof wrap" aria-labelledby="proof-title" id="customer-proof" data-proof-section>
+  <h2 id="proof-title">{c.proof}</h2>
+  <p>{c.source}</p>
+  <div class="proof-grid">
+    {images.map(({ id, width, height }, i) => (
+      <figure>
+        <a href={'/proof/' + id + '.webp'} data-proof-trigger data-proof-src={'/proof/' + id + '.webp'} data-proof-alt={c.notes[i]} aria-label={c.notes[i]}>
+          <img src={'/proof/' + id + '.webp'} width={width} height={height} alt={c.notes[i]} loading="lazy" decoding="async" />
+        </a>
+        <figcaption>{c.notes[i]}</figcaption>
+      </figure>
+    ))}
+  </div>
+  <nav class="trust-links"><a href={localePath(lang, '/contact')}>{c.contact} →</a></nav>
+
+  <dialog class="proof-lightbox" data-proof-lightbox aria-label={c.proof}>
+    <div class="proof-lightbox__head">
+      <p class="proof-lightbox__caption" data-proof-caption></p>
+      <button type="button" class="proof-lightbox__close" data-proof-close aria-label={s.basket.close}>×</button>
+    </div>
+    <img class="proof-lightbox__img" data-proof-img src="" alt="" />
+  </dialog>
+</section>
+
+<script>
+  function bindProofLightbox() {
+    document.querySelectorAll<HTMLElement>('[data-proof-section]').forEach((sec) => {
+      if (sec.dataset.bound === '1') return;
+      sec.dataset.bound = '1';
+      const dlg = sec.querySelector<HTMLDialogElement>('[data-proof-lightbox]');
+      const img = dlg?.querySelector<HTMLImageElement>('[data-proof-img]');
+      const caption = dlg?.querySelector<HTMLElement>('[data-proof-caption]');
+      if (!dlg || !img) return;
+
+      sec.addEventListener('click', (e) => {
+        const trigger = (e.target as Element).closest<HTMLAnchorElement>('[data-proof-trigger]');
+        if (!trigger || !dlg.showModal || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        const src = trigger.dataset.proofSrc || trigger.href;
+        const alt = trigger.dataset.proofAlt || '';
+        img.src = src;
+        img.alt = alt;
+        if (caption) caption.textContent = alt;
+        if (!dlg.open) dlg.showModal();
+      });
+
+      dlg.querySelector('[data-proof-close]')?.addEventListener('click', () => dlg.close());
+      dlg.addEventListener('click', (e) => {
+        if (e.target === dlg) dlg.close();
+      });
+    });
+  }
+
+  bindProofLightbox();
+  document.addEventListener('astro:page-load', bindProofLightbox);
+</script>
+
+<style>
+  @layer base {
+    .proof { padding-block: 0 var(--section); }
+    .proof h2 { font-size: var(--step-head); }
+    .proof p { margin-block: 12px 28px; max-width: 65ch; }
+    .proof-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gutter); }
+    .proof figure { margin: 0; }
+    .proof img { width: 100%; height: auto; aspect-ratio: 4/5; padding: 12px; background: var(--surface); object-fit: contain; }
+    .proof figcaption { padding-block: 12px; color: var(--muted); font-size: var(--step-small); }
+    .proof-lightbox {
+      width: min(94vw, 680px); max-height: 90dvh; margin: auto; padding: 18px;
+      border: 1px solid var(--line-strong); border-radius: 0; background: var(--bg); color: var(--ink);
+      box-shadow: 0 12px 32px color-mix(in srgb, var(--deep) 18%, transparent);
+    }
+    .proof-lightbox::backdrop { background: color-mix(in srgb, var(--deep) 60%, transparent); }
+    .proof-lightbox__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .proof-lightbox__caption { margin: 0; font-size: var(--step-small); color: var(--muted); }
+    .proof-lightbox__close { min-width: 44px; min-height: 44px; border: 1px solid var(--line-strong); border-radius: 0; background: var(--surface); color: var(--ink); font-size: var(--step-lead); cursor: pointer; }
+    .proof-lightbox__img { width: 100%; height: auto; aspect-ratio: auto; max-height: 74dvh; padding: 0; object-fit: contain; background: var(--surface); display: block; }
+    .proof .proof-lightbox__img { aspect-ratio: auto; padding: 0; }
+    @media (max-width: 680px) { .proof-grid { grid-template-columns: 100%; } }
+  }
+</style>

@@ -1,0 +1,46 @@
+---
+import { trust } from '../i18n/trust';
+import { localePath, t } from '../i18n/ui';
+import type { Lang } from '../lib/types';
+interface Props {lang: Lang;}
+const {lang} = Astro.props;
+const c = trust(lang);
+const s = t(lang);
+---
+<a class="trust-trigger" data-trust-open href={localePath(lang, '/policies')} aria-haspopup="dialog" aria-controls="trust-passport">{c.trigger}</a>
+<dialog id="trust-passport" aria-labelledby="trust-title">
+  <form method="dialog">
+    <h2 id="trust-title">{c.origin}</h2>
+    <button type="submit" autofocus aria-label={s.basket.close}>×</button>
+  </form>
+  <p>{c.passport}</p>
+  <p>{c.route}</p>
+  <p>{c.customs}</p>
+  <h3>{c.returns}</h3>
+  <p>{c.inspect}</p>
+  <nav class="trust-links">
+    <a href={localePath(lang, '/track')}>{s.nav.track} →</a>
+    <a href={localePath(lang, '/policies')}>{s.nav.policies} →</a>
+  </nav>
+</dialog>
+<script>
+  document.addEventListener('click', event => {
+    if (!(event.target instanceof Element) || !event.target.closest('[data-trust-open]')) return;
+    const dialog = document.querySelector<HTMLDialogElement>('#trust-passport');
+    if (!dialog?.showModal || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    dialog.showModal();
+  });
+</script>
+<style>
+  @layer base {
+    .trust-trigger { min-height: 44px; display: flex; align-items: center; color: var(--accent); font-size: var(--step-small); line-height: 1.55; text-underline-offset: 3px; }
+    #trust-passport { width: min(92vw, 620px); max-height: 85dvh; margin: auto; overflow: auto; overscroll-behavior: contain; color: var(--ink); background: var(--bg); border: 1px solid var(--line); padding: clamp(20px,4vw,40px); }
+    #trust-passport::backdrop { background: color-mix(in srgb, var(--deep) 54%, transparent); }
+    #trust-passport form { display:flex; align-items:flex-start; justify-content:space-between; gap: 12px; }
+    #trust-passport button { width:44px; min-height:44px; flex-shrink:0; font-size:var(--step-lead); }
+    #trust-passport h2 { font-size: var(--step-head); }
+    #trust-passport h3 { font-size: var(--step-lead); margin-top:24px; }
+    #trust-passport p { margin-block: 16px; line-height:1.55; }
+  }
+</style>

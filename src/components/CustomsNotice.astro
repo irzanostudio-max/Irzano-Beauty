@@ -1,0 +1,20 @@
+---
+import type { Lang } from '../lib/types';
+import { trust } from '../i18n/trust';
+interface Props {lang: Lang;}
+---
+<aside class="customs-notice">{trust(Astro.props.lang).safety}</aside>
+<style>
+  @layer base {
+    .customs-notice {
+      background: var(--surface);
+      border-inline-start: 3px solid var(--gold);
+      color: var(--ink);
+      font-size: var(--step-small);
+      line-height: 1.6;
+      margin-block: 12px;
+      padding: 16px;
+      overflow-wrap: anywhere;
+    }
+  }
+</style>

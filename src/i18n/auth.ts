@@ -1,0 +1,42 @@
+import type { Lang } from '../lib/types';
+
+export function authText(lang: Lang) {
+  const tr = (az:string, ru:string, en:string) => ({az,ru,en})[lang];
+  return {
+    title: tr('Daxil ol / Qeydiyyat','Вход / Регистрация','Sign in / Register'),
+    safe: tr('Məlumatlarınız şifrələnərək qorunur','Ваши данные защищены шифрованием','Your data is protected by encryption'),
+    original: tr('Avropa orijinallığı','Подлинность','European sourcing'),
+    receipt: tr('Rəsmi mağaza qəbzi və batch pasportu','Чек магазина и паспорт партии','Retailer receipt and batch passport'),
+    returns: tr('7 gün yoxlama və qaytarma','7 дней на проверку и возврат','7-day inspection and returns'),
+    sync: tr('Sürətli izləmə və sevimlilər sinxronu','Отслеживание и синхронизация избранного','Quick tracking and synced favourites'),
+    email: tr('E-poçt ünvanınızı daxil edin','Введите адрес электронной почты','Enter your email address'),
+    emailTab: tr('E-poçt','Эл. почта','Email'),
+    whatsappTab: tr('WhatsApp','WhatsApp','WhatsApp'),
+    phone: tr('WhatsApp nömrənizi daxil edin','Введите номер WhatsApp','Enter your WhatsApp number'),
+    invalidPhone: tr('WhatsApp nömrəsini düzgün daxil edin (məs: +994501234567).','Проверьте номер WhatsApp (напр. +994501234567).','Check the WhatsApp number (e.g. +994501234567).'),
+    changePhone: tr('Nömrəni dəyiş','Изменить номер','Change number'),
+    sentWhatsapp: tr('Kod WhatsApp-a göndərildi. 10 dəqiqə ərzində daxil edin.','Код отправлен в WhatsApp. Введите его в течение 10 минут.','Code sent to WhatsApp. Enter it within 10 minutes.'),
+    go: tr('Davam et','Продолжить','Continue'),
+    code: tr('6 rəqəmli kod','Код из 6 цифр','6-digit code'),
+    sent: tr('Kod göndərildi. 10 dəqiqə ərzində daxil edin.','Код отправлен. Введите его в течение 10 минут.','Code sent. Enter it within 10 minutes.'),
+    resent: tr('Yeni kod göndərildi','Новый код отправлен','New code sent'),
+    preview: tr('Yerli sınaq kodu','Локальный тестовый код','Local test code'),
+    resend: tr('Kodu yenidən göndər','Отправить код повторно','Resend code'),
+    change: tr('E-poçtu dəyiş','Изменить адрес','Change email'),
+    usePassword: tr('Şifrə ilə daxil ol','Войти с паролем','Sign in with password'),
+    useCode: tr('E-poçt kodu ilə daxil ol','Войти по коду','Use email code'),
+    password: tr('Şifrə','Пароль','Password'),
+    other: tr('Və ya digər üsullarla davam et','Или продолжите с помощью','Or continue with'),
+    terms: tr('Davam etməklə Şərtlər və Məxfilik Qaydaları ilə razılaşırsınız','Продолжая, вы принимаете условия и политику конфиденциальности','By continuing, you agree to the Terms and Privacy Policy'),
+    providerOff: tr('girişi hələ aktiv deyil. E-poçt kodu ilə daxil olun.','пока недоступен. Войдите по коду из письма.','is unavailable. Use an email code to continue.'),
+    providerError: tr('Giriş tamamlanmadı. E-poçt kodunu sınayın.','Не удалось войти. Попробуйте код из письма.','Sign-in did not finish. Try an email code.'),
+    invalidCode: tr('Kod səhvdir və ya vaxtı bitib.','Код неверный или истёк.','The code is incorrect or expired.'),
+    invalidEmail: tr('E-poçt ünvanını yoxlayın.','Проверьте адрес электронной почты.','Check the email address.'),
+    invalidPassword: tr('E-poçt və ya şifrə yanlışdır.','Неверный адрес или пароль.','Incorrect email or password.'),
+    unavailable: tr('Kod göndərilmədi. Başqa giriş üsulunu sınayın.','Код не отправлен. Попробуйте другой способ входа.','Code not sent. Try another sign-in method.'),
+    verify: tr('E-poçt ünvanınızı kodla təsdiqləyin.','Подтвердите почту с помощью кода.','Verify your email with a code.'),
+    claim: tr('Qonaq sifarişimi hesaba bağla','Привязать гостевой заказ','Link a guest order'),
+    claimed: tr('Sifariş hesaba bağlandı.','Заказ привязан к профилю.','Order linked to your account.'),
+    claimError: tr('Sifariş bağlanmadı. Kodu və son 4 rəqəmi yoxlayın.','Заказ не привязан. Проверьте код и последние 4 цифры.','Order not linked. Check the code and last four digits.'),
+  };
+}

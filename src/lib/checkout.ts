@@ -42,6 +42,11 @@ export const checkoutItemSchema = z.object({
   id: z.string().min(1).max(60),
   qty: z.number().int().min(1).max(MAX_QTY),
   note: z.string().max(MAX_NOTE).default(''),
+  // Chosen variant price, carried from the basket. Treated as a stale-basket/tamper guard only:
+  // the payable amount is always derived from the authoritative catalog, never from this value.
+  quotedUnpriced: z.boolean().optional(),
+  unitPriceMin: z.number().positive().optional(),
+  unitPriceMax: z.number().positive().optional(),
 });
 
 export const checkoutInputSchema = z.object({
@@ -55,6 +60,9 @@ export const checkoutInputSchema = z.object({
   address: z.string().trim().max(260).default(''),
   customerNote: z.string().trim().max(300).default(''),
   items: z.array(checkoutItemSchema).min(1).max(30),
+  // Opaque client-generated retry key: a resubmit of the same basket returns the first order
+  // instead of creating a duplicate. Optional so older clients keep working.
+  idempotencyKey: z.string().trim().min(8).max(64).optional(),
 });
 
 export type CheckoutInput = z.infer<typeof checkoutInputSchema>;
@@ -140,6 +148,91 @@ export function parcelEtaLabel(parcelType: ParcelType, lang: Lang = 'az'): strin
   return PARCEL_ETA[lang][parcelType];
 }
 
+/**
+ * Lead-time ranges behind each parcel type, kept in sync with `PARCEL_ETA`.
+ * Dry parcels clear faster when counted in business days; liquid flights are scheduled on
+ * fixed calendar windows, so they count plain calendar days.
+ */
+const PARCEL_DAY_RANGE: Readonly<Record<ParcelType, { min: number; max: number; businessDays: boolean }>> = {
+  baku_stock: { min: 1, max: 2, businessDays: true },
+  eu_dry: { min: 5, max: 10, businessDays: true },
+  uk_dry: { min: 7, max: 10, businessDays: true },
+  eu_liquid: { min: 15, max: 30, businessDays: false },
+  uk_liquid: { min: 15, max: 30, businessDays: false },
+};
+
+const DELIVERY_MONTHS: Readonly<Record<Lang, readonly string[]>> = {
+  az: ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avqust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'],
+  ru: ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'],
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+};
+
+export interface DeliveryWindow {
+  readonly start: Date;
+  readonly end: Date;
+  readonly label: string;
+}
+
+function addDays(from: Date, days: number, businessDays: boolean): Date {
+  const d = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  if (!businessDays) {
+    d.setDate(d.getDate() + days);
+    return d;
+  }
+  let remaining = days;
+  while (remaining > 0) {
+    d.setDate(d.getDate() + 1);
+    const dow = d.getDay();
+    if (dow !== 0 && dow !== 6) remaining -= 1;
+  }
+  return d;
+}
+
+function formatDeliveryWindow(start: Date, end: Date, lang: Lang): string {
+  const months = DELIVERY_MONTHS[lang];
+  const sameMonth = start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth();
+  if (lang === 'en') {
+    return sameMonth
+      ? `${months[start.getMonth()]} ${start.getDate()}–${end.getDate()}`
+      : `${months[start.getMonth()]} ${start.getDate()} – ${months[end.getMonth()]} ${end.getDate()}`;
+  }
+  return sameMonth
+    ? `${start.getDate()}–${end.getDate()} ${months[start.getMonth()]}`
+    : `${start.getDate()} ${months[start.getMonth()]} – ${end.getDate()} ${months[end.getMonth()]}`;
+}
+
+/**
+ * Turns a parcel's lead time into a concrete calendar window (e.g. "22–27 dekabr"), the way Temu
+ * surfaces a firm arrival range instead of a vague "5–10 days". Pure and deterministic given `from`.
+ */
+export function estimateDeliveryWindow(
+  parcelType: ParcelType,
+  from: Date = new Date(),
+  lang: Lang = 'az',
+): DeliveryWindow {
+  const range = PARCEL_DAY_RANGE[parcelType];
+  const start = addDays(from, range.min, range.businessDays);
+  const end = addDays(from, range.max, range.businessDays);
+  return { start, end, label: formatDeliveryWindow(start, end, lang) };
+}
+
+/**
+ * Hard-enforced cross-border customs guard:
+ * Non-EU countries (UK `GB` and Norway `NO`) MUST NEVER route through Germany (`DE`)
+ * because German Zoll imposes 19% import VAT + clearance fees at the warehouse door.
+ */
+export function assertValidWarehouseRouting(sourceCountry: string, warehouse: string): void {
+  const country = (sourceCountry || '').trim().toUpperCase();
+  const hub = (warehouse || '').trim().toUpperCase();
+  if (hub === 'BAKU') return;
+  if (country === 'GB' && hub === 'DE') {
+    throw new Error('zoll_routing_forbidden');
+  }
+  if (country === 'NO' || country === 'CH') {
+    throw new Error('zoll_routing_forbidden');
+  }
+}
+
 export function classifyParcel(
   p: Pick<OrderableProduct, 'fulfillmentMode' | 'sourceCountry' | 'cargoClass'>,
   lang: Lang = 'az',
@@ -153,9 +246,11 @@ export function classifyParcel(
   }
   const isLiquid = p.cargoClass === 'perfume_aerosol_liquid';
   if (p.sourceCountry === 'GB') {
+    assertValidWarehouseRouting(p.sourceCountry, 'UK');
     const parcelType: ParcelType = isLiquid ? 'uk_liquid' : 'uk_dry';
     return { parcelType, warehouse: 'UK', etaText: parcelEtaLabel(parcelType, lang) };
   }
+  assertValidWarehouseRouting(p.sourceCountry, 'DE');
   const parcelType: ParcelType = isLiquid ? 'eu_liquid' : 'eu_dry';
   return { parcelType, warehouse: 'DE', etaText: parcelEtaLabel(parcelType, lang) };
 }

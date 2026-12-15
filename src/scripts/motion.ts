@@ -109,9 +109,11 @@ function revealOnEnter(): (() => void) | null {
   return () => {
     if (!pending.size) return;
     const line = window.innerHeight * 0.9; // the same line the observer's rootMargin draws
-    for (const el of [...pending]) {
-      if (el.getBoundingClientRect().top < line) show(el);
+    const ready: HTMLElement[] = [];
+    for (const el of pending) {
+      if (el.getBoundingClientRect().top < line) ready.push(el);
     }
+    for (const el of ready) show(el);
   };
 }
 
@@ -163,13 +165,22 @@ function heroReel(): (() => void) | null {
   // On phones the reel is a row the thumb swipes; the pinned run is for wide screens only.
   const wide = window.matchMedia('(min-width: 900px)');
   let current = -1;
-  return () => {
+  let step = 1;
+  const syncMode = () => {
     hero.classList.toggle('is-live', wide.matches);
-    if (!wide.matches) {
+    if (wide.matches) {
+      step = frames[1].offsetTop - frames[0].offsetTop || 1;
+    } else {
       reel.style.transform = '';
-      return;
     }
-    const step = frames[1].offsetTop - frames[0].offsetTop || 1;
+  };
+  syncMode();
+  wide.addEventListener('change', syncMode);
+  window.addEventListener('resize', () => {
+    if (wide.matches) step = frames[1].offsetTop - frames[0].offsetTop || 1;
+  }, { passive: true });
+  return () => {
+    if (!wide.matches) return;
     const position = runProgress(hero) * (frames.length - 1);
     reel.style.transform = `translate3d(0, ${-position * step}px, 0)`;
     const index = Math.round(position);

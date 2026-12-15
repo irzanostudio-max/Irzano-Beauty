@@ -10,6 +10,7 @@ import {
 } from './catalog';
 import type { MediaRow } from './media-repo';
 import { priceRange, type PriceRange } from './price';
+import { estimateWeightGramsFromVolume } from './product-meta';
 import type { ProductRow } from './product-repo';
 import { brandName, cleanName, productSlug, slugify } from './text';
 import type { ImageMedia, Media, Product } from './types';
@@ -138,7 +139,7 @@ export function buildLiveCatalog(
       bakuStockQty: r.bakuStockQty,
       sourceCountry: r.sourceCountry,
       cargoClass: r.cargoClass,
-      weightGrams: r.weightGrams,
+      weightGrams: r.weightGrams > 0 ? r.weightGrams : estimateWeightGramsFromVolume(r.volume, r.category),
       slug,
       name,
       brand,
@@ -213,6 +214,7 @@ const STATIC_MEDIA_MAP = new Map([...STATIC_PRODUCTS, ...STATIC_GUIDES].map((p) 
 const STATIC_FALLBACK = wrapCatalog(STATIC_PRODUCTS, STATIC_GUIDES, STATIC_BRANDS, false);
 
 let cached: { value: LiveCatalog; expiresAt: number } | null = null;
+let inFlight: Promise<LiveCatalog> | null = null;
 
 /** Clears the in-process catalog cache so admin mutations surface immediately on this instance. */
 export function invalidateLiveCatalogCache(): void {
@@ -220,24 +222,29 @@ export function invalidateLiveCatalogCache(): void {
 }
 
 /**
- * Loads the live published catalog from Turso/libSQL with a short 30s TTL cache.
- * Falls back cleanly to build-time `catalog.json` if the DB is unavailable or unseeded (zero crash).
+ * Loads the live published catalog from Turso/libSQL with a short 30s TTL cache and in-flight
+ * promise deduplication. Falls back cleanly to build-time `catalog.json` if the DB is unavailable.
  */
 export async function getLiveCatalog(): Promise<LiveCatalog> {
   const now = Date.now();
   if (cached && cached.expiresAt > now) return cached.value;
-  try {
-    await ensureReady();
-    const [rows, media] = await Promise.all([
-      db.select().from(productsTable).where(eq(productsTable.status, 'published')).orderBy(asc(productsTable.index)),
-      db.select().from(productMedia).orderBy(asc(productMedia.position)),
-    ]);
-    if (rows.length === 0) return STATIC_FALLBACK;
-    const live = buildLiveCatalog(rows, media, STATIC_MEDIA_MAP);
-    cached = { value: live, expiresAt: now + LIVE_TTL_MS };
-    return live;
-  } catch (err) {
-    console.warn('[live-catalog] falling back to static catalog.json:', err instanceof Error ? err.message : err);
-    return STATIC_FALLBACK;
-  }
+  if (inFlight) return inFlight;
+  inFlight = (async () => {
+    try {
+      await ensureReady();
+      const [rows, media] = await Promise.all([
+        db.select().from(productsTable).where(eq(productsTable.status, 'published')).orderBy(asc(productsTable.index)),
+        db.select().from(productMedia).orderBy(asc(productMedia.position)),
+      ]);
+      const live = buildLiveCatalog(rows, media, STATIC_MEDIA_MAP);
+      cached = { value: live, expiresAt: Date.now() + LIVE_TTL_MS };
+      return live;
+    } catch (err) {
+      console.warn('[live-catalog] falling back to static catalog.json:', err instanceof Error ? err.message : err);
+      return STATIC_FALLBACK;
+    } finally {
+      inFlight = null;
+    }
+  })();
+  return inFlight;
 }

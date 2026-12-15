@@ -1,6 +1,6 @@
 ---
-import '@fontsource-variable/eb-garamond';
-import '@fontsource-variable/inter';
+import ToastHost from '../components/ToastHost.astro';
+import '../styles/fonts.css';
 import '../styles/admin.css';
 
 interface Props {
@@ -19,5 +19,6 @@ const { title } = Astro.props;
   </head>
   <body>
     <slot />
+    <ToastHost />
   </body>
 </html>

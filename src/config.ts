@@ -1,5 +1,16 @@
 /** The studio's WhatsApp number for orders. PUBLIC_WHATSAPP_NUMBER (in .env or the host's settings) overrides it. */
 const DEFAULT_WHATSAPP = '994997270599';
+/** Dedicated dermatologist consultation WhatsApp line. PUBLIC_CONSULT_WHATSAPP overrides it. */
+const DEFAULT_CONSULT_WHATSAPP = '994554962497';
+
+import { normalizeSiteUrl } from './lib/seo';
+
+/**
+ * Where the site answers today. Switching to a real domain is one variable: set SITE_URL
+ * (astro.config.mjs reads the same name for `site`), and canonical, hreflang, Open Graph,
+ * Twitter cards and JSON-LD all follow.
+ */
+const DEFAULT_SITE_URL = 'https://irzano-beauty.vercel.app';
 
 /** Reads a build-time variable from .env (import.meta.env) or from the shell (process.env). */
 function buildEnv(name: string): string {
@@ -10,11 +21,25 @@ function buildEnv(name: string): string {
 
 // Digits only; a variable with no digits in it falls back to the studio number instead of an empty link.
 const whatsapp = buildEnv('PUBLIC_WHATSAPP_NUMBER').replace(/\D/g, '') || DEFAULT_WHATSAPP;
+const consultWhatsapp = buildEnv('PUBLIC_CONSULT_WHATSAPP').replace(/\D/g, '') || DEFAULT_CONSULT_WHATSAPP;
+
+// Preference order: an explicit domain, then the deployment Vercel gives us, then the current
+// preview address. Normalised so nothing downstream has to care about trailing slashes.
+const siteUrl =
+  normalizeSiteUrl(buildEnv('SITE_URL')) ||
+  normalizeSiteUrl(buildEnv('PUBLIC_SITE_URL')) ||
+  normalizeSiteUrl(buildEnv('VERCEL_PROJECT_PRODUCTION_URL')) ||
+  DEFAULT_SITE_URL;
 
 export const SITE = {
   name: 'Irzano Beauty Studio',
   wordmark: 'Irzano Beauty',
   whatsapp,
+  consultWhatsapp,
+  /** Absolute origin, no trailing slash. */
+  url: siteUrl,
+  /** The only real logo asset in the project. */
+  logo: '/favicon.svg',
   instagram: (import.meta.env.PUBLIC_INSTAGRAM_HANDLE ?? 'irzano_beauty').replace(/^@/, ''),
 } as const;
 

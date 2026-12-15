@@ -33,8 +33,10 @@ export const POST: APIRoute = async ({ request }) => {
       id: `ev_${Date.now().toString(36)}${randomBytes(3).toString('hex')}`,
       type: parsed.data.type,
       productId: parsed.data.productId ?? null,
-      path: parsed.data.path ?? null,
-      metaJson: JSON.stringify(parsed.data.meta ?? {}),
+      path: parsed.data.path?.split(/[?#]/)[0]?.replace(/(\/product\/).*/, '$1') ?? null,
+      metaJson: JSON.stringify(Object.fromEntries(Object.entries(parsed.data.meta ?? {}).filter(
+        ([key,value]) => ['length','qty','count'].includes(key) && typeof value === 'number'
+      ))),
       createdAt: Date.now(),
     });
     return new Response(null, { status: 204 });

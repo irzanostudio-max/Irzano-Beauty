@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { customer } from '../../../lib/customer';
 import { z } from 'zod';
 import { checkoutInputSchema, type OrderableProduct } from '../../../lib/checkout';
 import { getLiveCatalog } from '../../../lib/live-catalog';
@@ -15,7 +16,7 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ request, cookies }) => {
   let raw: unknown;
   try {
     raw = await request.json();
@@ -30,6 +31,11 @@ export const POST: APIRoute = async ({ request }) => {
 
   try {
     const [catalog, siteSettings] = await Promise.all([getLiveCatalog(), getSiteSettings()]);
+    // Never confirm a paid order against the build-time fallback: if the DB is unreachable the live
+    // catalog is stale (wrong prices, wrong stock), so checkout pauses until the DB is back.
+    if (!catalog.fromDb) {
+      return json({ success: false, error: 'catalog_unavailable' }, 503);
+    }
     const lookup = new Map<string, OrderableProduct>();
     for (const p of catalog.products) {
       lookup.set(p.id, {
@@ -45,8 +51,9 @@ export const POST: APIRoute = async ({ request }) => {
       });
     }
 
-    const order = await createOrder(parsed.data, lookup, siteSettings);
-    const payment = await getPaymentProvider(siteSettings.paymentMode).initiate({
+    const order = await createOrder(parsed.data, lookup, siteSettings, (await customer(cookies))?.id);
+    const confirmed = order.gatewayPending && order.unpricedCount === 0 && order.totalMinAzn === order.totalMaxAzn && order.totalMinAzn > 0;
+    const payment = await getPaymentProvider(confirmed ? siteSettings.paymentMode : 'manual').initiate({
       orderId: order.id,
       orderCode: order.code,
       amountAzn: order.totalMaxAzn,
@@ -57,7 +64,17 @@ export const POST: APIRoute = async ({ request }) => {
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'order_failed';
     const isInputErr =
-      msg === 'invalid_phone' || msg === 'fin_required' || msg === 'address_required' || msg.startsWith('unknown_product:');
-    return json({ success: false, error: msg }, isInputErr ? 400 : 500);
+      msg === 'invalid_phone' ||
+      msg === 'fin_required' ||
+      msg === 'address_required' ||
+      msg === 'zoll_routing_forbidden' ||
+      msg.startsWith('unknown_product:') ||
+      msg.startsWith('invalid_variant_price:');
+    // A line went out of stock or was hidden between page load and submit: a real, retryable conflict.
+    const isConflict = msg === 'idempotency_conflict' || msg.startsWith('insufficient_stock:') || msg.startsWith('unavailable_product:');
+    if (msg === 'order_busy') return json({ success: false, error: msg }, 503);
+    if (!isInputErr && !isConflict) return json({ success: false, error: 'order_failed' }, 500);
+    const status = isInputErr ? 400 : 409;
+    return json({ success: false, error: msg }, status);
   }
 };

@@ -1,0 +1,16 @@
+---
+import { SITE } from '../config';
+import { member } from '../i18n/member';
+import type { Lang } from '../lib/types';
+interface Props { lang: Lang; product?: string }
+const { lang, product } = Astro.props;
+const m = member(lang);
+const message = m.message + (product ? ' ' + product : '');
+---
+<a class="consult" href={`https://wa.me/${SITE.consultWhatsapp}?text=` + encodeURIComponent(message)} target="_blank" rel="noopener noreferrer">
+  <svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+    <path d="M5 23a13 13 0 1 1 5 4L3 29Z"/><path d="M16 9v13M9.5 15.5h13"/>
+  </svg>
+  <span><small>{m.ask}</small><strong>{m.doctor}</strong></span>
+  <span>WhatsApp ↗</span>
+</a>

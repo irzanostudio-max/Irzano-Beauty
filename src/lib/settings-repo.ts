@@ -15,6 +15,8 @@ export interface SiteSettings {
   customsDutyRate: number;
   customsDeclarationFeeAzn: number;
   paymentMode: 'manual' | 'gateway';
+  installmentMonths: number;
+  installmentMinAzn: number;
   whatsapp: string;
   bakuHubAddress: string;
   nextLiquidFlightDate: string;
@@ -30,6 +32,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   customsDutyRate: 0.36,
   customsDeclarationFeeAzn: 10,
   paymentMode: 'manual',
+  installmentMonths: 0,
+  installmentMinAzn: 100,
   whatsapp: '994997270599',
   bakuHubAddress: 'Bakı şəhəri, mərkəzi təhvil məntəqəsi (təsdiqdən sonra ünvan göndərilir)',
   nextLiquidFlightDate: '',
@@ -46,37 +50,62 @@ function positiveOr(raw: string | undefined, fallback: number): number {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
+function nonNegativeIntOr(raw: string | undefined, fallback: number): number {
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
+}
+
+const SETTINGS_TTL_MS = 60_000;
+let settingsCache: { value: SiteSettings; expiresAt: number } | null = null;
+let settingsInFlight: Promise<SiteSettings> | null = null;
+
+export function invalidateSiteSettingsCache(): void {
+  settingsCache = null;
+}
+
 export async function getSiteSettings(): Promise<SiteSettings> {
-  try {
-    await ensureReady();
-    const rows = await db.select().from(settings);
-    const map = new Map(rows.map((r) => [r.key, r.value]));
-    let cargoRules = DEFAULT_SETTINGS.cargoRules;
-    const rawCargo = map.get('cargo_rules');
-    if (rawCargo) {
-      try {
-        cargoRules = JSON.parse(rawCargo) as Record<string, CargoRule>;
-      } catch {
-        // Keep defaults on malformed JSON.
+  const now = Date.now();
+  if (settingsCache && settingsCache.expiresAt > now) return settingsCache.value;
+  if (settingsInFlight) return settingsInFlight;
+  settingsInFlight = (async () => {
+    try {
+      await ensureReady();
+      const rows = await db.select().from(settings);
+      const map = new Map(rows.map((r) => [r.key, r.value]));
+      let cargoRules = DEFAULT_SETTINGS.cargoRules;
+      const rawCargo = map.get('cargo_rules');
+      if (rawCargo) {
+        try {
+          cargoRules = JSON.parse(rawCargo) as Record<string, CargoRule>;
+        } catch {
+          // Keep defaults on malformed JSON.
+        }
       }
+      const value: SiteSettings = {
+        usdAzn: positiveOr(map.get('USD_AZN'), DEFAULT_SETTINGS.usdAzn),
+        eurAzn: positiveOr(map.get('EUR_AZN'), DEFAULT_SETTINGS.eurAzn),
+        dkkAzn: positiveOr(map.get('DKK_AZN'), DEFAULT_SETTINGS.dkkAzn),
+        customsFreeLimitUsd: positiveOr(map.get('customs_free_limit_usd'), DEFAULT_SETTINGS.customsFreeLimitUsd),
+        customsDutyRate: positiveOr(map.get('customs_duty_rate'), DEFAULT_SETTINGS.customsDutyRate),
+        customsDeclarationFeeAzn: positiveOr(map.get('customs_declaration_fee_azn'), DEFAULT_SETTINGS.customsDeclarationFeeAzn),
+        paymentMode: map.get('payment_mode') === 'gateway' ? 'gateway' : 'manual',
+        installmentMonths: nonNegativeIntOr(map.get('installment_months'), DEFAULT_SETTINGS.installmentMonths),
+        installmentMinAzn: positiveOr(map.get('installment_min_azn'), DEFAULT_SETTINGS.installmentMinAzn),
+        whatsapp: (map.get('whatsapp') || DEFAULT_SETTINGS.whatsapp).replace(/\D/g, '') || DEFAULT_SETTINGS.whatsapp,
+        bakuHubAddress: map.get('baku_hub_address') || DEFAULT_SETTINGS.bakuHubAddress,
+        nextLiquidFlightDate: map.get('next_liquid_flight_date') || '',
+        nextEuDispatchLabel: map.get('next_eu_dispatch_label') || DEFAULT_SETTINGS.nextEuDispatchLabel,
+        cargoRules,
+      };
+      settingsCache = { value, expiresAt: Date.now() + SETTINGS_TTL_MS };
+      return value;
+    } catch {
+      return DEFAULT_SETTINGS;
+    } finally {
+      settingsInFlight = null;
     }
-    return {
-      usdAzn: positiveOr(map.get('USD_AZN'), DEFAULT_SETTINGS.usdAzn),
-      eurAzn: positiveOr(map.get('EUR_AZN'), DEFAULT_SETTINGS.eurAzn),
-      dkkAzn: positiveOr(map.get('DKK_AZN'), DEFAULT_SETTINGS.dkkAzn),
-      customsFreeLimitUsd: positiveOr(map.get('customs_free_limit_usd'), DEFAULT_SETTINGS.customsFreeLimitUsd),
-      customsDutyRate: positiveOr(map.get('customs_duty_rate'), DEFAULT_SETTINGS.customsDutyRate),
-      customsDeclarationFeeAzn: positiveOr(map.get('customs_declaration_fee_azn'), DEFAULT_SETTINGS.customsDeclarationFeeAzn),
-      paymentMode: map.get('payment_mode') === 'gateway' ? 'gateway' : 'manual',
-      whatsapp: (map.get('whatsapp') || DEFAULT_SETTINGS.whatsapp).replace(/\D/g, '') || DEFAULT_SETTINGS.whatsapp,
-      bakuHubAddress: map.get('baku_hub_address') || DEFAULT_SETTINGS.bakuHubAddress,
-      nextLiquidFlightDate: map.get('next_liquid_flight_date') || '',
-      nextEuDispatchLabel: map.get('next_eu_dispatch_label') || DEFAULT_SETTINGS.nextEuDispatchLabel,
-      cargoRules,
-    };
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
+  })();
+  return settingsInFlight;
 }
 
 export async function saveSetting(key: string, value: string): Promise<void> {
@@ -88,4 +117,5 @@ export async function saveSetting(key: string, value: string): Promise<void> {
   } else {
     await db.insert(settings).values({ key, value, updatedAt: now });
   }
+  invalidateSiteSettingsCache();
 }

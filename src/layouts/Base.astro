@@ -1,17 +1,13 @@
 ---
-// One display face and one text face, both carrying Latin, Latin-Ext and Cyrillic, so Azerbaijani,
-// Russian and English are set in the same voice. Measured, not assumed: of six candidates only
-// these two actually contain Ə (U+018F), ə (U+0259) and the manat sign ₼ (U+20BC) — a declared
-// unicode-range turned out to be no guarantee that the glyph is in the file.
-import '@fontsource-variable/eb-garamond';
-import '@fontsource-variable/inter';
+import ToastHost from '../components/ToastHost.astro';
+import AuthModal from '../components/AuthModal.astro';
+import '../styles/fonts.css';
 import '../styles/global.css';
+import '../styles/member.css';
+import { member } from '../i18n/member';
 
 // The faces the first screen is set in, preloaded so the headline does not swap fonts mid-view.
 // Vite emits these once; they are the same files the @font-face rules above point to.
-import garamondLatin from '@fontsource-variable/eb-garamond/files/eb-garamond-latin-wght-normal.woff2?url';
-import garamondLatinExt from '@fontsource-variable/eb-garamond/files/eb-garamond-latin-ext-wght-normal.woff2?url';
-import garamondCyrillic from '@fontsource-variable/eb-garamond/files/eb-garamond-cyrillic-wght-normal.woff2?url';
 import interLatin from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
 import interLatinExt from '@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2?url';
 import interCyrillic from '@fontsource-variable/inter/files/inter-cyrillic-wght-normal.woff2?url';
@@ -20,10 +16,12 @@ import BasketDrawer from '../components/BasketDrawer.astro';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 import SearchModal from '../components/SearchModal.astro';
-import { SITE } from '../config';
+import { FEATURED, SITE } from '../config';
+import { PRODUCTS, coverImage } from '../lib/catalog';
+import { imageSrc } from '../lib/media';
 import { HTML_LANG, localePath, stripLocale, t } from '../i18n/ui';
 import type { FoundPicture } from '../lib/catalog';
-import { jsonLdScript } from '../lib/seo';
+import { absoluteUrl, buildOrganizationLd, jsonLdScript, socialImageUrl } from '../lib/seo';
 import { LANGS, type Lang } from '../lib/types';
 
 interface Props {
@@ -48,36 +46,81 @@ const s = t(lang);
 const fullTitle = title ? `${title} | ${SITE.name}` : `${SITE.name} | ${s.hero.a} ${s.hero.b}`;
 const metaDescription = description ?? s.meta.description;
 const here = stripLocale(Astro.url.pathname);
-const site = Astro.site;
-const absolute = (path: string) => (site ? new URL(path, site).href : undefined);
+// `Astro.site` is only set once SITE_URL is configured; until then the deployment's own address
+// (SITE.url) keeps canonical, hreflang, Open Graph and JSON-LD absolute instead of absent.
+const siteUrl = Astro.site?.href ?? SITE.url;
+const absolute = (path: string) => absoluteUrl(path, siteUrl);
+const featured = !productId && !image && PRODUCTS.find(item => item.id === FEATURED.heroReel[0]);
+const hero = featured && coverImage(featured);
+const shareImage = socialImageUrl(image || (hero ? imageSrc(hero, 1200) : undefined), siteUrl);
+// One brand entity for the whole site, linking it to the studio's real Instagram profile.
+const organizationLd = buildOrganizationLd(
+  { name: SITE.name, instagram: SITE.instagram, logo: SITE.logo, phone: SITE.whatsapp },
+  siteUrl,
+);
 // Azerbaijani needs latin-ext as well as latin: ə, Ə and ₼ all live there, and without it the
 // page would fall back mid-word. Russian needs cyrillic, plus latin for the brand names.
 const preloads: Record<Lang, string[]> = {
-  az: [garamondLatin, garamondLatinExt, interLatin, interLatinExt],
-  ru: [garamondCyrillic, garamondLatin, interCyrillic, interLatin],
-  en: [garamondLatin, interLatin],
+  az: [interLatin, interLatinExt],
+  ru: [interCyrillic, interLatin],
+  en: [interLatin],
 };
 ---
 <!doctype html>
 <html lang={HTML_LANG[lang]}>
   <head>
     <meta charset="utf-8" />
+    <script is:inline>
+      // Register before first paint, including history traversals without the back-forward cache.
+      window.addEventListener('pagereveal', (event) => {
+        const transition = event.viewTransition;
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          transition?.skipTransition();
+          return;
+        }
+        if (document.querySelector('[data-vt-own]')) return;
+        const clear = () => document.querySelectorAll('[data-vt-marked]').forEach(el => {
+          el.style.viewTransitionName = '';
+          delete el.dataset.vtMarked;
+        });
+        clear();
+        const from = window.navigation?.activation?.from?.url;
+        if (!transition || !from || !new URL(from).pathname.includes('/product/')) return;
+        const path = new URL(from).pathname;
+        for (const link of document.querySelectorAll('a[data-morph]')) {
+          if (link.pathname !== path) continue;
+          const img = (link.closest('[data-morph-root]') || link).querySelector('img');
+          const rect = img?.getBoundingClientRect();
+          if (!rect || !rect.width || rect.bottom <= 0 || rect.top >= innerHeight) continue;
+          img.style.viewTransitionName = 'product-hero';
+          img.dataset.vtMarked = '';
+          transition.finished.then(clear, clear);
+          break;
+        }
+      });
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{fullTitle}</title>
     <meta name="description" content={metaDescription} />
     <meta name="theme-color" content="#f8f6f1" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     {preloads[lang].map((href) => <link rel="preload" as="font" type="font/woff2" href={href} crossorigin />)}
-    {site && <link rel="canonical" href={absolute(localePath(lang, here))} />}
-    {site && LANGS.map((l) => <link rel="alternate" hreflang={l} href={absolute(localePath(l, here))} />)}
-    {site && <link rel="alternate" hreflang="x-default" href={absolute(localePath('az', here))} />}
+    <link rel="canonical" href={absolute(localePath(lang, here))} />
+    {LANGS.map((l) => <link rel="alternate" hreflang={l} href={absolute(localePath(l, here))} />)}
+    <link rel="alternate" hreflang="x-default" href={absolute(localePath('az', here))} />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={SITE.name} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={metaDescription} />
+    <meta property="og:url" content={absolute(localePath(lang, here))} />
     <meta property="og:locale" content={lang === 'az' ? 'az_AZ' : lang === 'ru' ? 'ru_RU' : 'en_GB'} />
-    {image && <meta property="og:image" content={site ? absolute(image) : image} />}
+    {shareImage && <meta property="og:image" content={shareImage} />}
+    {/* Instagram, Telegram and WhatsApp all read the Twitter card, which is where most links are shared. */}
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={metaDescription} />
+    {shareImage && <meta name="twitter:image" content={shareImage} />}
+    <script type="application/ld+json" set:html={jsonLdScript(organizationLd)} />
     {jsonLd.map((data) => <script type="application/ld+json" set:html={jsonLdScript(data)} />)}
     {metaPixelScript && <script is:inline set:html={metaPixelScript} />}
     <script is:inline>
@@ -92,8 +135,13 @@ const preloads: Record<Lang, string[]> = {
     <Header lang={lang} hasInlineSearch={hasInlineSearch} />
     <main id="main" data-product-id={productId || undefined}>
       <slot />
+      {(productId || here === '/' || here === '/account') && <section class="wrap recent" hidden data-recent>
+        <div><h2>{member(lang).recent}</h2><button type="button">{member(lang).clear}</button></div>
+        <nav></nav>
+      </section>}
     </main>
     <Footer lang={lang} tall={tallFooter} credits={credits} />
+    {here.replace(/\/$/,'') !== '/account' && <AuthModal lang={lang} />}
     <BasketDrawer lang={lang} />
     <SearchModal lang={lang} />
     <script>
@@ -103,6 +151,7 @@ const preloads: Record<Lang, string[]> = {
       import '../scripts/motion';
       import '../scripts/transitions';
       import '../scripts/cards';
+      import '../scripts/member';
 
       const productId = document.getElementById('main')?.dataset.productId;
       if (productId) {
@@ -113,5 +162,6 @@ const preloads: Record<Lang, string[]> = {
         });
       }
     </script>
+    <ToastHost />
   </body>
 </html>

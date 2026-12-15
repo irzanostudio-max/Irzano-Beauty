@@ -40,6 +40,7 @@ function makeProductRow(overrides: Partial<ProductRow> = {}): ProductRow {
     weightGrams: 180,
     costEur: 10,
     costDkk: 0,
+    searchBlob: '',
     createdBy: 'user_owner',
     createdAt: 1,
     updatedAt: 1,
@@ -75,6 +76,7 @@ describe('buildLiveCatalog', () => {
 describe('buildCargoManifestCsv', () => {
   it('skips Baku stock parcels and neutralizes CSV formula prefixes', () => {
     const order: OrderRow = {
+      customerId: null,
       id: 'ord_1',
       code: 'IRZ-123456',
       status: 'received',
@@ -92,6 +94,8 @@ describe('buildCargoManifestCsv', () => {
       dutyAzn: 0,
       paymentMode: 'manual',
       paymentStatus: 'pending',
+      idempotencyKey: null,
+      requestHash: null,
       createdAt: 1,
       updatedAt: 1,
     };

@@ -31,8 +31,9 @@ export class LocalStorageProvider implements StorageProvider {
   constructor(private readonly root: string = path.resolve(process.cwd(), 'public', 'media')) {}
 
   private safeTarget(key: string): string {
-    const target = path.resolve(this.root, key);
-    if (!target.startsWith(path.resolve(this.root))) throw new Error('storage key escapes the media root');
+    const base = path.resolve(this.root);
+    const target = path.resolve(base, key);
+    if (target !== base && !target.startsWith(base + path.sep)) throw new Error('storage key escapes the media root');
     return target;
   }
 

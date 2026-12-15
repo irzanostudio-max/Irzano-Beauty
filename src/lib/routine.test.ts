@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildClinicalRoutine } from './routine';
+import { buildClinicalRoutine, buildComplementaryPairings } from './routine';
 import type { Product } from './types';
 
 function makeProduct(overrides: Partial<Product>): Product {
@@ -60,5 +60,24 @@ describe('buildClinicalRoutine', () => {
   it('prioritizes Baku in-stock products when bakuFirst is true', () => {
     const res = buildClinicalRoutine(catalog, { goal: 'hydration', usdAzn: 1.7, customsLimitUsd: 300, under300: true, bakuFirst: true });
     expect(res.steps.some((s) => s.product.id === 'baku')).toBe(true);
+  });
+});
+
+describe('buildComplementaryPairings', () => {
+  it('pairs retinoid with SPF and barrier cream while excluding another retinoid and unpriced items', () => {
+    const target = makeProduct({ id: 'ret1', name: 'Crystal Retinal 3', keyActives: ['Retinaldehyde'] });
+    const catalog: Product[] = [
+      target,
+      makeProduct({ id: 'ret2', name: 'Retinol 6TR', keyActives: ['Retinol'], priceMin: 90, priceMax: 90 }),
+      makeProduct({ id: 'spf1', subcategory: 'Sun_Care_SPF', name: 'SPF 50 Fluid', keyActives: ['UV filters'], priceMin: 55, priceMax: 55 }),
+      makeProduct({ id: 'bar1', subcategory: 'Moisturizers_and_Creams', name: 'Ceramide Barrier Cream', keyActives: ['Ceramides'], priceMin: 70, priceMax: 70 }),
+      makeProduct({ id: 'ask1', subcategory: 'Sun_Care_SPF', name: 'Unpriced SPF', priceMin: null, priceMax: null }),
+    ];
+    const pairings = buildComplementaryPairings(target, catalog, 3);
+    const ids = pairings.map((p) => p.product.id);
+    expect(ids).toContain('spf1');
+    expect(ids).toContain('bar1');
+    expect(ids).not.toContain('ret2');
+    expect(ids).not.toContain('ask1');
   });
 });

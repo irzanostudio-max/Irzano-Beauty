@@ -1,0 +1,96 @@
+---
+import AdminShell from '../../components/admin/AdminShell.astro';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { canAccess } from '../../lib/auth';
+import { listAdminQuestions, moderateQuestion } from '../../lib/questions-repo';
+
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/admin/login');
+if (!canAccess(user.role, 'questions')) return new Response('Forbidden', { status: 403 });
+
+let banner = '';
+let errBanner = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const id = String(form.get('questionId') ?? '');
+  const rawStatus = String(form.get('status') ?? 'published');
+  const status = rawStatus === 'rejected' || rawStatus === 'pending' ? rawStatus : 'published';
+  const answerText = String(form.get('answerText') ?? '');
+  try {
+    const ok = await moderateQuestion({
+      id,
+      status,
+      answerText,
+      actorName: user.name,
+    });
+    if (ok) {
+      banner = status === 'published' ? 'Sual cavablandı və dərc olundu.' : 'Sual statusu yeniləndi.';
+    } else {
+      errBanner = 'Sual tapılmadı.';
+    }
+  } catch (err) {
+    errBanner = err instanceof Error && err.message === 'answer_required'
+      ? 'Dərc etmək üçün ən azı 3 simvollu cavab yazın.'
+      : 'Sual yenilənmədi.';
+  }
+}
+
+const rawFilter = Astro.url.searchParams.get('status');
+const filter = rawFilter === 'published' || rawFilter === 'rejected' || rawFilter === 'all' ? rawFilter : 'pending';
+const { rows, counts } = await listAdminQuestions(filter);
+---
+<AdminLayout title="Sual-Cavab Moderasiyası">
+  <AdminShell user={user} back={{ href: '/admin', label: 'İdarə paneli' }}>
+    <div class="phead">
+      <div>
+        <h1 class="admin__title">Məhsul Sual-Cavabları</h1>
+        <p class="admin__lead">Müştəri suallarını cavablayın, ekspert rəyi ilə dərc edin və ya rədd edin.</p>
+      </div>
+    </div>
+
+    {banner && <p class="saved" role="status">{banner}</p>}
+    {errBanner && <p class="auth__error" role="alert">{errBanner}</p>}
+
+    <div class="admin__filters">
+      <a class={`btn btn--ghost ${filter === 'pending' ? 'is-active' : ''}`} href="/admin/questions?status=pending">Gözləyən ({counts.pending})</a>
+      <a class={`btn btn--ghost ${filter === 'published' ? 'is-active' : ''}`} href="/admin/questions?status=published">Dərc olunmuş ({counts.published})</a>
+      <a class={`btn btn--ghost ${filter === 'rejected' ? 'is-active' : ''}`} href="/admin/questions?status=rejected">Rədd edilmiş ({counts.rejected})</a>
+      <a class={`btn btn--ghost ${filter === 'all' ? 'is-active' : ''}`} href="/admin/questions?status=all">Hamısı ({counts.all})</a>
+    </div>
+
+    {rows.length === 0 ? (
+      <p class="notice">Bu bölmədə sual yoxdur.</p>
+    ) : (
+      <div class="orders-grid">
+        {rows.map((q) => (
+          <article class="order-card">
+            <header class="order-card__head">
+              <div>
+                <h2 class="order-card__code">{q.productName ?? q.productId}</h2>
+                <p class="order-card__meta">
+                  Mövzu: <strong>{q.topic}</strong> · Müştəri: <strong>{q.askerName}</strong> · {new Date(q.createdAt).toLocaleString('az-AZ')}
+                </p>
+              </div>
+              <span class={`tag tag--${q.status === 'published' ? 'published' : 'draft'}`}>{q.status}</span>
+            </header>
+            <p class="order-card__note">{q.questionText}</p>
+            <form method="POST" class="shipment-form">
+              <input type="hidden" name="questionId" value={q.id} />
+              <label class="field">
+                <span>Ekspert cavabı</span>
+                <textarea name="answerText" rows="3" placeholder="İstifadə qaydası və tərkib cavabını yazın...">{q.answerText}</textarea>
+              </label>
+              <div class="studio__actions">
+                <button type="submit" name="status" value="published" class="btn">Cavabla və dərc et</button>
+                <button type="submit" name="status" value="rejected" class="btn btn--ghost">Rədd et</button>
+              </div>
+            </form>
+          </article>
+        ))}
+      </div>
+    )}
+  </AdminShell>
+</AdminLayout>

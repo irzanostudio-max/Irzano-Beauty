@@ -59,6 +59,7 @@ const v = values;
     <label class="field">
       <span>Satış qiyməti (AZN) — boş buraxsanız «Sorğu ilə»</span>
       <input type="text" name="priceInput" value={v.priceInput ?? ''} placeholder="165 · 77-112 · Sorğu ilə" />
+      {errors.priceInput && <small class="field__err">{errors.priceInput}</small>}
     </label>
 
     <label class="field">

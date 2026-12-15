@@ -1,0 +1,152 @@
+---
+import { discovery } from '../i18n/discovery';
+import { localePath } from '../i18n/ui';
+import { coverImage } from '../lib/catalog';
+import { imageSrc } from '../lib/media';
+import { formatRange, priceRange } from '../lib/price';
+import type { ComplementaryPairing } from '../lib/routine';
+import { shortName } from '../lib/text';
+import type { Lang } from '../lib/types';
+
+interface Props {
+  pairings: readonly ComplementaryPairing[];
+  lang: Lang;
+  usdAzn?: number;
+}
+
+const { pairings, lang, usdAzn = 1.7 } = Astro.props;
+const d = discovery(lang);
+
+const initialIds = pairings.map((p) => p.product.id).join(',');
+const initialTotalMin = pairings.reduce((s, p) => s + (p.product.priceMin ?? 0), 0);
+const initialTotalMax = pairings.reduce((s, p) => s + (p.product.priceMax ?? p.product.priceMin ?? 0), 0);
+const initialCrossUsd = pairings
+  .filter((p) => !p.product.inStockBaku)
+  .reduce((s, p) => s + (p.product.priceMax ?? p.product.priceMin ?? 0), 0) / (usdAzn > 0 ? usdAzn : 1.7);
+---
+{pairings.length > 0 && (
+  <section class="cross-sell wrap" aria-labelledby="cross-sell-title" data-cross-sell data-usd-azn={String(usdAzn)} data-none-msg={d.routineCross.noneSelected}>
+    <div class="cross-sell__head">
+      <div>
+        <h2 id="cross-sell-title">{d.routineCross.title}</h2>
+        <p>{d.routineCross.lead}</p>
+      </div>
+      <div class="cross-sell__summary">
+        <span class="num" data-cross-total>
+          {d.routineCross.selectedTotal}: {formatRange({ min: initialTotalMin, max: initialTotalMax })} (~${initialCrossUsd.toFixed(0)} USD)
+        </span>
+        <button
+          type="button"
+          class="btn"
+          data-add-bundle={initialIds}
+          data-cross-submit
+        >
+          {d.routineCross.addSelected}
+        </button>
+      </div>
+    </div>
+
+    <div class="cross-sell__grid">
+      {pairings.map(({ product }) => {
+        const img = coverImage(product);
+        const range = priceRange(product);
+        const name = shortName(product.name, product.brand);
+        return (
+          <label class="cross-card">
+            <input
+              type="checkbox"
+              checked
+              data-cross-check
+              value={product.id}
+              data-min={String(product.priceMin ?? 0)}
+              data-max={String(product.priceMax ?? product.priceMin ?? 0)}
+              data-baku={product.inStockBaku ? '1' : '0'}
+            />
+            {img && (
+              <img src={imageSrc(img, 200)} alt="" width="64" height="80" loading="lazy" decoding="async" />
+            )}
+            <div class="cross-card__meta">
+              <span class="cross-card__brand">{product.brand}</span>
+              <a href={localePath(lang, `/product/${product.slug}`)}>{name}</a>
+              <span class="num cross-card__price">{formatRange(range)}</span>
+            </div>
+          </label>
+        );
+      })}
+    </div>
+  </section>
+)}
+
+<script>
+  import { formatRange } from '../lib/price';
+  import { toast } from '../scripts/toast';
+
+  function bindCrossSell() {
+    document.querySelectorAll<HTMLElement>('[data-cross-sell]').forEach((root) => {
+      if (root.dataset.bound === '1') return;
+      root.dataset.bound = '1';
+
+      const checks = [...root.querySelectorAll<HTMLInputElement>('[data-cross-check]')];
+      const totalEl = root.querySelector<HTMLElement>('[data-cross-total]');
+      const submitBtn = root.querySelector<HTMLButtonElement>('[data-cross-submit]');
+      const usdAzn = Number(root.dataset.usdAzn) || 1.7;
+      const prefix = totalEl?.textContent?.split(':')[0] ?? 'Total';
+
+      const sync = () => {
+        const active = checks.filter((c) => c.checked);
+        const ids = active.map((c) => c.value);
+        const minSum = active.reduce((s, c) => s + (Number(c.dataset.min) || 0), 0);
+        const maxSum = active.reduce((s, c) => s + (Number(c.dataset.max) || 0), 0);
+        const crossMax = active
+          .filter((c) => c.dataset.baku !== '1')
+          .reduce((s, c) => s + (Number(c.dataset.max) || 0), 0);
+        const usd = crossMax / usdAzn;
+
+        if (submitBtn) {
+          submitBtn.dataset.addBundle = ids.join(',');
+          submitBtn.disabled = ids.length === 0;
+        }
+        if (totalEl) {
+          const priceStr = minSum > 0 ? formatRange({ min: minSum, max: maxSum }) : '0 ₼';
+          totalEl.textContent = `${prefix}: ${priceStr} (~$${usd.toFixed(0)} USD)`;
+        }
+      };
+
+      checks.forEach((c) => c.addEventListener('change', sync));
+      submitBtn?.addEventListener('click', (e) => {
+        if (!submitBtn.dataset.addBundle) {
+          e.preventDefault();
+          toast(root.dataset.noneMsg ?? 'Select an item', { type: 'warning' });
+        }
+      });
+    });
+  }
+
+  bindCrossSell();
+  document.addEventListener('astro:page-load', bindCrossSell);
+</script>
+
+<style>
+@layer base {
+  .cross-sell { padding-block: clamp(28px, 4vw, 56px); border-top: 1px solid var(--line); display: grid; gap: 20px; }
+  .cross-sell__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px; }
+  .cross-sell__head h2 { font-size: clamp(1.75rem, 2.6vw, 2.3rem); line-height: 1.1; }
+  .cross-sell__head p { margin-top: 6px; font-size: var(--step-small); color: var(--muted); max-width: 52ch; }
+  .cross-sell__summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+  .cross-sell__summary > span { font-size: var(--step-small); font-weight: 600; }
+  .cross-sell__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gutter); }
+  .cross-card {
+    display: grid; grid-template-columns: auto 64px 1fr; gap: 12px; align-items: center;
+    padding: 12px; background: var(--surface); border: 1px solid var(--line); cursor: pointer;
+  }
+  .cross-card:has(input:checked) { border-color: var(--accent); }
+  .cross-card input { width: 20px; height: 20px; accent-color: var(--accent); margin: 0; }
+  .cross-card img { width: 64px; height: 80px; object-fit: contain; background: var(--bg); padding: 4px; }
+  .cross-card__meta { display: grid; gap: 4px; min-width: 0; }
+  .cross-card__brand { font-size: 0.76rem; color: var(--muted); }
+  .cross-card__meta a { font-size: var(--step-small); font-weight: 500; text-decoration: none; }
+  .cross-card__meta a:hover { text-decoration: underline; }
+  .cross-card__price { font-size: var(--step-small); font-weight: 600; }
+  @media (max-width: 900px) { .cross-sell__grid { grid-template-columns: 1fr; } }
+}
+</style>

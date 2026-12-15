@@ -1,0 +1,41 @@
+---
+import ProductCard from '../../components/ProductCard.astro';
+import { client, ensureReady } from '../../db';
+import { catalogFilters, queryProducts, PAGE_SIZE } from '../../lib/catalog-query';
+import { resolveLang } from '../../lib/routes';
+import { verifiedRatingMap } from '../../lib/verified-rating';
+
+export const prerender = false;
+
+const url = Astro.url;
+const lang = resolveLang(url.searchParams.get('lang') ?? undefined) ?? 'az';
+
+const asInt = (raw: string | null, fallback: number): number => {
+  if (raw === null) return fallback;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : fallback;
+};
+
+const MAX_OFFSET = PAGE_SIZE * 200;
+
+const [page, ratings] = await Promise.all([
+  queryProducts({
+    ...catalogFilters(url.searchParams),
+    limit: asInt(url.searchParams.get('limit'), PAGE_SIZE),
+    offset: Math.min(asInt(url.searchParams.get('offset'), 0), MAX_OFFSET),
+  }),
+  ensureReady().then(() => verifiedRatingMap(client)).catch(() => new Map<string, { n: number; mean: number }>()),
+]);
+
+Astro.response.headers.set('Content-Type', 'text/html; charset=utf-8');
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+---
+<div
+  data-cards
+  data-total={String(page.total)}
+  data-offset={String(page.offset)}
+  data-count={String(page.items.length)}
+  data-next-offset={String(page.nextOffset)}
+  data-has-more={page.hasMore ? '1' : '0'}
+>{page.items.map((product) => <ProductCard product={product} lang={lang} rating={ratings.get(product.id)} />)}</div>

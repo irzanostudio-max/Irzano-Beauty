@@ -1,4 +1,5 @@
 ---
+import { trust } from '../i18n/trust';
 import { SITE } from '../config';
 import { localePath, t } from '../i18n/ui';
 import type { FoundPicture } from '../lib/catalog';
@@ -24,6 +25,9 @@ const year = new Date().getFullYear();
       <a class="btn btn--light" href={instagram} rel="noopener" data-reveal style="--i:1">{s.footer.follow}</a>
     </div>
     <ul class="site-footer__links">
+      <li><a href={localePath(lang, '/about')}>{trust(lang).about}</a></li>
+      <li><a href={localePath(lang, '/contact')}>{trust(lang).contact}</a></li>
+      <li><a href={localePath(lang, '/about')+'#customer-proof'}>{trust(lang).proof}</a></li>
       <li><a href={whatsapp} rel="noopener">WhatsApp</a></li>
       <li><a href={instagram} rel="noopener">Instagram @{SITE.instagram}</a></li>
       <li><a href={localePath(lang, '/catalog')}>{s.nav.catalog}</a></li>

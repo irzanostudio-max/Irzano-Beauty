@@ -1,0 +1,162 @@
+---
+import { client, ensureReady } from '../db';
+import { customer, SKIN_PROFILES, normalizeSkinProfile } from '../lib/customer';
+import { photoKeys, reviewPage } from '../lib/reviews';
+import { discovery } from '../i18n/discovery';
+import { localePath, t } from '../i18n/ui';
+import { member } from '../i18n/member';
+import { reviewLabels } from '../i18n/reviews';
+import type { Lang } from '../lib/types';
+import Stars from './Stars.astro';
+import '../styles/reviews.css';
+
+interface Props { lang: Lang; id: string }
+const { id, lang } = Astro.props;
+const m = member(lang);
+const d = discovery(lang).reviews;
+const l = reviewLabels(lang);
+const s = t(lang);
+const user = await customer(Astro.cookies).catch(() => null);
+const state = await ensureReady().then(() => reviewPage(client,id,user?.id ?? '', Astro.url.searchParams)).catch(() => null);
+const own = state?.own;
+const active = {
+  photo: state?.photo ? '1' : '', skin: state?.skin || '', stars: state?.stars ? String(state.stars) : '',
+  verified: state?.verified ? '1' : '', sort: state?.sort === 'helpful' ? '' : state?.sort || '', page: '',
+};
+function href(changes: Partial<typeof active>) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries({ ...active, ...changes })) if (value) params.set(key,value);
+  return Astro.url.pathname + (params.size ? '?' + params : '') + '#reviews';
+}
+const profiles = SKIN_PROFILES.filter(Boolean);
+const account = localePath(lang,'/account') + '?next=' + encodeURIComponent(Astro.url.pathname + '#reviews');
+const photoData = (row: Record<string,unknown>) => ({
+  'data-rating': String(row.rating),
+  'data-profile': row.skin_profile ? d.profiles[normalizeSkinProfile(String(row.skin_profile))] : '',
+  'data-excerpt': String(row.body).slice(0,200),
+});
+---
+<section class="rv wrap" id="reviews" data-product={id} aria-labelledby="rv-title">
+  <h2 id="rv-title">{m.reviews}</h2>
+  {!state ? <p role="alert">{s.nav.loadError} <a href="#reviews" data-reload-reviews>{s.nav.retry}</a></p> : <>
+    <div class="rv-summary">
+      <div>
+        {state.total ? <div class="rv-score">
+          <strong class="num">{state.mean.toFixed(1)}</strong>
+          <span><Stars value={state.mean} size={21}/><small>{m.reviews} ({state.total})</small></span>
+        </div> : <p>{l.first}</p>}
+        {user ? Number(own?.hidden) ? <p>{l.hidden}</p> :
+          <button type="button" data-write-review class="btn" aria-haspopup="dialog">{own ? l.edit : l.write}</button> :
+          <a href={account} data-auth-open data-auth-reviews data-write-review class="btn" aria-haspopup="dialog">{l.write}</a>}
+      </div>
+      {state.total > 0 && <nav aria-label={m.rating}>
+        {[5,4,3,2,1].map(n =>
+          <a class="rv-hist num" data-filter-star={n} aria-current={state.stars===n?'true':undefined}
+             href={href({stars: state.stars===n?'':String(n)})}>
+            <span>{n} <Stars value={1} single /></span>
+            <span class="rv-bar"><span style={'width:' + state.counts[n]/state.total*100 + '%'}></span></span>
+            <span>{state.counts[n]}</span>
+          </a>)}
+      </nav>}
+    </div>
+    {state.gallery.length > 0 && <div class="rv-gallery">
+      <h3>{l.photos} ({state.gallery.length})</h3>
+      <div class="rv-photos">
+        {state.gallery.map(({key,row},i) => <button type="button" data-photo {...photoData(row)}>
+          <img src={'/media/' + key} width="100" height="100" loading="lazy" alt={l.photos + ' ' + (i+1)} />
+        </button>)}
+      </div>
+    </div>}
+    {(state.total > 0 || state.page > 0) && <>
+      <div class="rv-controls">
+        <nav class="rv-filters" aria-label={s.catalog.activeFilters}>
+          <a href={href({photo:'',skin:'',stars:'',verified:''})} aria-current={!state.skin && !state.photo && !state.stars && !state.verified?'true':undefined}>{d.all}</a>
+          {state.stars > 0 && <a href={href({stars:''})} aria-current="true">{state.stars} ★ ×</a>}
+          <a href={href({photo:state.photo?'':'1'})} aria-current={state.photo?'true':undefined}>{d.withPhoto} ({state.photoCount})</a>
+          <a href={href({verified:state.verified?'':'1'})} aria-current={state.verified?'true':undefined}>{m.verified}</a>
+          {profiles.map(sp => <a href={href({skin:state.skin===sp?'':sp})} aria-current={state.skin===sp?'true':undefined}>{d.profiles[sp]}</a>)}
+        </nav>
+        <select data-review-sort aria-label={l.sort}>
+          {Object.entries(l.sorts).map(([key, label]) => <option value={href({sort:key})} selected={state.sort===key}>{label}</option>)}
+        </select>
+      </div>
+      {!state.rows.length && <p>{d.filterNone}</p>}
+      {state.rows.map(row => {
+        const photos = photoKeys(row);
+        const sp = normalizeSkinProfile(String(row.skin_profile));
+        return <article data-review-card>
+          <header>
+            <strong>{String(row.author_name) || l.guest}</strong>
+            <span class="rv-badge">{Number(row.verified_purchase)===1 ? '✓ ' + m.verified : l.community}</span>
+            <time>{new Date(Number(row.created_at)).toLocaleDateString({az:'az-AZ',ru:'ru-RU',en:'en-GB'}[lang])}</time>
+          </header>
+          <div>
+            <span aria-label={String(row.rating) + '/5'} role="img"><Stars value={Number(row.rating)} size={17} /></span>
+            {sp && <small>{d.profiles[sp]}</small>}
+            {Boolean(row.variant_label) && <small>{String(row.variant_label)}</small>}
+          </div>
+          <p>{String(row.body)}</p>
+          {photos.length > 0 && <div class="rv-photos">{photos.map((key,i) =>
+            <button type="button" data-photo {...photoData(row)}>
+              <img src={'/media/' + key} width="96" height="96" loading="lazy" alt={l.photos + ' ' + (i+1)} />
+            </button>)}</div>}
+          {user ? <button type="button" class="rv-vote" data-vote={String(row.reference)} aria-pressed={Boolean(Number(row.voted))}>
+            {l.helpful} (<span data-vote-count>{Number(row.helpful_count)}</span>)
+          </button> : <a href={account} data-auth-open data-auth-reviews class="rv-vote">{l.helpful} ({Number(row.helpful_count)})</a>}
+        </article>;
+      })}
+      <div class="rv-pages">
+        {state.page > 0 && <a href={href({page:String(state.page-1)})}>← {l.prev}</a>}
+        {state.more && <a href={href({page:String(state.page+1)})}>{l.next} →</a>}
+      </div>
+    </>}
+    {user && !Number(own?.hidden) && <dialog id="review-modal" aria-labelledby="rv-heading">
+      <header><h3 id="rv-heading">{own ? l.edit : l.write}</h3><button type="button" data-rv-close aria-label={l.close}>×</button></header>
+      <form action="/api/reviews" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="product" value={id} />
+        <input type="hidden" name="rating" value={Number(own?.rating || 0)} />
+        <div class="rv-stars" role="radiogroup" aria-label={m.rating}>
+          {[1,2,3,4,5].map(n =>
+            <button type="button" role="radio" data-star={n} aria-checked={n===Number(own?.rating)}
+              aria-label={n + '/5 ' + l.levels[n]} tabindex={n===Number(own?.rating || 1)?0:-1}>
+              <Stars value={1} single size={32}/>
+            </button>)}
+        </div>
+        <output aria-live="polite">{l.levels[Number(own?.rating || 0)]}</output>
+        <label>{m.body}<textarea name="body" required minlength="3" maxlength="800" rows="3">{String(own?.body || '')}</textarea></label>
+        <fieldset><legend>{d.skinProfileLabel}</legend>
+          <div class="rv-filters">{SKIN_PROFILES.map(sp =>
+            <label><input type="radio" name="skin_profile" value={sp} checked={sp===String(own?.skin_profile ?? '')} /><span>{d.profiles[sp]}</span></label>)}</div>
+        </fieldset>
+        <label>{l.variant}<input name="variant" maxlength="60" value={String(own?.variant_label ?? '')} /></label>
+        <label>{l.author}<input name="author" maxlength="70" autocomplete="off" value={String(own?.author_name ?? '')} /></label>
+        <label class="rv-drop" data-drop>
+          {l.upload}<small>JPG / PNG / WebP · {l.limit}</small>
+          <input type="file" name="photos" multiple accept="image/jpeg,image/png,image/webp" />
+        </label>
+        <div data-previews>
+          {own && photoKeys(own).map(key => <div>
+            <input type="hidden" name="keep" value={key} />
+            <img width="96" height="96" src={'/media/' + key} alt={l.photos} />
+            <button type="button" aria-label={l.remove}>×</button>
+          </div>)}
+        </div>
+        <details><summary>{l.claim}</summary>
+          <label>{s.track.code}<input name="order" maxlength="10" placeholder="IRZ-123456" autocomplete="off" /></label>
+          <label>{s.track.phone4}<input name="phone4" inputmode="numeric" maxlength="4" autocomplete="off" /></label>
+        </details>
+        <small>{l.rule}</small>
+        <button type="submit" class="btn" data-publish>{own ? l.edit : m.publish}</button>
+      </form>
+    </dialog>}
+    <dialog id="review-lightbox" aria-label={l.photos}>
+      <header><h3>{l.photos}</h3><button type="button" data-rv-close aria-label={l.close}>×</button></header>
+      <img data-light-image alt={l.photos} />
+      <div class="rv-caption"><strong></strong><p></p></div>
+      <div class="rv-pages"><button type="button" data-prev>← {l.prev}</button><button type="button" data-next>{l.next} →</button></div>
+    </dialog>
+  </>}
+</section>
+<script>
+  import '../scripts/reviews-client';
+</script>

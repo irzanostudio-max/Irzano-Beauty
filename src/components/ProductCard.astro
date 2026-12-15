@@ -1,12 +1,17 @@
 ---
 import { CATEGORY_LABELS, localePath, t } from '../i18n/ui';
 import { coverImage, images } from '../lib/catalog';
+import { extractProductActives, extractProductGoals, productDeliverySpeed } from '../lib/facets';
 import { imageSrc } from '../lib/media';
 import { formatRange, priceRange } from '../lib/price';
 import { extractShortSpec, getCardAction, hasSingleConfirmedVariant } from '../lib/product-meta';
 import { buildSearchHaystack } from '../lib/search';
 import { shortName } from '../lib/text';
 import type { Lang, Product } from '../lib/types';
+import Stars from './Stars.astro';
+import { requestRatings } from '../lib/verified-rating';
+import { client, ensureReady } from '../db';
+import Heart from './Heart.astro';
 import Img from './Img.astro';
 
 interface Props {
@@ -14,9 +19,11 @@ interface Props {
   lang: Lang;
   sizes?: string;
   eager?: boolean;
+  rating?: { n: number; mean: number };
 }
 
 const { product, lang, sizes = '(max-width: 760px) 50vw, (max-width: 1100px) 33vw, 25vw', eager = false } = Astro.props;
+const rating = 'rating' in Astro.props ? Astro.props.rating : (await requestRatings(Astro.request,client,ensureReady)).get(product.id);
 const s = t(lang);
 const cover = coverImage(product);
 const range = priceRange(product);
@@ -26,8 +33,22 @@ const second = images(product)[1];
 const shortSpec = extractShortSpec(product, lang);
 const action = getCardAction(product);
 const singleVariant = hasSingleConfirmedVariant(product);
-const catLabels = Object.values(CATEGORY_LABELS[product.category] ?? {});
-const searchText = buildSearchHaystack(product, catLabels);
+const cardMetaCache = new WeakMap<Product, { searchText: string; goalsAttr: string; activesAttr: string }>();
+function getCardMeta(p: Product) {
+  let hit = cardMetaCache.get(p);
+  if (!hit) {
+    const catLabels = Object.values(CATEGORY_LABELS[p.category] ?? {});
+    hit = {
+      searchText: buildSearchHaystack(p, catLabels),
+      goalsAttr: extractProductGoals(p).join(','),
+      activesAttr: extractProductActives(p).join(','),
+    };
+    cardMetaCache.set(p, hit);
+  }
+  return hit;
+}
+
+const { searchText, goalsAttr, activesAttr } = getCardMeta(product);
 const productUrl = localePath(lang, `/product/${product.slug}`);
 
 const etaLabel = product.inStockBaku
@@ -37,6 +58,7 @@ const etaLabel = product.inStockBaku
     : product.cargoClass === 'perfume_aerosol_liquid'
       ? s.catalog.etaLiquid
       : s.catalog.etaEu;
+const deliveryAttr = productDeliverySpeed(product);
 ---
 <article
   class="card"
@@ -47,13 +69,19 @@ const etaLabel = product.inStockBaku
   data-brand={product.brandSlug}
   data-baku={product.inStockBaku ? '1' : '0'}
   data-price={range ? String(range.min) : ''}
+  data-goals={goalsAttr}
+  data-actives={activesAttr}
+  data-delivery={deliveryAttr}
+  data-rating={rating && rating.n > 0 ? String(rating.mean) : ''}
+  data-rating-count={rating && rating.n > 0 ? String(rating.n) : ''}
   data-date={product.postedAt}
   data-search={searchText}
 >
+  <Heart lang={lang} id={product.id} />
   <div class="pic card__pic">
     {cover && <Img image={cover} alt={`${product.brand}: ${name}`} sizes={sizes} eager={eager} placeholder={false} />}
     {second && (
-      <img class="card__alt" alt="" aria-hidden="true" data-src={imageSrc(second, 640)} width={second.w} height={second.h} decoding="async" />
+      <img class="card__alt" alt="" aria-hidden="true" data-src={imageSrc(second, 640)} width={second.w} height={second.h} loading="lazy" decoding="async" />
     )}
     {product.inStockBaku && <span class="card__baku">{s.product.inBaku}</span>}
   </div>
@@ -66,6 +94,9 @@ const etaLabel = product.inStockBaku
       {price ? <p class="card__price num">{price}</p> : <p class="card__price card__price--ask">{s.product.priceOnRequest}</p>}
     </div>
     <p class="card__origin">{etaLabel}</p>
+    {rating && rating.n > 0 && (
+      <p class="card__rating num"><Stars value={1} single /> {rating.mean.toFixed(1)} ({rating.n})</p>
+    )}
   </div>
 
   <div class="card__foot">

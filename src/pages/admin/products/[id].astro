@@ -1,7 +1,10 @@
 ---
+import { feedback as adminText } from '../../../i18n/feedback';
+import { unpublishProduct } from '../../../lib/product-write';
 import AdminShell from '../../../components/admin/AdminShell.astro';
 import ProductForm from '../../../components/admin/ProductForm.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { listProductAlerts, markProductAlertsNotified } from '../../../lib/alerts-repo';
 import { imageSrc } from '../../../lib/media';
 import { listProductMedia, toImageMedia } from '../../../lib/media-repo';
 import { canAccess } from '../../../lib/auth';
@@ -16,21 +19,37 @@ if (!user) return Astro.redirect('/admin/login');
 if (!canAccess(user.role, 'products')) return new Response('Forbidden', { status: 403 });
 
 const canEditCost = canAccess(user.role, 'costs');
+const isOwner = user.role === 'owner';
 
 const id = Astro.params.id!;
 let row = await getProductRow(id);
 if (!row) return Astro.redirect('/admin/products');
 
-const media = (await listProductMedia(id))
-  .map((m) => ({ id: m.id, image: toImageMedia(m) }))
-  .filter((m): m is { id: string; image: NonNullable<ReturnType<typeof toImageMedia>> } => m.image !== null);
+const [media, alerts] = await Promise.all([
+  listProductMedia(id).then((list) =>
+    list
+      .map((m) => ({ id: m.id, image: toImageMedia(m) }))
+      .filter((m): m is { id: string; image: NonNullable<ReturnType<typeof toImageMedia>> } => m.image !== null),
+  ),
+  isOwner ? listProductAlerts(id).catch(() => []) : Promise.resolve([]),
+]);
+const activeAlerts = alerts.filter((a) => a.status === 'active');
 
 let errors: Record<string, string> = {};
 let saved = Astro.url.searchParams.get('saved') === '1';
+const alertsNotified = Astro.url.searchParams.get('alerts') === 'notified';
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   const get = (k: string) => String(form.get(k) ?? '');
+  if (get('action') === 'mark_alerts_notified') {
+    if (!isOwner) return new Response('Forbidden', { status: 403 });
+    await markProductAlertsNotified(id);
+    return Astro.redirect(`/admin/products/${encodeURIComponent(id)}?alerts=notified`, 303);
+  }
+  if (get('action') === 'unpublish' && user.role==='owner' && await unpublishProduct(id)) {
+    return Astro.redirect('/admin/products/'+encodeURIComponent(id)+'?archived=1',303);
+  }
   if (get('action') === 'save_copy') {
     const splitCsv = (raw: string) =>
       raw
@@ -109,6 +128,12 @@ const copy = {
     <h1 class="admin__title">{row.officialName}</h1>
     <p class="admin__lead">{row.brandKey} · {row.source === 'partner' ? 'partnyor məhsulu' : 'vault məhsulu'} · {row.status === 'published' ? 'dərc olunub' : 'qaralama'}</p>
     {saved && <p class="saved" role="status">Yadda saxlanıldı.</p>}
+    {alertsNotified && <p class="saved" role="status">Aktiv bildirişlər göndərildi kimi işarələndi.</p>}
+    {row.status==='draft' && Astro.url.searchParams.has('archived') && <p role="status" class="saved">{adminText('archived','az')}</p>}
+    {user.role==='owner' && row.status==='published' && <details>
+      <summary>{adminText('archive','az')}</summary>
+      <form method="post"><button class="btn" name="action" value="unpublish">{adminText('archive','az')}</button></form>
+    </details>}
     <ProductForm action={`/admin/products/${id}`} values={values} errors={errors} submitLabel="Yadda saxla" canEditCost={canEditCost} />
 
     <section class="media" data-product-id={id}>
@@ -171,10 +196,58 @@ const copy = {
         </div>
       </form>
     </section>
+
+    {isOwner && (
+      <section class="media">
+        <h2 class="media__title">Qiymət / Stok Bildiriş Abunələri ({activeAlerts.length} aktiv)</h2>
+        <p class="media__lead">Qiymət və ya Bakı stoku yeniləndikdən sonra gözləyən abunəçilərə xəbər verib statusu yeniləyin.</p>
+        {alerts.length === 0 ? (
+          <p class="notice">Bu məhsul üzrə hələ bildiriş abunəliyi yoxdur.</p>
+        ) : (
+          <>
+            {activeAlerts.length > 0 && (
+              <form method="POST" style="margin-bottom: 14px;">
+                <input type="hidden" name="action" value="mark_alerts_notified" />
+                <button type="submit" class="btn">Aktiv abunələri “Bildirildi” işarələ ({activeAlerts.length})</button>
+              </form>
+            )}
+            <div class="tablewrap">
+              <table class="dtable">
+                <thead><tr><th>Növ</th><th>Kanal</th><th>Əlaqə</th><th>Status</th><th>Əməliyyat</th></tr></thead>
+                <tbody>
+                  {alerts.map((a) => {
+                    const digits = a.contactValue.replace(/\D/g, '');
+                    const alertMsg = encodeURIComponent(`Salam! İzlədiyiniz "${row.officialName}" məhsulu artıq mövcuddur / qiyməti yeniləndi.`);
+                    const contactHref = a.contactChannel === 'whatsapp' && digits
+                      ? `https://wa.me/${digits}?text=${alertMsg}`
+                      : `mailto:${encodeURIComponent(a.contactValue)}?subject=${encodeURIComponent(row.officialName)}&body=${alertMsg}`;
+                    return (
+                      <tr>
+                        <td>{a.alertType}</td>
+                        <td>{a.contactChannel}</td>
+                        <td class="num">{a.contactValue}</td>
+                        <td><span class={`tag tag--${a.status === 'active' ? 'draft' : 'published'}`}>{a.status}</span></td>
+                        <td>
+                          {a.status === 'active' ? (
+                            <a class="btn btn--ghost" href={contactHref} target="_blank" rel="noopener">Xəbər ver →</a>
+                          ) : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </section>
+    )}
   </AdminShell>
 </AdminLayout>
 
 <script>
+  import { flash, toast } from '../../../scripts/toast';
+  import { feedback } from '../../../i18n/feedback';
   const section = document.querySelector<HTMLElement>('.media');
   if (section) {
     const productId = section.dataset.productId!;
@@ -191,9 +264,9 @@ const copy = {
         const res = await fetch('/api/admin/upload', { method: 'POST', body });
         const out = await res.json();
         if (!res.ok || !out.success) throw new Error(out.error || 'yükləmə alınmadı');
-        location.reload();
+        flash('uploaded'); location.reload();
       } catch (err) {
-        status.textContent = err instanceof Error ? err.message : 'xəta';
+        status.textContent = feedback('failed'); toast(status.textContent, {type:'error'});
         input.value = '';
       }
     });
@@ -209,9 +282,9 @@ const copy = {
         });
         const out = await res.json();
         if (!res.ok || !out.success) throw new Error(out.error || 'silinmədi');
-        location.reload();
+        flash('removed'); location.reload();
       } catch (err) {
-        status.textContent = err instanceof Error ? err.message : 'xəta';
+        status.textContent = feedback('failed'); toast(status.textContent, {type:'error'});
         btn.disabled = false;
       }
     });

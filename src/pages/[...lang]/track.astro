@@ -1,5 +1,9 @@
 ---
+import CustomsNotice from '../../components/CustomsNotice.astro';
 import '../../styles/pages.css';
+import { guestTracking, orderCode } from '../../lib/tracking-input';
+import { actions } from '../../i18n/actions';
+import { discovery } from '../../i18n/discovery';
 import Base from '../../layouts/Base.astro';
 import { t } from '../../i18n/ui';
 import { SHIPMENT_STATUSES } from '../../lib/checkout';
@@ -12,11 +16,19 @@ export const prerender = false;
 const lang = resolveLang(Astro.params.lang);
 if (!lang) return new Response('Not found', { status: 404 });
 
+import { customer } from '../../lib/customer';
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+const user = await customer(Astro.cookies);
 const s = t(lang);
-const code = (Astro.url.searchParams.get('code') ?? '').trim().toUpperCase();
-const phone4 = (Astro.url.searchParams.get('phone4') ?? '').replace(/\D/g, '').slice(-4);
-const searched = Boolean(code || phone4);
-const order: TrackedOrderView | null = searched && code && phone4.length === 4 ? await trackOrder(code, phone4) : null;
+const isLookup = Astro.request.method === 'POST';
+const formData = isLookup ? await Astro.request.formData().catch(() => null) : null;
+const parsed = guestTracking.safeParse(formData ? Object.fromEntries(formData) : null);
+const code = isLookup ? parsed.data?.code ?? '' : orderCode.safeParse(Astro.url.searchParams.get('code')).data ?? '';
+const searched = isLookup || Boolean(user && code);
+const order: TrackedOrderView | null = searched && code ? await trackOrder(code, parsed.data?.phone4 ?? '', user?.id) : null;
+const copy = actions(lang);
+const d = discovery(lang);
 
 const statusOrder = [...SHIPMENT_STATUSES];
 const statusLabel = (key: string) => (s.track.statuses as Record<string, string>)[key] ?? key;
@@ -43,23 +55,24 @@ const orderSummary = order
   : null;
 ---
 <Base lang={lang} title={s.track.title} description={s.track.lead}>
-  <section class="track wrap" aria-labelledby="track-title">
+  <section data-track-result={searched ? (order ? copy.checked : s.track.notFound) : undefined} data-failed={searched && !order ? '1' : undefined} class="track wrap"  aria-labelledby="track-title">
     <header class="page-head page-head--compact">
       <h1 id="track-title">{s.track.title}</h1>
       <p>{s.track.lead}</p>
     </header>
+    <CustomsNotice lang={lang} />
 
-    <form class="track__search" method="GET">
+    {(!order || !user) && <form class="track__search" method="post" action={Astro.url.pathname}>
       <label class="field">
         <span class="field__label">{s.track.code}</span>
         <input type="text" name="code" value={code} required placeholder="IRZ-123456" style="text-transform:uppercase" />
       </label>
       <label class="field">
         <span class="field__label">{s.track.phone4}</span>
-        <input type="text" name="phone4" value={phone4} required maxlength="4" pattern="\d{4}" inputmode="numeric" placeholder="0599" />
+        <input type="text" name="phone4" autocomplete="off" required maxlength="4" pattern="\d{4}" inputmode="numeric" placeholder="0599" />
       </label>
       <button type="submit" class="btn">{s.track.submit}</button>
-    </form>
+    </form>}
 
     {searched && !order && (
       <p class="checkout__err" role="alert">{s.track.notFound}</p>
@@ -68,7 +81,7 @@ const orderSummary = order
     {order && orderSummary && (
       <div class="track__card">
         <dl class="track__meta">
-          <div><dt>{s.track.code}</dt><dd class="num">{order.code}</dd></div>
+          <div><dt>{s.track.code}</dt><dd class="num">{order.code} <button type="button" class="btn btn--outline btn--small" data-copy-code={order.code}>{copy.copy}</button></dd></div>
           <div><dt>{s.track.customer}</dt><dd>{order.customerName}</dd></div>
           {order.maskedFin && <div><dt>{s.track.fin}</dt><dd class="num">{order.maskedFin}</dd></div>}
           <div>
@@ -99,6 +112,11 @@ const orderSummary = order
                 );
               })}
             </ul>
+            <div>
+              <button type="button" class="btn btn--outline btn--small" data-reorder-ids={order.items.map((it) => it.productId).join(',')}>
+                {d.reorder.button}
+              </button>
+            </div>
           </section>
         )}
 
@@ -116,7 +134,8 @@ const orderSummary = order
                 {hint && <p class="shipment__status-hint">{hint}</p>}
                 <div class="shipment__facts">
                   <span>{s.track.cargo}: <strong>{shp.cargoCompany || '—'}</strong></span>
-                  <span>{s.track.trackingId}: <strong class="num">{shp.cargoTrackingId || '—'}</strong></span>
+                  <span>{s.track.trackingId}: <strong class="num">{shp.cargoTrackingId || '—'}</strong>
+                    {shp.cargoTrackingId && <button type="button" class="btn btn--outline btn--small" data-copy-code={shp.cargoTrackingId} data-tracking>{copy.copy}</button>}</span>
                   {shp.cargoFeeAzn > 0 && <span>{s.track.cargoFee}: <strong class="num">{formatAzn(shp.cargoFeeAzn)}</strong></span>}
                 </div>
                 {shp.status === 'customs_ready' && (

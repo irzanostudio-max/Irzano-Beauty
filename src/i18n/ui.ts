@@ -1,3 +1,4 @@
+import { CATEGORY_LABELS as SHARED_CATEGORY_LABELS } from '../lib/category-labels.mjs';
 import { pluralRu as plural } from '../lib/plural';
 import type { Lang } from '../lib/types';
 
@@ -176,7 +177,7 @@ const az = {
     variants: 'Variant / Çalar seçin',
     add: 'Səbətə əlavə et',
     addWithPriceTBD: 'Səbətə əlavə et (qiymət dəqiqləşdiriləcək)',
-    added: 'Əlavə olundu',
+    added: 'Əlavə edildi',
     ask: 'WhatsApp-da soruşun',
     askMessage: (name: string) => `Salam! Bu məhsul haqqında soruşmaq istəyirəm: ${name}`,
     summary: 'Haqqında',
@@ -197,6 +198,7 @@ const az = {
     deliveryLiquid: 'Almaniya anbarımızdan ayda 1 dəfə xüsusi maye reysi ilə göndərilir (15–30 gün).',
     deliveryEu: 'Avropadan alınıb Almaniya karqo anbarımızla Bakıya gətirilir (5–10 iş günü).',
     cargoFreeShort: 'Bakı anbarında · Karqo: 0 ₼',
+    deliveryBy: 'Təxmini çatma',
     cargoSeparateShort: 'Karqo təhvildə çəkiyə görə ayrıca ödənilir',
     customsNote: 'Karqo daşınma haqqı Bakı təhvilində çəkiyə görə ödənilir. Aylıq 300 USD limiti daxilində Smart Customs (SİMA / ASAN İmza) ilə bəyan edilir.',
     cargoEst: (lo: number, hi: number) => `Təxmini karqo haqqı: ~${lo}–${hi} ₼ (təhvildə çəkiyə görə ayrıca).`,
@@ -566,6 +568,7 @@ const ru: Strings = {
     deliveryLiquid: 'Отправляется со склада в Германии спецрейсом для жидкостей 1 раз в месяц (15–30 дней).',
     deliveryEu: 'Покупается в Европе и доставляется через наш склад в Германии (5–10 рабочих дней).',
     cargoFreeShort: 'В Баку · Карго: 0 ₼',
+    deliveryBy: 'Ориентировочно у вас',
     cargoSeparateShort: 'Карго оплачивается отдельно при получении',
     customsNote: 'Доставка карго оплачивается при получении по весу. Лимит беспошлинного ввоза — 300 USD/мес (Smart Customs + SİMA/ASAN İmza).',
     cargoEst: (lo, hi) => `Ориентировочная доставка карго: ~${lo}–${hi} ₼ (при получении по весу).`,
@@ -933,6 +936,7 @@ const en: Strings = {
     deliveryLiquid: 'Shipped from our Germany warehouse via the monthly liquid flight (15–30 days).',
     deliveryEu: 'Sourced in Europe and shipped via our Germany warehouse (5–10 business days).',
     cargoFreeShort: 'In Baku · Cargo: 0 ₼',
+    deliveryBy: 'Arrives approx.',
     cargoSeparateShort: 'Cargo paid separately on pickup',
     customsNote: 'Cargo weight fee is paid at pickup in Baku. Monthly 300 USD duty-free limit applies (Smart Customs + SİMA/ASAN İmza).',
     cargoEst: (lo, hi) => `Est. cargo weight fee: ~${lo}–${hi} ₼ (paid separately at Baku pickup).`,
@@ -1129,15 +1133,13 @@ export function t(lang: Lang): Strings {
 
 type Labels = Readonly<Record<string, Readonly<Record<Lang, string>>>>;
 
-export const CATEGORY_LABELS: Labels = {
-  '01_Skincare_Deri_Baximi': { az: 'Dəri baxımı', ru: 'Уход за кожей', en: 'Skincare' },
-  '02_Makeup_Dekorativ_Kosmetika': { az: 'Makiyaj', ru: 'Макияж', en: 'Makeup' },
-  '03_Hair_Care_Sac_Baximi': { az: 'Saç baxımı', ru: 'Уход за волосами', en: 'Hair care' },
-  '04_Fragrance_and_Body': { az: 'Ətir və bədən', ru: 'Парфюм и тело', en: 'Fragrance and body' },
-  '05_Supplements_Qida_Elaveleri': { az: 'Qida əlavələri', ru: 'БАДы и витамины', en: 'Supplements' },
-  '06_Kids_LEGO_and_Accessories': { az: 'Uşaqlar üçün', ru: 'Детям', en: 'For children' },
-  '07_Skincare_and_Health_Guides': { az: 'Bələdçilər', ru: 'Гиды', en: 'Guides' },
-};
+/**
+ * Re-exported, not redeclared. These labels are also folded into a product's search haystack, and
+ * the seed script that writes that haystack is plain ESM and cannot import this file — so the
+ * dictionary itself lives in `src/lib/category-labels.mjs`. Keeping a second copy here would mean
+ * editing one Russian label quietly stopped that word from finding products.
+ */
+export const CATEGORY_LABELS: Labels = SHARED_CATEGORY_LABELS;
 
 export const SUBCATEGORY_LABELS: Labels = {
   Serums_and_Treatments: { az: 'Serumlar', ru: 'Сыворотки', en: 'Serums and treatments' },

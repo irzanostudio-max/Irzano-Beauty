@@ -1,6 +1,7 @@
 ---
 import AdminShell from '../../../components/admin/AdminShell.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { activeAlertCountsByProduct } from '../../../lib/alerts-repo';
 import { categoryLabel } from '../../../lib/catalog';
 import { formatRange, priceRange } from '../../../lib/price';
 import { adminListProducts } from '../../../lib/product-repo';
@@ -10,7 +11,10 @@ export const prerender = false;
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/admin/login');
 
-const rows = await adminListProducts();
+const [rows, alertCounts] = await Promise.all([
+  adminListProducts(),
+  activeAlertCountsByProduct().catch(() => new Map<string, number>()),
+]);
 const isOwner = user.role === 'owner';
 
 const CARGO: Record<string, string> = {
@@ -40,13 +44,14 @@ const drafts = rows.length - published;
       <table class="dtable">
         <thead>
           <tr>
-            <th>Ad</th><th>Kateqoriya</th><th>Qiymət</th><th>Çatdırılma</th><th>Cargo</th><th>Status</th>
+            <th>Ad</th><th>Kateqoriya</th><th>Qiymət</th><th>Çatdırılma</th><th>Cargo</th><th>Status</th><th>Bildiriş</th>
             {isOwner && <th class="dtable__num">Maya (EUR)</th>}
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => {
             const price = formatRange(priceRange({ priceMin: r.priceMin, priceMax: r.priceMax }));
+            const alertCount = alertCounts.get(r.id) ?? 0;
             return (
               <tr>
                 <td>
@@ -58,6 +63,7 @@ const drafts = rows.length - published;
                 <td>{FULFILLMENT[r.fulfillmentMode] ?? r.fulfillmentMode}{r.fulfillmentMode === 'baku_stock' ? ` (${r.bakuStockQty})` : ''}</td>
                 <td>{CARGO[r.cargoClass] ?? r.cargoClass}</td>
                 <td><span class={`tag tag--${r.status}`}>{r.status === 'published' ? 'Dərc' : 'Qaralama'}</span></td>
+                <td class="num">{alertCount > 0 ? <span class="badge">{alertCount} gözləyir</span> : '—'}</td>
                 {isOwner && <td class="num dtable__num">{r.costEur ?? '—'}</td>}
               </tr>
             );

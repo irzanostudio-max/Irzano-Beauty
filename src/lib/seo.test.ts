@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { breadcrumbJsonLd, faqPageJsonLd, productJsonLd, type JsonLdProductInput } from './seo';
+import { breadcrumbJsonLd, faqPageJsonLd, productJsonLd, safeJsonScript, type JsonLdProductInput } from './seo';
 
 const base: JsonLdProductInput = {
   id: 'DfQPN-3jZCm',
@@ -24,12 +24,19 @@ describe('productJsonLd', () => {
       price: '125',
       priceCurrency: 'AZN',
       url: 'https://irzano.example/product/ysl-palette',
+      availability: 'https://schema.org/PreOrder',
     });
   });
 
   test('describes a price range as an aggregate offer', () => {
     const ld = productJsonLd({ ...base, priceMin: 105, priceMax: 110 }, '');
-    expect(ld.offers).toEqual({ '@type': 'AggregateOffer', lowPrice: '105', highPrice: '110', priceCurrency: 'AZN' });
+    expect(ld.offers).toEqual({
+      '@type': 'AggregateOffer',
+      lowPrice: '105',
+      highPrice: '110',
+      priceCurrency: 'AZN',
+      availability: 'https://schema.org/PreOrder',
+    });
   });
 
   test('never invents an offer for a product without a verified price', () => {
@@ -37,9 +44,9 @@ describe('productJsonLd', () => {
     expect(ld.offers).toBeUndefined();
   });
 
-  test('marks availability only when the vault says the product is in Baku', () => {
+  test('marks InStock only when the vault says the product is in Baku, else PreOrder', () => {
     expect(productJsonLd({ ...base, inStockBaku: true }, '').offers).toMatchObject({ availability: 'https://schema.org/InStock' });
-    expect(productJsonLd(base, '').offers).not.toHaveProperty('availability');
+    expect(productJsonLd(base, '').offers).toMatchObject({ availability: 'https://schema.org/PreOrder' });
   });
 
   test('keeps paths relative when the site address is unknown', () => {
@@ -82,5 +89,13 @@ describe('extended PreOrder shipping & FAQ JSON-LD', () => {
     expect(faq.mainEntity).toEqual([
       { '@type': 'Question', name: 'Q1?', acceptedAnswer: { '@type': 'Answer', text: 'A1.' } },
     ]);
+  });
+
+  test('safeJsonScript escapes script-breaking characters and round-trips cleanly', () => {
+    const raw = safeJsonScript({ note: '</script><img src=x&y>' });
+    expect(raw).not.toContain('<');
+    expect(raw).not.toContain('>');
+    expect(raw).not.toContain('&');
+    expect(JSON.parse(raw)).toEqual({ note: '</script><img src=x&y>' });
   });
 });

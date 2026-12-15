@@ -11,6 +11,11 @@ export interface BasketLine {
   readonly note: string;
   readonly unitPriceMin?: number | null;
   readonly unitPriceMax?: number | null;
+  readonly selected?: boolean;
+}
+
+export function isLineSelected(line: Pick<BasketLine, 'selected'>): boolean {
+  return line.selected !== false;
 }
 
 /** What the basket needs to know about a product. */
@@ -59,6 +64,19 @@ export function removeLineByKey(lines: readonly BasketLine[], key: string): Bask
   return lines.filter((line) => lineKey(line.id, line.note) !== key);
 }
 
+/**
+ * Undo restores one removed line against the current basket. Keep newer edits,
+ * including a fresh price if the same variant was added again in the meantime.
+ */
+export function restoreLine(lines: readonly BasketLine[], removed: BasketLine, index: number): BasketLine[] {
+  const key = lineKey(removed.id, removed.note);
+  const current = lines.find(l => lineKey(l.id, l.note) === key);
+  if (current) return setQtyByKey(lines, key, current.qty + removed.qty);
+  const next = [...lines];
+  next.splice(Math.max(0, index), 0, removed);
+  return next;
+}
+
 export function addLine(
   lines: readonly BasketLine[],
   id: string,
@@ -84,6 +102,7 @@ export function addLine(
       ? {
           ...line,
           qty: next,
+          ...(line.selected === false ? { selected: true } : {}),
           ...(unitPrice ? { unitPriceMin: unitPrice.min, unitPriceMax: unitPrice.max } : {}),
         }
       : line,
@@ -128,7 +147,7 @@ export function sanitizeLines(raw: unknown, knownIds: ReadonlySet<string>): Bask
 
   for (const entry of raw) {
     if (typeof entry !== 'object' || entry === null) continue;
-    const { id, qty, note, unitPriceMin, unitPriceMax } = entry as Record<string, unknown>;
+    const { id, qty, note, unitPriceMin, unitPriceMax, selected } = entry as Record<string, unknown>;
     if (typeof id !== 'string' || !knownIds.has(id)) continue;
     const safeQty = typeof qty === 'number' && Number.isFinite(qty) ? Math.max(1, clampQty(qty)) : 1;
     const safeNote = typeof note === 'string' ? cleanNote(note) : '';
@@ -141,8 +160,13 @@ export function sanitizeLines(raw: unknown, knownIds: ReadonlySet<string>): Bask
     }
     const min = typeof unitPriceMin === 'number' && Number.isFinite(unitPriceMin) && unitPriceMin > 0 ? unitPriceMin : null;
     const max = typeof unitPriceMax === 'number' && Number.isFinite(unitPriceMax) && unitPriceMax > 0 ? unitPriceMax : min;
-    const nextLine: BasketLine =
-      min !== null ? { id, qty: safeQty, note: safeNote, unitPriceMin: min, unitPriceMax: max } : { id, qty: safeQty, note: safeNote };
+    const nextLine: BasketLine = {
+      id,
+      qty: safeQty,
+      note: safeNote,
+      ...(min !== null ? { unitPriceMin: min, unitPriceMax: max } : {}),
+      ...(selected === false ? { selected: false } : {}),
+    };
     byKey.set(key, lines.length);
     lines.push(nextLine);
   }
@@ -246,6 +270,99 @@ export function buildOrderMessage(lines: readonly BasketLine[], lookup: ItemLook
   });
   const body = known.flatMap(({ line, item }, i) => [...describeLine(line, item, i, s, baseUrl), '']);
   return [s.greeting, '', ...body, ...describeTotals(basketTotals(lines, lookup), s)].join('\n');
+}
+
+export function toggleLineSelected(lines: readonly BasketLine[], key: string): BasketLine[] {
+  return lines.map((line) => {
+    if (lineKey(line.id, line.note) !== key) return line;
+    if (isLineSelected(line)) return { ...line, selected: false };
+    const { selected: _s, ...rest } = line;
+    return rest;
+  });
+}
+
+export function setAllSelected(lines: readonly BasketLine[], selected: boolean): BasketLine[] {
+  return lines.map((line) => {
+    if (selected) {
+      const { selected: _s, ...rest } = line;
+      return rest;
+    }
+    return { ...line, selected: false };
+  });
+}
+
+export function selectWithinCustomsLimit(
+  lines: readonly BasketLine[],
+  lookup: (id: string) => { priceMin: number | null; priceMax: number | null; inStockBaku?: boolean; fulfillmentMode?: string } | undefined,
+  usdAzn = 1.7,
+  limitUsd = 300,
+): { lines: BasketLine[]; uncheckedCount: number } {
+  const safeRate = usdAzn > 0 ? usdAzn : 1.7;
+  const maxAzn = limitUsd * safeRate;
+  let runningAzn = 0;
+  let uncheckedCount = 0;
+
+  const next = lines.map((line) => {
+    if (!isLineSelected(line)) return line;
+    const item = lookup(line.id);
+    if (!item) return line;
+    const isBaku = item.inStockBaku || item.fulfillmentMode === 'baku_stock';
+    if (isBaku) return line;
+
+    const range = linePriceRange(line, item);
+    const lineMaxAzn = (range?.max ?? 0) * line.qty;
+    if (runningAzn + lineMaxAzn <= maxAzn) {
+      runningAzn += lineMaxAzn;
+      return line;
+    }
+    uncheckedCount += 1;
+    return { ...line, selected: false };
+  });
+
+  return { lines: next, uncheckedCount };
+}
+
+export interface WeightHeadroomItem {
+  readonly id: string;
+  readonly brand: string;
+  readonly name: string;
+  readonly slug: string;
+  readonly priceMin: number | null;
+  readonly priceMax: number | null;
+  readonly weightGrams: number;
+  readonly thumb: string | null;
+  readonly inStockBaku?: boolean;
+  readonly fulfillmentMode?: string;
+  readonly sourceCountry?: string;
+  readonly cargoClass?: string;
+}
+
+export function findWeightHeadroomSuggestions<T extends WeightHeadroomItem>(
+  euDryTotalGrams: number,
+  catalog: readonly T[],
+  excludeIds: ReadonlySet<string>,
+  limit = 3,
+): { freeGrams: number; items: T[] } {
+  if (euDryTotalGrams <= 0 || euDryTotalGrams >= 250) {
+    return { freeGrams: 0, items: [] };
+  }
+  const freeGrams = 250 - euDryTotalGrams;
+  const items = catalog
+    .filter(
+      (p) =>
+        !excludeIds.has(p.id) &&
+        !p.inStockBaku &&
+        p.fulfillmentMode !== 'baku_stock' &&
+        p.sourceCountry !== 'GB' &&
+        p.cargoClass !== 'perfume_aerosol_liquid' &&
+        p.priceMin !== null &&
+        p.priceMin > 0 &&
+        p.weightGrams > 0 &&
+        p.weightGrams <= freeGrams,
+    )
+    .sort((a, b) => (a.priceMin ?? 0) - (b.priceMin ?? 0))
+    .slice(0, limit);
+  return { freeGrams, items };
 }
 
 export function whatsappLink(phone: string, message: string): string {

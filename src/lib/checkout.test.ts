@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  assertValidWarehouseRouting,
   buildOrderPlan,
   checkoutInputSchema,
   classifyParcel,
   estimateCargoFeeAzn,
+  estimateDeliveryWindow,
   normalizeAzPhone,
   normalizeFinCode,
   type OrderableProduct,
@@ -79,6 +81,14 @@ describe('classifyParcel', () => {
     expect(classifyParcel(euDryItem)).toMatchObject({ parcelType: 'eu_dry', warehouse: 'DE' });
     expect(classifyParcel(euLiquidItem)).toMatchObject({ parcelType: 'eu_liquid', warehouse: 'DE' });
     expect(classifyParcel(ukDryItem)).toMatchObject({ parcelType: 'uk_dry', warehouse: 'UK' });
+  });
+
+  it('hard-blocks GB and NO items from routing to DE warehouse (Zoll guard)', () => {
+    expect(() => assertValidWarehouseRouting('GB', 'DE')).toThrow('zoll_routing_forbidden');
+    expect(() => assertValidWarehouseRouting('NO', 'DE')).toThrow('zoll_routing_forbidden');
+    expect(() => assertValidWarehouseRouting('GB', 'UK')).not.toThrow();
+    expect(() => assertValidWarehouseRouting('NO', 'BAKU')).not.toThrow();
+    expect(() => classifyParcel({ ...euDryItem, sourceCountry: 'NO' })).toThrow('zoll_routing_forbidden');
   });
 });
 
@@ -174,5 +184,43 @@ describe('estimateCargoFeeAzn & finDeferred schema', () => {
     });
     expect(parsed.success).toBe(true);
     if (parsed.success) expect(parsed.data.finDeferred).toBe(true);
+  });
+});
+
+describe('estimateDeliveryWindow', () => {
+  // Monday, 14 December 2026 — a deterministic anchor for every case below.
+  const monday = new Date(2026, 11, 14);
+
+  it('skips weekends for baku_stock business days and formats a same-month range', () => {
+    const win = estimateDeliveryWindow('baku_stock', monday, 'az');
+    // +1 business day → Tue 15 Dec, +2 → Wed 16 Dec.
+    expect(win.start).toEqual(new Date(2026, 11, 15));
+    expect(win.end).toEqual(new Date(2026, 11, 16));
+    expect(win.label).toBe('15–16 dekabr');
+  });
+
+  it('counts eu_dry business days across a weekend', () => {
+    const win = estimateDeliveryWindow('eu_dry', monday, 'az');
+    // +5 business days → Mon 21 Dec, +10 → Mon 28 Dec (two weekends skipped).
+    expect(win.start).toEqual(new Date(2026, 11, 21));
+    expect(win.end).toEqual(new Date(2026, 11, 28));
+    expect(win.label).toBe('21–28 dekabr');
+  });
+
+  it('uses calendar days for liquid parcels and formats a cross-month range', () => {
+    const win = estimateDeliveryWindow('eu_liquid', monday, 'az');
+    // +15 calendar days → 29 Dec, +30 → 13 Jan.
+    expect(win.start).toEqual(new Date(2026, 11, 29));
+    expect(win.end).toEqual(new Date(2027, 0, 13));
+    expect(win.label).toBe('29 dekabr – 13 yanvar');
+  });
+
+  it('localizes month names for ru and en', () => {
+    expect(estimateDeliveryWindow('baku_stock', monday, 'ru').label).toBe('15–16 декабря');
+    expect(estimateDeliveryWindow('baku_stock', monday, 'en').label).toBe('Dec 15–16');
+  });
+
+  it('formats cross-month ranges for en with both month names', () => {
+    expect(estimateDeliveryWindow('eu_liquid', monday, 'en').label).toBe('Dec 29 – Jan 13');
   });
 });

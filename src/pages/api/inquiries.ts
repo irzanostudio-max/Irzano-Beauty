@@ -41,6 +41,6 @@ export const POST: APIRoute = async ({ request }) => {
     return json({ success: true, data: inquiry }, 201);
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'inquiry_failed';
-    return json({ success: false, error: msg }, msg === 'invalid_phone' ? 400 : 500);
+    return json({ success: false, error: msg === 'invalid_phone' ? msg : 'inquiry_failed' }, msg === 'invalid_phone' ? 400 : 500);
   }
 };

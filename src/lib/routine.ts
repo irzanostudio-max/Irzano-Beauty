@@ -122,3 +122,121 @@ export function buildClinicalRoutine(
     underCustomsLimit: totalUsd <= limitUsd,
   };
 }
+
+export interface ComplementaryPairing {
+  readonly product: Product;
+  readonly reasonKey: 'spf' | 'barrier' | 'cleanser' | 'serum' | 'moisturizer' | 'supplement' | 'hair';
+}
+
+function isRetinoid(p: Product): boolean {
+  const hay = `${p.name} ${p.officialName} ${p.keyActives.join(' ')}`.toLowerCase();
+  return /(retinol|retinal|retinoid)/.test(hay);
+}
+
+function isSpf(p: Product): boolean {
+  const hay = `${p.subcategory} ${p.name} ${p.officialName} ${p.keyActives.join(' ')}`.toLowerCase();
+  return /(spf|sun|gunes|günəş|uv)/.test(hay);
+}
+
+function isBarrierCream(p: Product): boolean {
+  const hay = `${p.subcategory} ${p.name} ${p.keyActives.join(' ')} ${p.summary.az}`.toLowerCase();
+  return /(ceramid|seramid|barrier|baryer|panthenol|b5|hyaluron|cream|krem|moistur)/.test(hay);
+}
+
+/**
+ * Deterministic clinical cross-sell pairings for a PDP ("Rutini tamamla").
+ * Excludes unpriced items, out-of-stock Baku items, and conflicting duplicate actives (e.g. retinol + retinol).
+ */
+export function buildComplementaryPairings(
+  target: Product,
+  catalog: readonly Product[],
+  limit = 3,
+): readonly ComplementaryPairing[] {
+  const targetIsRetinoid = isRetinoid(target);
+  const targetIsSpf = isSpf(target);
+  const targetSub = `${target.subcategory} ${target.name}`.toLowerCase();
+
+  const pool = catalog.filter(
+    (p) =>
+      p.id !== target.id &&
+      p.type === 'product' &&
+      p.priceMin !== null &&
+      p.priceMin > 0 &&
+      p.media.some((m) => m.kind === 'image') &&
+      !(p.fulfillmentMode === 'baku_stock' && !p.inStockBaku) &&
+      !(targetIsRetinoid && isRetinoid(p)),
+  );
+
+  const picked: ComplementaryPairing[] = [];
+  const usedIds = new Set<string>([target.id]);
+
+  const pickOne = (
+    reasonKey: ComplementaryPairing['reasonKey'],
+    pred: (p: Product) => boolean,
+  ) => {
+    if (picked.length >= limit) return;
+    const candidates = pool
+      .filter((p) => !usedIds.has(p.id) && pred(p))
+      .sort((a, b) => Number(b.inStockBaku) - Number(a.inStockBaku) || (a.priceMin ?? 0) - (b.priceMin ?? 0));
+    if (candidates[0]) {
+      usedIds.add(candidates[0].id);
+      picked.push({ product: candidates[0], reasonKey });
+    }
+  };
+
+  if (target.category === '05_Supplements_Qida_Elaveleri') {
+    const targetWords = new Set(target.name.toLowerCase().split(/\s+/).filter((w) => w.length >= 4));
+    pickOne('supplement', (p) =>
+      p.category === '05_Supplements_Qida_Elaveleri' &&
+      !p.name.toLowerCase().split(/\s+/).some((w) => targetWords.has(w)),
+    );
+    pickOne('supplement', (p) => p.category === '05_Supplements_Qida_Elaveleri');
+    pickOne('supplement', (p) => p.category === '05_Supplements_Qida_Elaveleri');
+    return picked;
+  }
+
+  if (target.category === '03_Hair_Care_Sac_Baximi') {
+    if (!/(shampoo|sampun|şampun)/.test(targetSub)) {
+      pickOne('hair', (p) => p.category === '03_Hair_Care_Sac_Baximi' && /(shampoo|sampun|şampun)/.test(`${p.subcategory} ${p.name}`.toLowerCase()));
+    }
+    if (!/(mask|maska|conditioner)/.test(targetSub)) {
+      pickOne('hair', (p) => p.category === '03_Hair_Care_Sac_Baximi' && /(mask|maska|conditioner)/.test(`${p.subcategory} ${p.name}`.toLowerCase()));
+    }
+    pickOne('hair', (p) => p.category === '03_Hair_Care_Sac_Baximi');
+    return picked;
+  }
+
+  // Skincare & general beauty flow
+  if (targetIsRetinoid) {
+    pickOne('spf', (p) => p.category === '01_Skincare_Deri_Baximi' && isSpf(p));
+    pickOne('barrier', (p) => p.category === '01_Skincare_Deri_Baximi' && isBarrierCream(p));
+    pickOne('cleanser', (p) => p.category === '01_Skincare_Deri_Baximi' && /(cleanser|təmizləy|wash|toner|tonik)/.test(`${p.subcategory} ${p.name}`.toLowerCase()));
+    return picked;
+  }
+
+  if (targetIsSpf) {
+    pickOne('cleanser', (p) => p.category === '01_Skincare_Deri_Baximi' && /(cleanser|təmizləy|wash)/.test(`${p.subcategory} ${p.name}`.toLowerCase()));
+    pickOne('serum', (p) => p.category === '01_Skincare_Deri_Baximi' && /(serum|vitamin c|niacinamide|hyaluron)/.test(`${p.subcategory} ${p.name}`.toLowerCase()));
+    pickOne('moisturizer', (p) => p.category === '01_Skincare_Deri_Baximi' && isBarrierCream(p));
+    return picked;
+  }
+
+  const isCleanser = /(cleanser|təmizləy|wash|toner|tonik)/.test(targetSub);
+  const isSerum = /(serum|ampoule|concentrate)/.test(targetSub);
+
+  if (isCleanser) {
+    pickOne('serum', (p) => p.category === '01_Skincare_Deri_Baximi' && /(serum|concentrate)/.test(`${p.subcategory} ${p.name}`.toLowerCase()));
+    pickOne('moisturizer', (p) => p.category === '01_Skincare_Deri_Baximi' && isBarrierCream(p));
+    pickOne('spf', (p) => p.category === '01_Skincare_Deri_Baximi' && isSpf(p));
+  } else if (isSerum) {
+    pickOne('cleanser', (p) => p.category === '01_Skincare_Deri_Baximi' && /(cleanser|təmizləy|wash)/.test(`${p.subcategory} ${p.name}`.toLowerCase()));
+    pickOne('moisturizer', (p) => p.category === '01_Skincare_Deri_Baximi' && isBarrierCream(p));
+    pickOne('spf', (p) => p.category === '01_Skincare_Deri_Baximi' && isSpf(p));
+  } else {
+    pickOne('cleanser', (p) => p.category === target.category || p.category === '01_Skincare_Deri_Baximi');
+    pickOne('serum', (p) => p.category === '01_Skincare_Deri_Baximi' && /(serum|hyaluron)/.test(`${p.subcategory} ${p.name}`.toLowerCase()));
+    pickOne('spf', (p) => p.category === '01_Skincare_Deri_Baximi' && isSpf(p));
+  }
+
+  return picked;
+}

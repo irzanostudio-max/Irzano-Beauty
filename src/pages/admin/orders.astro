@@ -9,7 +9,9 @@ import {
   type ShipmentStatus,
 } from '../../lib/checkout';
 import {
+  bulkAdvanceShipments,
   listAdminOrders,
+  listOrderNotificationsByOrderIds,
   listPriceInquiries,
   updateOrderPaymentStatus,
   updateOrderShipment,
@@ -47,19 +49,53 @@ if (Astro.request.method === 'POST') {
     const receiptUrl = String(form.get('receiptUrl') ?? '');
     const note = String(form.get('note') ?? '');
 
-    const ok = await updateOrderShipment({
-      shipmentId,
-      cargoCompany,
-      cargoTrackingId,
-      status,
-      cargoFeeAzn,
-      batchCode,
-      receiptUrl,
-      note,
-      actorName: user.name,
-    });
-    if (ok) banner = 'Bağlama statusu yeniləndi.';
-    else errBanner = 'Bağlama tapılmadı.';
+    try {
+      const ok = await updateOrderShipment({
+        shipmentId,
+        cargoCompany,
+        cargoTrackingId,
+        status,
+        cargoFeeAzn,
+        batchCode,
+        receiptUrl,
+        note,
+        actorName: user.name,
+      });
+      if (ok) banner = 'Bağlama statusu yeniləndi.';
+      else errBanner = 'Bağlama tapılmadı.';
+    } catch (err) {
+      errBanner = err instanceof Error && err.message === 'zoll_routing_forbidden'
+        ? 'Gömrük xətası: UK (GB) və ya Norveç (NO) məhsulu Almaniya anbarına yönləndirilə bilməz (19% Zoll riski).'
+        : 'Bağlama yenilənmədi.';
+    }
+  } else if (action === 'bulk_advance') {
+    const shipmentIds = form.getAll('shipmentIds').map((v) => String(v).trim()).filter(Boolean);
+    const batchCodeFilter = String(form.get('batchCodeFilter') ?? '').trim();
+    const warehouseFilter = String(form.get('warehouseFilter') ?? '').trim();
+    const rawTarget = String(form.get('targetStatus') ?? 'in_transit');
+    const targetStatus = (SHIPMENT_STATUSES as readonly string[]).includes(rawTarget)
+      ? (rawTarget as ShipmentStatus)
+      : 'in_transit';
+    const note = String(form.get('batchNote') ?? '').trim();
+    try {
+      const res = await bulkAdvanceShipments({
+        shipmentIds,
+        batchCodeFilter,
+        warehouseFilter,
+        targetStatus,
+        note,
+        actorName: user.name,
+      });
+      if (res.updatedCount > 0) banner = `${res.updatedCount} bağlama toplu yeniləndi.`;
+      else errBanner = 'Seçilən dalğa üzrə uyğun bağlama tapılmadı.';
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      errBanner = msg === 'zoll_routing_forbidden'
+        ? 'Gömrük xətası: UK (GB) və ya Norveç (NO) məhsulu Almaniya anbarına yönləndirilə bilməz.'
+        : msg === 'batch_scope_required'
+          ? 'Toplu yeniləmə üçün bağlama seçin və ya Batch kodu / Anbar filtrini daxil edin.'
+          : 'Toplu yeniləmə alınmadı.';
+    }
   } else if (action === 'update_payment') {
     if (!isOwner) return new Response('Forbidden', { status: 403 });
     const orderId = String(form.get('orderId') ?? '');
@@ -84,14 +120,22 @@ if (Astro.request.method === 'POST') {
   }
 }
 
-const filter = Astro.url.searchParams.get('filter') || 'all';
-const allOrders = await listAdminOrders();
-const ordersList = allOrders.filter(({ order }) => {
-  if (filter === 'open') return order.status !== 'delivered';
-  if (filter === 'delivered') return order.status === 'delivered';
-  return true;
-});
-const inquiries = await listPriceInquiries();
+const params = Astro.url.searchParams;
+const batchFilter = params.get('batch') ?? '';
+const warehouseFilter = params.get('wh') ?? '';
+const [orderPage, inquiryPage] = await Promise.all([
+  listAdminOrders(params.get('filter') ?? 'all', Number(params.get('page')), batchFilter, warehouseFilter),
+  listPriceInquiries(Number(params.get('inquiries'))),
+]);
+const { rows: ordersList, filter, counts } = orderPage;
+const notificationsByOrder = await listOrderNotificationsByOrderIds(ordersList.map((r) => r.order.id));
+const inquiries = inquiryPage.rows;
+function pageLink(page: number, inquiry: number, anchor = '') {
+  const query = new URLSearchParams({ filter, page: String(page), inquiries: String(inquiry) });
+  if (batchFilter) query.set('batch', batchFilter);
+  if (warehouseFilter) query.set('wh', warehouseFilter);
+  return '/admin/orders?' + query.toString() + anchor;
+}
 
 const PARCEL_LABELS: Record<string, string> = {
   baku_stock: 'Bakı Anbarı (Hazır)',
@@ -150,10 +194,72 @@ function parseAddress(json: string): { address?: string; customerNote?: string }
     {errBanner && <p class="auth__error" role="alert">{errBanner}</p>}
 
     <div class="admin__filters">
-      <a class={`btn btn--ghost ${filter === 'all' ? 'is-active' : ''}`} href="/admin/orders">Hamısı ({allOrders.length})</a>
-      <a class={`btn btn--ghost ${filter === 'open' ? 'is-active' : ''}`} href="/admin/orders?filter=open">Açıq ({allOrders.filter((o) => o.order.status !== 'delivered').length})</a>
-      <a class={`btn btn--ghost ${filter === 'delivered' ? 'is-active' : ''}`} href="/admin/orders?filter=delivered">Çatdırılıb</a>
+      <a class={`btn btn--ghost ${filter === 'all' ? 'is-active' : ''}`} href="/admin/orders">Hamısı ({counts.all})</a>
+      <a class={`btn btn--ghost ${filter === 'open' ? 'is-active' : ''}`} href="/admin/orders?filter=open">Açıq ({counts.open})</a>
+      <a class={`btn btn--ghost ${filter === 'delivered' ? 'is-active' : ''}`} href="/admin/orders?filter=delivered">Çatdırılıb ({counts.delivered})</a>
     </div>
+
+    <form method="GET" class="shipment-form" style="margin-bottom:18px;">
+      <div class="shipment-form__title"><strong>Dalğa (Batch) və Anbar Filtri</strong></div>
+      <div class="shipment-form__fields">
+        <input type="hidden" name="filter" value={filter} />
+        <label class="field">
+          <span>Batch kodu</span>
+          <input type="text" name="batch" value={batchFilter} placeholder="Məs. DE-2026-12" />
+        </label>
+        <label class="field">
+          <span>Anbar</span>
+          <select name="wh">
+            <option value="">Bütün anbarlar</option>
+            <option value="DE" selected={warehouseFilter === 'DE'}>Almaniya (DE)</option>
+            <option value="UK" selected={warehouseFilter === 'UK'}>Böyük Britaniya (UK)</option>
+            <option value="BAKU" selected={warehouseFilter === 'BAKU'}>Bakı (BAKU)</option>
+          </select>
+        </label>
+        <div class="shipment-form__save" style="gap:8px;">
+          <button type="submit" class="btn btn--ghost">Filtrlə</button>
+          {(batchFilter || warehouseFilter) && <a class="btn btn--ghost" href="/admin/orders">Sıfırla</a>}
+        </div>
+      </div>
+    </form>
+
+    <form method="POST" id="bulk-wave-form" class="shipment-form" style="margin-bottom:22px; border-left:3px solid var(--accent);">
+      <input type="hidden" name="action" value="bulk_advance" />
+      <div class="shipment-form__title">
+        <strong>Toplu Dalğa Yeniləməsi (Batch Wave)</strong>
+        <span class="badge">Seçilən bağlamaları və ya dalğanı bir kliklə irəlilət</span>
+      </div>
+      <div class="shipment-form__fields">
+        <label class="field">
+          <span>Hədəf Batch kodu (istəyə bağlı)</span>
+          <input type="text" name="batchCodeFilter" value={batchFilter} placeholder="Məs. DE-2026-12" />
+        </label>
+        <label class="field">
+          <span>Anbar (istəyə bağlı)</span>
+          <select name="warehouseFilter">
+            <option value="">Hamısı</option>
+            <option value="DE" selected={warehouseFilter === 'DE'}>DE</option>
+            <option value="UK" selected={warehouseFilter === 'UK'}>UK</option>
+            <option value="BAKU" selected={warehouseFilter === 'BAKU'}>BAKU</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Yeni Status</span>
+          <select name="targetStatus">
+            {SHIPMENT_STATUSES.map((st) => (
+              <option value={st} selected={st === 'in_transit'}>{STATUS_LABELS[st] ?? st}</option>
+            ))}
+          </select>
+        </label>
+        <label class="field">
+          <span>Müştəri bildiriş qeydi</span>
+          <input type="text" name="batchNote" placeholder="Məs. Reys Bakıya yola düşdü" />
+        </label>
+        <div class="shipment-form__save">
+          <button type="submit" class="btn">Toplu yenilə</button>
+        </div>
+      </div>
+    </form>
 
     {ordersList.length === 0 ? (
       <p class="notice">Hələlik uyğun sifariş yoxdur.</p>
@@ -164,10 +270,9 @@ function parseAddress(json: string): { address?: string; customerNote?: string }
           const overLimit = order.usdTotal > 300;
           const needsCrossBorder = shipments.some((s) => s.warehouse !== 'BAKU');
           const finMissing = needsCrossBorder && !order.finCode;
-          const phoneDigits = order.phone.replace(/\D/g, '');
-          const trackLink = `${Astro.url.origin}/track?code=${encodeURIComponent(order.code)}&phone4=${encodeURIComponent(phoneDigits.slice(-4))}`;
-          const waText = `Salam, ${order.customerName}! Irzano sifarişiniz (${order.code}) üzrə status: ${order.status}. Canlı izləmə: ${trackLink}`;
-          const waNotifyUrl = phoneDigits ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(waText)}` : '';
+          const trackLink = `${Astro.url.origin}/track?code=${encodeURIComponent(order.code)}`;
+          const waText = `Salam! Irzano sifarişiniz (${order.code}) üzrə status: ${order.status}. Canlı izləmə: ${trackLink}`;
+          const waNotifyUrl = `https://wa.me/?text=${encodeURIComponent(waText)}`;
           return (
             <article class="order-card">
               <header class="order-card__head">
@@ -190,7 +295,8 @@ function parseAddress(json: string): { address?: string; customerNote?: string }
                   <span class="badge num">${order.usdTotal.toFixed(2)} USD</span>
                   {finMissing && <span class="badge badge--warn">FİN gözlənilir</span>}
                   {overLimit && <span class="badge badge--warn num">300$ limiti keçir</span>}
-                  {isOwner && (
+
+              {isOwner && (
                     <span class="badge num">
                       {order.totalMaxAzn > order.totalMinAzn
                         ? `${order.totalMinAzn}–${order.totalMaxAzn} ₼`
@@ -213,7 +319,8 @@ function parseAddress(json: string): { address?: string; customerNote?: string }
                     <span class="badge">
                       {it.sourceCountry} · {it.fulfillmentMode === 'baku_stock' ? 'Bakı' : it.cargoClass === 'perfume_aerosol_liquid' ? 'Maye' : 'Quru'}
                     </span>
-                    {isOwner && (
+
+              {isOwner && (
                       <span class="num">
                         {(it.priceMinSnapshot ?? 0) > 0
                           ? `${Math.round((it.priceMinSnapshot ?? 0) * it.qty)} ₼`
@@ -230,8 +337,12 @@ function parseAddress(json: string): { address?: string; customerNote?: string }
                     <input type="hidden" name="action" value="update_shipment" />
                     <input type="hidden" name="shipmentId" value={s.id} />
                     <div class="shipment-form__title">
-                      <strong>{PARCEL_LABELS[s.parcelType] ?? s.parcelType}</strong>
+                      <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+                        <input type="checkbox" name="shipmentIds" value={s.id} form="bulk-wave-form" />
+                        <strong>{PARCEL_LABELS[s.parcelType] ?? s.parcelType}</strong>
+                      </label>
                       <span class="badge">Anbar: {s.warehouse}</span>
+                      {s.batchCode && <span class="badge num">Batch: {s.batchCode}</span>}
                       <span class="tag tag--draft">{STATUS_LABELS[s.status] ?? s.status}</span>
                     </div>
                     <div class="shipment-form__fields">
@@ -269,7 +380,7 @@ function parseAddress(json: string): { address?: string; customerNote?: string }
                         <input type="text" name="receiptUrl" value={s.receiptUrl} placeholder="https://..." />
                       </label>
                       <label class="field field--wide">
-                        <span>Daxili qeyd / Müştəri üçün yenilik</span>
+                        <span>Müştəriyə görünən qeyd (/track izləmədə göstərilir)</span>
                         <input type="text" name="note" value={s.note} placeholder="Məs. Smart Customs-da bəyan edin" />
                       </label>
                       <div class="shipment-form__save">
@@ -279,6 +390,17 @@ function parseAddress(json: string): { address?: string; customerNote?: string }
                   </form>
                 ))}
               </div>
+
+              {notificationsByOrder.get(order.id)?.length ? (
+                <div class="order-notifs" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                  <span class="dtable__sub" style="margin:0;">Bildirişlər:</span>
+                  {notificationsByOrder.get(order.id)!.map((n) => (
+                    <span class={`badge ${n.status === 'failed' ? 'badge--warn' : ''}`}>
+                      {n.eventType} · {n.channel}/{n.status}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
 
               {isOwner && (
                 <form method="POST" class="order-card__pay">
@@ -301,8 +423,15 @@ function parseAddress(json: string): { address?: string; customerNote?: string }
       </div>
     )}
 
-    <section class="media">
-      <h2 class="media__title">Qiymət sorğuları ({inquiries.length})</h2>
+    {orderPage.pages > 1 && (
+      <nav class="admin__filters" aria-label="Sifariş səhifələri">
+        {orderPage.page > 1 && <a class="btn btn--ghost" href={pageLink(orderPage.page - 1, inquiryPage.page)}>Əvvəlki</a>}
+        <span>Səhifə {orderPage.page} / {orderPage.pages}</span>
+        {orderPage.page < orderPage.pages && <a class="btn btn--ghost" href={pageLink(orderPage.page + 1, inquiryPage.page)}>Növbəti</a>}
+      </nav>
+    )}
+    <section class="media" id="inquiries">
+      <h2 class="media__title">Qiymət sorğuları ({inquiryPage.total})</h2>
       <p class="media__lead">Saytda qiyməti razılaşdırılan və ya xüsusi sifarişlə istənilən məhsullar.</p>
       {inquiries.length === 0 ? (
         <p class="notice">Hələlik qiymət sorğusu yoxdur.</p>
@@ -344,6 +473,13 @@ function parseAddress(json: string): { address?: string; customerNote?: string }
           </table>
         </div>
       )}
+    {inquiryPage.pages > 1 && (
+      <nav class="admin__filters" aria-label="Sorğu səhifələri">
+        {inquiryPage.page > 1 && <a class="btn btn--ghost" href={pageLink(orderPage.page, inquiryPage.page - 1, '#inquiries')}>Əvvəlki</a>}
+        <span>Səhifə {inquiryPage.page} / {inquiryPage.pages}</span>
+        {inquiryPage.page < inquiryPage.pages && <a class="btn btn--ghost" href={pageLink(orderPage.page, inquiryPage.page + 1, '#inquiries')}>Növbəti</a>}
+      </nav>
+    )}
     </section>
   </AdminShell>
 </AdminLayout>

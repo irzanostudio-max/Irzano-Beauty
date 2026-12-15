@@ -23,14 +23,14 @@ function isPlainClick(event: MouseEvent): boolean {
 document.addEventListener('click', (event) => {
   if (event.defaultPrevented || !isPlainClick(event)) return;
   const link = (event.target as Element).closest<HTMLAnchorElement>('a[data-morph]');
-  if (!link || link.hasAttribute('data-slide')) return;
+  if (!link || link.hasAttribute('data-slide') || !link.pathname.includes('/product/')) return;
   const holder = link.closest('[data-morph-root]') ?? link;
   markForMorph(holder.querySelector('img'));
 });
 
-// Coming back from the cache, the old page still holds the name; the product page then names its own photo again.
+// The early pagereveal listener restores the matching card before the browser takes a snapshot.
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted) markForMorph(null);
+  if (event.persisted && !('onpagereveal' in window)) markForMorph(null);
   const own = document.querySelector('[data-vt-own]');
   if (own) markForMorph(own);
 });

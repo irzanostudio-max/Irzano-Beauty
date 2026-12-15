@@ -1,0 +1,213 @@
+---
+import { discovery } from '../i18n/discovery';
+import { QA_TOPICS, listPublishedQuestions } from '../lib/questions-repo';
+import type { Lang } from '../lib/types';
+
+interface Props {
+  productId: string;
+  lang: Lang;
+  needsMedicalNote?: boolean;
+}
+
+const { productId, lang, needsMedicalNote = false } = Astro.props;
+const d = discovery(lang);
+const { items, topicCounts } = await listPublishedQuestions(productId).catch(() => ({
+  items: [],
+  topicCounts: {} as Record<string, number>,
+}));
+
+const activeTopics = QA_TOPICS.filter((t) => (topicCounts[t] ?? 0) > 0);
+const fmtDate = (ts: number) =>
+  new Date(ts).toLocaleDateString(lang === 'ru' ? 'ru-RU' : lang === 'en' ? 'en-GB' : 'az-AZ');
+---
+<section class="qa wrap" id="qa" aria-labelledby="qa-title" data-qa-section>
+  <div class="qa__grid">
+    <div class="qa__intro">
+      <h2 id="qa-title">{d.qa.title}</h2>
+      <p class="qa__lead">{d.qa.lead}</p>
+      {needsMedicalNote && <p class="qa__medical">{d.qa.medicalNote}</p>}
+
+      <details class="qa__ask">
+        <summary class="btn btn--outline">{d.qa.askTitle}</summary>
+        <form
+          class="qa__form"
+          data-qa-form
+          data-product-id={productId}
+          data-success-msg={d.qa.submitted}
+          novalidate
+        >
+          <label class="field">
+            <span class="field__label">{d.qa.topicLabel}</span>
+            <select name="topic">
+              {QA_TOPICS.map((topic) => (
+                <option value={topic}>{d.qa.topics[topic]}</option>
+              ))}
+            </select>
+          </label>
+          <label class="field">
+            <span class="field__label">{d.qa.namePlaceholder}</span>
+            <input type="text" name="askerName" required minlength="2" maxlength="60" placeholder={d.qa.namePlaceholder} />
+          </label>
+          <label class="field">
+            <span class="field__label">{d.qa.askTitle}</span>
+            <textarea name="questionText" rows="3" required minlength="8" maxlength="500" placeholder={d.qa.questionPlaceholder}></textarea>
+          </label>
+          <button type="submit" class="btn">{d.qa.submit}</button>
+          <p class="qa__status" data-qa-status role="status" aria-live="polite"></p>
+        </form>
+      </details>
+    </div>
+
+    <div class="qa__list-wrap">
+      {activeTopics.length > 0 && (
+        <div class="qa__topics" role="group" aria-label={d.qa.topicLabel}>
+          <button type="button" class="qa__topic" data-qa-topic="all" aria-pressed="true">
+            {d.qa.allTopics} ({items.length})
+          </button>
+          {activeTopics.map((topic) => (
+            <button type="button" class="qa__topic" data-qa-topic={topic} aria-pressed="false">
+              {d.qa.topics[topic]} ({topicCounts[topic]})
+            </button>
+          ))}
+        </div>
+      )}
+
+      {items.length === 0 ? (
+        <p class="qa__empty">{d.qa.empty}</p>
+      ) : (
+        <div class="qa__list">
+          {items.map((q) => (
+            <article class="qa-card" data-qa-item data-topic={q.topic}>
+              <div class="qa-card__meta">
+                <span class="qa-card__tag">{d.qa.topics[q.topic]}</span>
+                <span class="num">{q.maskedAsker} · {fmtDate(q.createdAt)}</span>
+              </div>
+              <p class="qa-card__q">{q.questionText}</p>
+              <div class="qa-card__a">
+                <div class="qa-card__a-head">
+                  <strong>{d.qa.expertBadge}</strong>
+                  {q.responseMinutes !== null && (
+                    <span class="num">{d.qa.responseTime(q.responseMinutes)}</span>
+                  )}
+                </div>
+                <p>{q.answerText}</p>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  </div>
+</section>
+
+<script>
+  import { toast } from '../scripts/toast';
+  import { actions } from '../i18n/actions';
+  import type { Lang } from '../lib/types';
+
+  function bindQA() {
+    document.querySelectorAll<HTMLElement>('[data-qa-section]').forEach((sec) => {
+      if (sec.dataset.bound === '1') return;
+      sec.dataset.bound = '1';
+
+      const langRaw = document.documentElement.lang;
+      const lang: Lang = langRaw === 'ru' || langRaw === 'en' ? langRaw : 'az';
+      const feedback = actions(lang);
+
+      const topicBtns = sec.querySelectorAll<HTMLButtonElement>('[data-qa-topic]');
+      const items = sec.querySelectorAll<HTMLElement>('[data-qa-item]');
+      topicBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const picked = btn.dataset.qaTopic ?? 'all';
+          topicBtns.forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+          items.forEach((it) => {
+            it.hidden = picked !== 'all' && it.dataset.topic !== picked;
+          });
+        });
+      });
+
+      const form = sec.querySelector<HTMLFormElement>('[data-qa-form]');
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+        const statusEl = form.querySelector<HTMLElement>('[data-qa-status]');
+        if (btn?.disabled) return;
+        const fd = new FormData(form);
+        const askerName = String(fd.get('askerName') ?? '').trim();
+        const questionText = String(fd.get('questionText') ?? '').trim();
+        const topic = String(fd.get('topic') ?? 'other');
+        if (askerName.length < 2 || questionText.length < 8) {
+          toast(feedback.error, { type: 'error' });
+          if (statusEl) statusEl.textContent = feedback.error;
+          return;
+        }
+        if (btn) btn.disabled = true;
+        try {
+          const res = await fetch('/api/questions', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              productId: form.dataset.productId,
+              topic,
+              askerName,
+              questionText,
+            }),
+          });
+          if (res.status === 429) {
+            toast(feedback.rate, { type: 'error' });
+            if (statusEl) statusEl.textContent = feedback.rate;
+            return;
+          }
+          const out = (await res.json()) as { success?: boolean; error?: string };
+          if (!res.ok || !out.success) throw new Error(out.error || 'failed');
+          const okMsg = form.dataset.successMsg ?? feedback.order;
+          if (statusEl) statusEl.textContent = okMsg;
+          toast(okMsg, { type: 'success' });
+          form.reset();
+        } catch {
+          toast(feedback.error, { type: 'error' });
+          if (statusEl) statusEl.textContent = feedback.error;
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      });
+    });
+  }
+
+  bindQA();
+  document.addEventListener('astro:page-load', bindQA);
+</script>
+
+<style>
+@layer base {
+  .qa { padding-block: clamp(32px, 5vw, 72px); border-top: 1px solid var(--line); }
+  .qa__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: clamp(24px, 5vw, 72px); align-items: start; }
+  .qa__intro { display: grid; gap: 14px; }
+  .qa__intro h2 { font-size: clamp(1.85rem, 2.8vw, 2.6rem); line-height: 1.08; }
+  .qa__lead { font-size: var(--step-small); color: var(--muted); max-width: 48ch; }
+  .qa__medical { padding: 10px 14px; background: var(--surface); border-left: 3px solid var(--gold); font-size: 0.82rem; color: var(--ink); }
+  .qa__ask summary { list-style: none; width: fit-content; }
+  .qa__ask summary::-webkit-details-marker { display: none; }
+  .qa__form { margin-top: 14px; padding: 18px; background: var(--surface); border: 1px solid var(--line); display: grid; gap: 12px; }
+  .qa__form textarea {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 0;
+    background: var(--bg); font: inherit; resize: vertical;
+  }
+  .qa__status { font-size: var(--step-small); color: var(--accent); font-weight: 500; }
+  .qa__topics { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .qa__topic {
+    min-height: 44px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 0;
+    background: var(--bg); color: var(--ink); font-size: var(--step-small); font-weight: 500; cursor: pointer;
+  }
+  .qa__topic[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .qa__empty { font-size: var(--step-small); color: var(--muted); }
+  .qa__list { display: grid; gap: 14px; }
+  .qa-card { padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); display: grid; gap: 10px; }
+  .qa-card__meta { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 0.78rem; color: var(--muted); }
+  .qa-card__tag { padding: 2px 8px; background: var(--bg); border: 1px solid var(--line); color: var(--ink); font-weight: 500; }
+  .qa-card__q { font-weight: 500; font-size: var(--step-body); overflow-wrap: anywhere; }
+  .qa-card__a { padding: 12px 14px; background: var(--bg); border-left: 3px solid var(--accent); display: grid; gap: 4px; font-size: var(--step-small); overflow-wrap: anywhere; }
+  .qa-card__a-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 0.78rem; color: var(--accent); }
+  @media (max-width: 900px) { .qa__grid { grid-template-columns: 1fr; } }
+}
+</style>

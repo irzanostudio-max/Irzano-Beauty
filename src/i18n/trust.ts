@@ -1,0 +1,55 @@
+import type { Lang } from '../lib/types';
+
+const az = {
+  about: 'Haqqımızda', contact: 'Əlaqə', proof: 'Sizdən gələnlər',
+  story: 'Irzano Beauty Studio Bakıda fəaliyyət göstərir. Danimarkadakı ailə üzvümüzlə birlikdə Avropa İttifaqı və Böyük Britaniyanın rəsmi mağaza və apteklərindən məhsul seçirik.',
+  origin: 'Alışdan təhvilə qədər',
+  passport: 'Sifarişi izləyərkən orijinallıq pasportunu açın. Mağaza qəbzi və məhsulun partiya kodu əlavə olunan kimi burada görünür.',
+  route: 'Avropa İttifaqından standart bağlamalar Almaniya anbarından gəlir. Maye və ətirlər ayrıca reyslə daşınır. Böyük Britaniyadan alınan məhsullar birbaşa oradakı anbara gedir.',
+  customs: 'Xaricdən gələn bağlamanı öz adınıza bəyan etmək üçün FİN kodunuzu qeyd edin. Smart Customs sisteminə SİMA və ya ASAN İmza ilə daxil olun.',
+  returns: 'Təhvil və 7 günlük qaytarma',
+  inspect: 'Şüşə qablar əlavə qoruyucu materialla bükülür. Bağlamanı təhvil alarkən yoxlayın. Zədə varsa, yerində foto çəkin və akt tələb edin. Qaytarma üçün təhvil aldıqdan sonra 7 gün ərzində sifariş kodu ilə bizə yazın.',
+  support: 'Məhsulun adını və ya keçidini WhatsApp ilə göndərin. Seçimi, qiyməti və Bakıdakı mövcudluğu birlikdə dəqiqləşdirək.',
+  pickup: 'Bakıda təhvil məntəqəsini və ya kuryer xidmətini seçə bilərsiniz. Ünvanı və təhvil vaxtını sifariş üzrə dəqiqləşdiririk.',
+  chat: 'WhatsApp-da yazın',
+  source: 'Danimarkadakı tədarük tərəfdaşımızın @euro_health_beauty_travel səhifəsində müştərilərin paylaşdığı fotolar. Şəxsi məlumatları kəsmişik.',
+  notes: ['Lancôme və Michael Kors sifarişinin çatması barədə mesaj.', 'Dəriyə qulluq məhsullarının çatdırılmasına və qiymətinə görə təşəkkür.', 'Bobbi Brown dəsti alan müştərinin xidmət haqqında rəyi.'],
+  trigger: 'Avropa rəsmi mağaza və apteklərindən · Qəbz və batch pasportu · 7 gün qaytarma →',
+  safety: 'Təhlükəsizlik qeydi: Irzano heç vaxt SMS və ya kənar linklə əlavə ödəniş və kart məlumatı tələb etmir. Gömrük bəyanatı yalnız rəsmi Smart Customs tətbiqi və ya e.customs.gov.az üzərindən aparılır.',
+};
+const ru: typeof az = {
+  about: 'О нас', contact: 'Контакты', proof: 'Ваши отзывы',
+  story: 'Irzano Beauty Studio работает в Баку. Вместе с членом нашей семьи в Дании мы выбираем продукты в официальных магазинах и аптеках Евросоюза и Великобритании.',
+  origin: 'От покупки до получения',
+  passport: 'Откройте паспорт подлинности на странице отслеживания. Чек магазина и код партии появятся там, когда их добавят к заказу.',
+  route: 'Стандартные посылки из ЕС идут через склад в Германии. Для жидкостей и парфюмерии предусмотрен отдельный рейс. Покупки из Великобритании поступают на британский склад.',
+  customs: 'Чтобы задекларировать зарубежную посылку на своё имя, укажите FİN и войдите в Smart Customs с помощью SİMA или ASAN İmza.',
+  returns: 'Осмотр и возврат в течение 7 дней',
+  inspect: 'Стеклянные флаконы дополнительно защищены упаковкой. Проверьте посылку при получении. При повреждении сделайте фото на месте и попросите составить акт. Для возврата пришлите код заказа в течение 7 дней с момента получения.',
+  support: 'Пришлите название или ссылку на продукт в WhatsApp. Поможем с выбором, уточним цену и наличие в Баку.',
+  pickup: 'В Баку можно забрать заказ в пункте выдачи или выбрать курьера. Адрес и время согласуем при подтверждении заказа.',
+  chat: 'Написать в WhatsApp',
+  source: 'Фотографии покупателей со страницы нашего партнёра в Дании @euro_health_beauty_travel. Личные данные скрыты.',
+  notes: ['Сообщение о получении заказа Lancôme и Michael Kors.', 'Благодарность за доставку и цены на средства по уходу за кожей.', 'Отзыв о сервисе после покупки набора Bobbi Brown.'],
+  trigger: 'Официальные магазины и аптеки Европы · Чек и код партии · 7 дней на возврат →',
+  safety: 'Безопасность: Irzano никогда не просит доплату или данные карты по SMS или сторонней ссылке. Декларируйте посылки только в официальном приложении Smart Customs или на e.customs.gov.az.',
+};
+const en: typeof az = {
+  about: 'About', contact: 'Contact', proof: 'From our customers',
+  story: 'Irzano Beauty Studio is based in Baku. Together with a family member in Denmark, we select products from official retailers and pharmacies in the EU and the UK.',
+  origin: 'From purchase to collection',
+  passport: 'Open the authenticity passport on the order tracking page. Your shop receipt and product batch code appear there once added to the order.',
+  route: 'Standard EU parcels travel via our German warehouse. Liquids and fragrances travel on a separate flight. UK orders go directly to the UK warehouse.',
+  customs: 'To declare an international parcel in your name, enter your FİN and sign in to Smart Customs with SİMA or ASAN İmza.',
+  returns: 'Inspection and 7-day returns',
+  inspect: 'Glass containers have extra protective wrapping. Check your parcel on collection. If anything is damaged, take a photo and request a damage report on the spot. For returns, send us the order code within 7 days of receipt.',
+  support: 'Send a product name or link on WhatsApp. We can help you choose, confirm the price and check availability in Baku.',
+  pickup: 'Choose a collection point or courier delivery in Baku. We agree the address and time when confirming your order.',
+  chat: 'Chat on WhatsApp',
+  source: 'Customer photos shared by our sourcing partner in Denmark, @euro_health_beauty_travel. We cropped out personal details.',
+  notes: ['Confirmation that a Lancôme and Michael Kors order arrived.', 'Thanks for delivery and pricing of skincare products.', 'Feedback on service after buying a Bobbi Brown set.'],
+  trigger: 'Official European retailers and pharmacies · Receipt and batch passport · 7-day returns →',
+  safety: 'Security notice: Irzano never asks for extra payments or card details by SMS or external link. Declare parcels only in the official Smart Customs app or at e.customs.gov.az.',
+};
+export const trust = (lang: Lang) => ({az, ru, en})[lang];
+

@@ -1,16 +1,25 @@
 ---
+import { client, ensureReady } from '../../../db';
+import { verifiedRating } from '../../../lib/verified-rating';
+import { isOutOfStock } from '../../../lib/product-meta';
 import '../../../styles/pages.css';
+import { buildComplementaryPairings } from '../../../lib/routine';
+import CompleteRoutine from '../../../components/CompleteRoutine.astro';
+import ProductQA from '../../../components/ProductQA.astro';
+import Reviews from '../../../components/Reviews.astro';
 import AccordionSlider from '../../../components/AccordionSlider.astro';
 import ProductDetail from '../../../components/ProductDetail.astro';
 import Base from '../../../layouts/Base.astro';
 import { localePath, t } from '../../../i18n/ui';
 import { coverImage } from '../../../lib/catalog';
+import { listProducts } from '../../../lib/catalog-query';
 import { getLiveCatalog } from '../../../lib/live-catalog';
 import { imageSrc } from '../../../lib/media';
 import { resolveLang } from '../../../lib/routes';
-import { breadcrumbJsonLd, productJsonLd } from '../../../lib/seo';
+import { breadcrumbJsonLd, buildProductLd, productImageUrls } from '../../../lib/seo';
 import { getSiteSettings } from '../../../lib/settings-repo';
 import { shortName } from '../../../lib/text';
+import { SITE } from '../../../config';
 
 export const prerender = false;
 
@@ -22,33 +31,50 @@ const [live, siteSettings] = await Promise.all([getLiveCatalog(), getSiteSetting
 const item = live.productBySlug(slug);
 if (!item) return new Response('Not found', { status: 404 });
 
-Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+if (Astro.cookies.has('irzano_customer') || Astro.url.search) {
+  Astro.response.headers.set('Cache-Control', 'private, no-store');
+} else {
+  Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
+  Astro.response.headers.set('Vary', 'Cookie');
+}
 
 const RELATED_LIMIT = 8;
 const s = t(lang);
-const related = live.products.filter((p) => p.brandKey === item.brandKey && p.id !== item.id).slice(0, RELATED_LIMIT);
+const [related, stats] = await Promise.all([
+  listProducts({
+    brandSlug: item.brandSlug,
+    excludeId: item.id,
+    limit: RELATED_LIMIT,
+  }),
+  ensureReady().then(() => verifiedRating(client, item.id)).catch(() => null),
+]);
 const cover = coverImage(item);
 const summary = item.summary[lang] || item.summary.az;
 const name = shortName(item.name, item.brand);
-const base = Astro.site?.href ?? '';
+const base = Astro.site?.href ?? SITE.url;
 const url = localePath(lang, `/product/${item.slug}`);
 const crumbs = [
   { name: s.nav.catalog, url: localePath(lang, '/catalog') },
   { name: item.brand, url: localePath(lang, `/brand/${item.brandSlug}`) },
   { name, url },
 ];
+const pairings = buildComplementaryPairings(item, live.products, 3);
+const needsMedicalNote = item.category === '05_Supplements_Qida_Elaveleri' || Boolean(item.safety);
 const jsonLd = [
-  productJsonLd(
+  buildProductLd(
     {
       id: item.id,
       name: `${item.brand} ${name}`,
       brand: item.brand,
       description: summary,
-      image: cover ? imageSrc(cover, 1200) : null,
+      // Every real photograph of the product, cover first — Google reads the whole array.
+      images: productImageUrls(item.media),
       url,
       priceMin: item.priceMin,
       priceMax: item.priceMax,
       inStockBaku: item.inStockBaku,
+      outOfStock: isOutOfStock(item),
+      verifiedRating: stats,
       fulfillmentMode: item.fulfillmentMode,
       cargoClass: item.cargoClass,
     },
@@ -58,7 +84,18 @@ const jsonLd = [
 ];
 ---
 <Base lang={lang} productId={item.id} title={`${item.brand} ${name}`} description={summary.slice(0, 158)} image={cover ? imageSrc(cover, 1200) : undefined} jsonLd={jsonLd}>
-  <ProductDetail item={item} lang={lang} crumbs={crumbs} nextLiquidFlightDate={siteSettings.nextLiquidFlightDate} />
+  <ProductDetail
+    item={item}
+    stats={stats}
+    lang={lang}
+    crumbs={crumbs}
+    nextLiquidFlightDate={siteSettings.nextLiquidFlightDate}
+    installmentMonths={siteSettings.installmentMonths}
+    installmentMinAzn={siteSettings.installmentMinAzn}
+  />
+  <CompleteRoutine pairings={pairings} lang={lang} usdAzn={siteSettings.usdAzn} />
+  <ProductQA productId={item.id} lang={lang} needsMedicalNote={needsMedicalNote} />
+  <Reviews lang={lang} id={item.id} />
   {related.length > 0 && (
     <AccordionSlider lang={lang} id="related" title={s.product.more(item.brand)} products={related} />
   )}

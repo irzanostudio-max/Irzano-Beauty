@@ -1,4 +1,4 @@
-import { integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, uniqueIndex, foreignKey, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 /** Two real people run the shop: the Baku owner and the Denmark sourcing partner. */
 export const users = sqliteTable('users', {
@@ -64,6 +64,12 @@ export const products = sqliteTable('products', {
   // Private cost fields — never serialised into a public payload.
   costEur: real('cost_eur'),
   costDkk: real('cost_dkk'),
+  /**
+   * Precomputed search haystack: buildSearchHaystack() + foldSearch() output from src/lib/search.ts,
+   * so the SQL catalog path can match without loading every row. Written by the catalog sync/seed and
+   * the admin product-save path; empty string means "not yet computed".
+   */
+  searchBlob: text('search_blob').notNull().default(''),
   createdBy: text('created_by'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
@@ -84,6 +90,73 @@ export const productMedia = sqliteTable('product_media', {
   busy: real('busy'),
 });
 
+export const customers = sqliteTable('customers', {
+  id: text('id').primaryKey(),
+  email: text('email').notNull().unique(),
+  passwordHash: text('password_hash').notNull(),
+  emailVerified: integer('email_verified').notNull().default(0),
+  displayName: text('display_name').notNull().default(''),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const customerIdentities = sqliteTable('customer_identities', {
+  provider: text('provider').notNull(),
+  subject: text('subject').notNull(),
+  customerId: text('customer_id').notNull().references(() => customers.id, {onDelete:'cascade'}),
+}, t => [primaryKey({columns:[t.provider,t.subject]}), uniqueIndex('customer_provider').on(t.customerId,t.provider)]);
+
+export const customerSessions = sqliteTable('customer_sessions', {
+  digest: text('digest').primaryKey(),
+  customerId: text('customer_id').notNull().references(() => customers.id),
+  expires: integer('expires').notNull(),
+}, t => [index('customer_expiry').on(t.expires)]);
+
+export const customerLimits = sqliteTable('customer_limits', {
+  digest: text('digest').primaryKey(), attempts: integer('attempts').notNull(), expires: integer('expires').notNull(),
+});
+
+export const customerOtps = sqliteTable('customer_otps', {
+  id: text('id').primaryKey(),
+  email: text('email').notNull(),
+  codeHash: text('code_hash').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  expiresAt: integer('expires_at').notNull(),
+  createdAt: integer('created_at').notNull(),
+}, t => [index('customer_otps_lookup').on(t.email,t.createdAt), index('customer_otps_expiry').on(t.expiresAt)]);
+
+export const favorites = sqliteTable('favorites', {
+  customerId: text('customer_id').notNull().references(() => customers.id),
+  productId: text('product_id').notNull().references(() => products.id),
+  createdAt: integer('created_at').notNull(),
+}, t => [primaryKey({columns:[t.customerId,t.productId]})]);
+
+export const reviews = sqliteTable('reviews', {
+  customerId: text('customer_id').notNull().references(() => customers.id),
+  productId: text('product_id').notNull().references(() => products.id),
+  rating: integer('rating').notNull(),
+  body: text('body').notNull(),
+  skinProfile: text('skin_profile').notNull().default(''),
+  photoKey: text('photo_key').notNull().default(''),
+  photosJson: text('photos_json').notNull().default('[]'),
+  authorName: text('author_name').notNull().default(''),
+  verifiedPurchase: integer('verified_purchase').notNull().default(1),
+  helpfulCount: integer('helpful_count').notNull().default(0),
+  variantLabel: text('variant_label').notNull().default(''),
+  hidden: integer('hidden').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+}, t => [primaryKey({columns:[t.customerId,t.productId]}), index('reviews_product').on(t.productId,t.createdAt)]);
+
+export const reviewVotes = sqliteTable('review_votes', {
+  reviewCustomerId: text('review_customer_id').notNull(),
+  productId: text('product_id').notNull(),
+  voterKey: text('voter_key').notNull(),
+  createdAt: integer('created_at').notNull(),
+}, t => [
+  primaryKey({columns:[t.reviewCustomerId,t.productId,t.voterKey]}),
+  index('review_votes_product').on(t.productId,t.reviewCustomerId),
+  foreignKey({columns:[t.reviewCustomerId,t.productId],foreignColumns:[reviews.customerId,reviews.productId]}).onDelete('cascade'),
+]);
+
 export const orders = sqliteTable('orders', {
   id: text('id').primaryKey(),
   code: text('code').notNull().unique(), // public tracking code
@@ -102,6 +175,10 @@ export const orders = sqliteTable('orders', {
   dutyAzn: real('duty_azn').notNull().default(0),
   paymentMode: text('payment_mode').notNull().default('manual'),
   paymentStatus: text('payment_status').notNull().default('pending'),
+  // Optional client retry key; uniqueness enforced by a partial index in schema.sql, not inline.
+  customerId: text('customer_id'),
+  idempotencyKey: text('idempotency_key'),
+  requestHash: text('request_hash'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
 });
@@ -172,8 +249,60 @@ export const analyticsEvents = sqliteTable('analytics_events', {
   metaJson: text('meta_json').notNull().default('{}'),
 });
 
+/**
+ * Daily rollup of analyticsEvents, written by scripts/prune-analytics.mjs before the raw rows are
+ * deleted. Holds counts only — never a path, a query string or any other PII-bearing field.
+ * `productId` is '' (not null) for product-less events so the upsert conflict target always matches.
+ */
+export const analyticsDaily = sqliteTable(
+  'analytics_daily',
+  {
+    day: text('day').notNull(), // UTC 'YYYY-MM-DD'
+    type: text('type').notNull(),
+    productId: text('product_id').notNull().default(''),
+    count: integer('count').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.type, t.productId] })],
+);
+
 export const settings = sqliteTable('settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
   updatedAt: integer('updated_at').notNull(),
+});
+
+export const productQuestions = sqliteTable('product_questions', {
+  id: text('id').primaryKey(),
+  productId: text('product_id').notNull(),
+  topic: text('topic').notNull().default('other'),
+  questionText: text('question_text').notNull(),
+  askerName: text('asker_name').notNull().default(''),
+  answerText: text('answer_text').notNull().default(''),
+  answeredBy: text('answered_by'),
+  answeredAt: integer('answered_at'),
+  responseMinutes: integer('response_minutes'),
+  status: text('status').notNull().default('pending'), // 'pending' | 'published' | 'rejected'
+  createdAt: integer('created_at').notNull(),
+});
+
+export const productAlerts = sqliteTable('product_alerts', {
+  id: text('id').primaryKey(),
+  productId: text('product_id').notNull(),
+  alertType: text('alert_type').notNull(), // 'price_ready' | 'back_in_stock'
+  contactChannel: text('contact_channel').notNull(), // 'whatsapp' | 'email'
+  contactValue: text('contact_value').notNull(),
+  lang: text('lang').notNull().default('az'),
+  status: text('status').notNull().default('active'), // 'active' | 'notified' | 'cancelled'
+  createdAt: integer('created_at').notNull(),
+  notifiedAt: integer('notified_at'),
+});
+
+export const orderNotifications = sqliteTable('order_notifications', {
+  id: text('id').primaryKey(),
+  orderId: text('order_id').notNull(),
+  eventType: text('event_type').notNull(),
+  channel: text('channel').notNull().default('queue'),
+  status: text('status').notNull().default('queued'),
+  createdAt: integer('created_at').notNull(),
+  errorCode: text('error_code').notNull().default(''),
 });

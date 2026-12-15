@@ -3,14 +3,17 @@
 //
 //   node scripts/seed-db.mjs
 //
-// Admin passwords come from ADMIN_OWNER_PASSWORD / ADMIN_PARTNER_PASSWORD; if unset, a random one is
-// generated and printed once. Re-running never clobbers existing products, settings or admin edits.
+// Provide initial passwords via the environment for missing roles. Re-runs never reset existing
+// accounts, settings or product edits. Search metadata is always derived from stored rows.
 
+import { refreshSearchBlobs } from './refresh-search-blobs.mjs';
 import { createClient } from '@libsql/client';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { syncSchema } from './schema-sync.mjs';
+import { brandName, buildSearchBlob } from './search-blob.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(DIR, '..');
@@ -49,9 +52,35 @@ async function main() {
   const authToken = process.env.TURSO_AUTH_TOKEN?.trim();
   const client = createClient(authToken ? { url, authToken } : { url });
 
+  try {
+    await seed(client);
+  } finally {
+    client.close();
+  }
+}
+
+async function seed(client) {
   // Schema.
-  const statements = read('src/db/schema.sql').replace(/--.*$/gm, '').split(';').map((s) => s.trim()).filter(Boolean);
-  for (const sql of statements) await client.execute(sql);
+  // One shared bootstrap with the runtime migration, so the two can never disagree about what
+  // the schema is — they did once, and a seeded database ended up with no full-text index.
+  const { added, fts } = await syncSchema(client, read('src/db/schema.sql'));
+  for (const column of added) console.log(`schema: added ${column}`);
+  if (!fts) console.log('schema: FTS5 unavailable; search will use the scan fallback');
+
+  // Admin accounts.
+  const accounts = [
+    { role: 'owner', name: 'Irzano (Bakı)', env: 'ADMIN_OWNER_PASSWORD' },
+    { role: 'denmark_partner', name: 'Partnyor (Danimarka)', env: 'ADMIN_PARTNER_PASSWORD' },
+  ];
+  const { rows: existing } = await client.execute('SELECT DISTINCT role FROM users');
+  const missing = accounts.filter(a => !existing.some(row => row.role === a.role));
+  for (const account of missing) {
+    if (!process.env[account.env]?.trim()) {
+      console.error(`Set ${account.env} before provisioning a new admin account.`);
+      process.exitCode = 1;
+      return;
+    }
+  }
 
   const catalog = JSON.parse(read('src/data/catalog.json'));
   const now = Date.now();
@@ -70,8 +99,8 @@ async function main() {
         id, slug, type, status, source, idx, brand_key, title, official_name, category, subcategory,
         price_text, price_min, price_max, summary_az, summary_ru, summary_en, key_actives_json, benefits_json,
         how_to_use, target, safety, volume, hook, caption, instagram_url, posted_at,
-        fulfillment_mode, baku_stock_qty, source_country, cargo_class, weight_grams, created_at, updated_at
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        fulfillment_mode, baku_stock_qty, source_country, cargo_class, weight_grams, search_blob, created_at, updated_at
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(id) DO NOTHING`,
       args: [
         p.id, slug, p.type, 'published', 'vault', p.index ?? 0, p.brandKey, p.title ?? name, p.officialName ?? name,
@@ -80,7 +109,19 @@ async function main() {
         JSON.stringify(p.keyActives ?? []), JSON.stringify(p.benefits ?? []),
         p.howToUse ?? '', p.target ?? '', p.safety ?? '', p.volume ?? '', p.hook ?? '', p.caption ?? '',
         p.instagramUrl ?? '', p.postedAt ?? '',
-        inStock ? 'baku_stock' : 'europe_preorder', inStock ? 1 : 0, 'DK', defaultCargoClass(p.category), 0, now, now,
+        inStock ? 'baku_stock' : 'europe_preorder', inStock ? 1 : 0, 'DK', defaultCargoClass(p.category), 0,
+        buildSearchBlob({
+          brand: brandName(p.brandKey),
+          brandKey: p.brandKey,
+          category: p.category ?? '',
+          name,
+          title: p.title ?? name,
+          subcategory: p.subcategory ?? '',
+          volume: p.volume ?? '',
+          keyActives: p.keyActives ?? [],
+          summary: p.summary ?? { az: '', ru: '', en: '' },
+        }),
+        now, now,
       ],
     });
     if (res.rowsAffected > 0) {
@@ -123,36 +164,19 @@ async function main() {
     await client.execute({ sql: `INSERT INTO settings (key, value, updated_at) VALUES (?,?,?) ON CONFLICT(key) DO NOTHING`, args: [key, value, now] });
   }
 
-  // Admin accounts.
-  const accounts = [
-    { role: 'owner', name: 'Irzano (Bakı)', env: 'ADMIN_OWNER_PASSWORD' },
-    { role: 'denmark_partner', name: 'Partnyor (Danimarka)', env: 'ADMIN_PARTNER_PASSWORD' },
-  ];
-  const printed = [];
-  for (const a of accounts) {
-    const existing = await client.execute({ sql: 'SELECT id FROM users WHERE role = ?', args: [a.role] });
-    if (existing.rows.length > 0) continue;
-    let password = process.env[a.env];
-    if (!password) {
-      password = randomBytes(9).toString('base64url');
-      printed.push({ role: a.role, password });
-    }
-    await client.execute({
+  if (missing.length) {
+    await client.batch(missing.map(a => ({
       sql: 'INSERT INTO users (id, role, name, password_hash, created_at, failed_attempts) VALUES (?,?,?,?,?,0)',
-      args: [`user_${a.role}`, a.role, a.name, hashPassword(password), now],
-    });
+      args: [`user_${a.role}`, a.role, a.name, hashPassword(process.env[a.env]), now],
+    })), 'write');
   }
 
-  client.close();
-  console.log(`seeded: ${inserted} new product rows (of ${all.length}); settings and users ensured`);
-  if (printed.length) {
-    console.log('\n=== GENERATED ADMIN PASSWORDS (save now; shown once) ===');
-    for (const p of printed) console.log(`  ${p.role}: ${p.password}`);
-    console.log('Set ADMIN_OWNER_PASSWORD / ADMIN_PARTNER_PASSWORD in .env to choose your own.\n');
-  }
+  const { changed } = await refreshSearchBlobs(client);
+  console.log(`seeded: ${inserted} new product rows (of ${all.length}); search_blob written for ${changed}; settings and users ensured`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
+main().catch(() => {
+  // Client exceptions may contain connection strings or SQL parameters.
+  console.error('Database seed failed. Check configuration, schema and catalog.');
+  process.exitCode = 1;
 });

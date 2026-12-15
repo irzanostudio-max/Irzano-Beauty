@@ -1,0 +1,85 @@
+---
+import { config, providers } from '../lib/social-login';
+import { authText } from '../i18n/auth';
+import { member } from '../i18n/member';
+import { t, localePath } from '../i18n/ui';
+import type { Lang } from '../lib/types';
+import '../styles/auth.css';
+interface Props { lang: Lang; inline?: boolean }
+const {lang,inline=false} = Astro.props;
+const a = authText(lang);
+const m = member(lang);
+const Panel = inline ? 'section' : 'dialog';
+const names = { google:'Google' };
+const error = inline && Astro.url.searchParams.get('error');
+---
+<Panel class="auth-panel" data-auth-modal={!inline || undefined} data-auth-inline={inline || undefined} aria-labelledby="auth-title">
+  <div class="auth-shell">
+    <header>
+      <h2 id="auth-title">{a.title}</h2>
+      {!inline && <button type="button" data-auth-close aria-label={t(lang).basket.close}>×</button>}
+    </header>
+    <p class="auth-security">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="8" width="12" height="10"/><path d="M6 8V6a4 4 0 0 1 8 0v2m-4 4v3"/></svg>
+      {a.safe}
+    </p>
+    <div class="auth-trust">
+      <div>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1 2 4v5q0 6 8 10 8-4 8-10V4ZM6 9l3 3 5-5"/></svg>
+        <strong>{a.original}</strong><span>{a.receipt}</span>
+      </div>
+      <div>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7a8 8 0 1 1 0 7M2 2v6h6m2-3v6l4 2"/></svg>
+        <strong>{a.returns}</strong><span>{a.sync}</span>
+      </div>
+    </div>
+    {error && <p role="alert" data-flash-error>{error==='verify' ? a.verify : error==='limit' ? m.limit : error==='invalid' ? a.invalidPassword : a.providerError}</p>}
+    <form method="post" action="/api/customer" data-auth-form novalidate>
+      <input type="hidden" name="lang" value={lang} />
+      <input type="hidden" name="action" value="login" />
+      <label>{a.email}
+        <input type="email" name="email" maxlength="254" autocomplete="email" required placeholder="name@example.com" />
+      </label>
+      <div hidden data-otp>
+        <label>{a.code}
+          <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required disabled />
+        </label>
+        <output data-preview hidden></output>
+        <div class="auth-links">
+          <button type="button" data-resend>{a.resend}</button>
+          <button type="button" data-change>{a.change}</button>
+        </div>
+      </div>
+      <label data-password hidden>{a.password}<input name="password" type="password" required disabled maxlength="128" autocomplete="current-password" /></label>
+      <p role="alert" data-auth-error hidden></p>
+      <button class="btn" type="submit" data-auth-submit>{a.go}</button>
+      <button data-mode type="button">{a.usePassword}</button>
+    </form>
+    <noscript>
+      <style>[data-auth-form]{display:none}</style>
+      <form method="post" action="/api/customer">
+        <input type="hidden" name="lang" value={lang} />
+        <label>{a.email}<input type="email" name="email" required autocomplete="email" /></label>
+        <label>{a.password}<input name="password" type="password" required autocomplete="current-password" /></label>
+        <button class="btn" name="action" value="login">{m.login}</button>
+      </form>
+    </noscript>
+    <p class="auth-divider">{a.other}</p>
+    <div class="auth-networks">
+      {providers.map(provider => <form method="post" action={'/api/social/'+provider}>
+        <input type="hidden" name="lang" value={lang}/>
+        <input type="hidden" name="next" value={localePath(lang,'/account')}/>
+        <button type="submit" data-provider={provider} data-unconfigured={!config(provider,Astro.url.origin) || undefined}>
+          <svg viewBox="0 0 18 18" aria-hidden="true">
+            <path fill="#4285F4" d="M17.64 9.205c0-.638-.057-1.252-.164-1.841H9v3.482h4.844a4.14 4.14 0 0 1-1.796 2.716v2.26h2.909c1.702-1.567 2.683-3.875 2.683-6.617Z"/>
+            <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.957-2.177l-2.909-2.261c-.806.54-1.837.86-3.048.86-2.344 0-4.329-1.583-5.04-3.71H.952v2.333A9 9 0 0 0 9 18Z"/>
+            <path fill="#FBBC05" d="M3.96 10.712a5.41 5.41 0 0 1 0-3.424V4.955H.952a9.01 9.01 0 0 0 0 8.09Z"/>
+            <path fill="#EA4335" d="M9 3.58c1.32 0 2.508.453 3.44 1.345l2.582-2.58C13.464.89 11.428 0 9 0A9 9 0 0 0 .952 4.955L3.96 7.288C4.671 5.16 6.656 3.58 9 3.58Z"/>
+          </svg>
+          {names[provider]}
+        </button>
+      </form>)}
+    </div>
+    <a class="auth-terms" href={localePath(lang,'/policies')}>{a.terms}</a>
+  </div>
+</Panel>

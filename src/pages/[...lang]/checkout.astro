@@ -1,9 +1,15 @@
 ---
+import CustomsNotice from '../../components/CustomsNotice.astro';
 import '../../styles/pages.css';
+import { actions } from '../../i18n/actions';
+import { member } from '../../i18n/member';
+import { customer } from '../../lib/customer';
 import DeliveryMethodPicker from '../../components/DeliveryMethodPicker.astro';
 import Base from '../../layouts/Base.astro';
+import { discovery } from '../../i18n/discovery';
 import { localePath, t } from '../../i18n/ui';
 import { resolveLang } from '../../lib/routes';
+import { safeJsonScript } from '../../lib/seo';
 import { getSiteSettings } from '../../lib/settings-repo';
 
 export const prerender = false;
@@ -11,11 +17,20 @@ export const prerender = false;
 const lang = resolveLang(Astro.params.lang);
 if (!lang) return new Response('Not found', { status: 404 });
 
-const [s, settings] = await Promise.all([Promise.resolve(t(lang)), getSiteSettings()]);
+const [s, d, settings] = await Promise.all([Promise.resolve(t(lang)), Promise.resolve(discovery(lang)), getSiteSettings()]);
+Astro.response.headers.set('Cache-Control','private, no-store');
+const user = await customer(Astro.cookies);
 const clientConfig = {
+  signedIn: Boolean(user),
   lang,
   usdAzn: settings.usdAzn,
   customsLimitUsd: settings.customsFreeLimitUsd,
+  installmentMonths: settings.installmentMonths,
+  installmentMinAzn: settings.installmentMinAzn,
+  installmentTpl:
+    settings.installmentMonths > 0
+      ? d.installment.line(settings.installmentMonths, 999).replace('999', '{monthly}')
+      : '',
   whatsapp: settings.whatsapp,
   bakuHubAddress: settings.bakuHubAddress,
   trackUrl: localePath(lang, '/track'),
@@ -23,6 +38,7 @@ const clientConfig = {
   labels: s.checkout,
   basketLabels: s.basket,
   navLabels: s.nav,
+  plusLabels: d.basketPlus,
 };
 ---
 <Base lang={lang} title={s.checkout.title} description={s.checkout.lead}>
@@ -30,6 +46,7 @@ const clientConfig = {
     <header class="page-head page-head--compact">
       <h1 id="checkout-title">{s.checkout.title}</h1>
       <p>{s.checkout.lead}</p>
+      <a class="text-link" data-auth-open={!user || undefined} href={localePath(lang, '/account') + '?next=' + encodeURIComponent(Astro.url.pathname)}>{user ? member(lang).title + ' · ' + user.email : member(lang).checkout} →</a>
     </header>
 
     <div class="checkout__err" data-checkout-load-err hidden role="alert">
@@ -43,7 +60,7 @@ const clientConfig = {
     </div>
 
     <div class="checkout__grid" data-checkout-wrap>
-      <form class="checkout__form" id="checkout-form" data-checkout-form novalidate>
+      <form class="checkout__form" id="checkout-form" method="post" data-checkout-form novalidate>
         <section class="checkout__block">
           <h2>{s.checkout.deliverySection}</h2>
           <DeliveryMethodPicker lang={lang} bakuHubAddress={settings.bakuHubAddress} />
@@ -82,7 +99,7 @@ const clientConfig = {
 
           <label class="field">
             <span class="field__label">{s.checkout.contact}</span>
-            <input type="text" name="contact" maxlength="120" placeholder="email@example.com" />
+            <input type="text" name="contact" maxlength="120" placeholder="email@example.com" value={user?.email && !user.email.startsWith('wa:') ? user.email : ''} />
           </label>
 
           <div class="field" data-fin-field>
@@ -93,6 +110,7 @@ const clientConfig = {
             <p class="field__err" data-field-err="finCode" hidden></p>
             <p class="checkout__hint">{s.checkout.finHint}</p>
             <p class="checkout__hint">{s.checkout.finPrivacy}</p>
+            <CustomsNotice lang={lang} />
             <label class="check">
               <input type="checkbox" name="finDeferred" value="1" data-fin-defer />
               <span>{s.checkout.finDefer}</span>
@@ -124,8 +142,14 @@ const clientConfig = {
             <span class="num" data-co-total>—</span>
           </div>
           <p class="checkout__hint" data-co-ask hidden></p>
+          <p class="checkout__hint num" data-co-installment hidden></p>
           <p class="checkout__hint" data-co-cargo-summary hidden></p>
         </div>
+
+        <details class="basket__cost-details" data-co-cost-details hidden>
+          <summary>{discovery(lang).basketPlus.costSummaryTitle}</summary>
+          <dl class="cost-breakdown" data-co-cost-list></dl>
+        </details>
 
         <div class="sla-box" data-co-dispatch>
           <strong>{s.checkout.dispatchCutoff}:</strong> {settings.nextEuDispatchLabel}
@@ -141,18 +165,24 @@ const clientConfig = {
 
     <div class="checkout__done" data-checkout-done hidden>
       <h2 data-done-title>{s.checkout.doneTitle}</h2>
-      <p>{s.checkout.doneCode}: <strong class="checkout__code num" data-done-code></strong></p>
+      <p>{s.checkout.doneCode}: <strong class="checkout__code num" data-done-code></strong> <button type="button" class="btn btn--outline btn--small" data-copy-code="">{actions(lang).copy}</button></p>
       <p data-done-hint>{s.checkout.doneHint}</p>
       <div class="checkout__done-actions">
-        <a class="btn" data-done-track href={localePath(lang, '/track')}>{s.checkout.doneTrack}</a>
+        <form method="post" action={localePath(lang, '/track')} data-track-form>
+          <input type="hidden" name="code" />
+          <input type="hidden" name="phone4" />
+          <button class="btn" type="submit" data-done-track>{s.checkout.doneTrack}</button>
+        </form>
         <a class="btn btn--outline" data-done-wa href={`https://wa.me/${settings.whatsapp}`} target="_blank" rel="noopener">{s.checkout.doneWhatsapp}</a>
       </div>
     </div>
   </section>
 
-  <script type="application/json" id="checkout-config" set:html={JSON.stringify(clientConfig)} />
+  <script type="application/json" id="checkout-config" set:html={safeJsonScript(clientConfig)} />
   <script>
-    import { linePriceRange, sanitizeLines, type BasketLine } from '../../lib/basket';
+    import { toast } from '../../scripts/toast';
+    import { actions as actionStrings } from '../../i18n/actions';
+    import { isLineSelected, lineKey, linePriceRange, sanitizeLines, type BasketLine } from '../../lib/basket';
     import {
       buildOrderPlan,
       estimateCargoFeeAzn,
@@ -162,6 +192,7 @@ const clientConfig = {
     } from '../../lib/checkout';
     import { formatRange, summarizePricing } from '../../lib/price';
     import type { Lang } from '../../lib/types';
+    import { catalogFeed } from '../../scripts/catalog-feed';
     import { trackEvent } from '../../scripts/analytics-client';
 
     interface ClientCatalogItem extends OrderableProduct {
@@ -173,6 +204,7 @@ const clientConfig = {
 
     const cfg = JSON.parse(document.querySelector('#checkout-config')?.textContent ?? '{}');
     const lang = (cfg.lang || 'az') as Lang;
+    const feedback = actionStrings(lang);
     const STORAGE_KEY = 'irzano-basket-v1';
 
     const emptyBox = document.querySelector<HTMLElement>('[data-checkout-empty]');
@@ -194,15 +226,37 @@ const clientConfig = {
     let lines: BasketLine[] = [];
     let currentRequiresFin = false;
     let currentHasUnpriced = false;
+    // A single retry key for this basket: a resubmit after a lost response replays the first order
+    // instead of creating a duplicate. Reset only once an order is confirmed.
+    let previousPayload = '';
+    let idempotencyKey = '';
+    const retrySlot = 'irzano:pending-checkout';
+    async function retryKey(payload: string) {
+      if (previousPayload === payload && idempotencyKey) return idempotencyKey;
+      previousPayload = payload;
+      idempotencyKey = globalThis.crypto?.randomUUID?.() ?? Array.from(
+        crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')
+      ).join('');
+      // A tab may reload after an interrupted response. Never persist the form or contact details.
+      try {
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
+        const fingerprint = Array.from(new Uint8Array(digest)).join('-');
+        const saved = JSON.parse(sessionStorage.getItem(retrySlot) || 'null');
+        if (saved?.fingerprint === fingerprint && typeof saved.key === 'string') idempotencyKey = saved.key;
+        sessionStorage.setItem(retrySlot, JSON.stringify({ fingerprint, key: idempotencyKey }));
+      } catch { /* In-memory retries remain available when storage is disabled. */ }
+      return idempotencyKey;
+    }
 
     function loadBasketLines(): void {
       try {
         const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
-        lines = catalogMap.size > 0
+        const allLines = catalogMap.size > 0
           ? sanitizeLines(raw, new Set(catalogMap.keys()))
           : Array.isArray(raw)
             ? raw.filter((l) => l && typeof l.id === 'string' && Number(l.qty) > 0)
             : [];
+        lines = allLines.filter(isLineSelected);
       } catch {
         lines = [];
       }
@@ -376,6 +430,7 @@ const clientConfig = {
       const totalLabelEl = document.querySelector<HTMLElement>('[data-co-total-label]');
       const totalEl = document.querySelector<HTMLElement>('[data-co-total]');
       const askEl = document.querySelector<HTMLElement>('[data-co-ask]');
+      const instEl = document.querySelector<HTMLElement>('[data-co-installment]');
       const cargoSummaryEl = document.querySelector<HTMLElement>('[data-co-cargo-summary]');
 
       if (totalLabelEl) totalLabelEl.textContent = summaryPricing.primaryLabel;
@@ -384,10 +439,62 @@ const clientConfig = {
         askEl.hidden = !summaryPricing.unpricedNote;
         askEl.textContent = summaryPricing.unpricedNote;
       }
+      if (instEl) {
+        const showInst =
+          cfg.installmentMonths > 0 &&
+          cfg.installmentTpl &&
+          plan.totalMinAzn >= (cfg.installmentMinAzn || 100) &&
+          plan.unpricedCount === 0;
+        instEl.hidden = !showInst;
+        if (showInst) {
+          const monthly = Math.ceil(plan.totalMaxAzn / cfg.installmentMonths);
+          instEl.textContent = cfg.installmentTpl.replace('{monthly}', String(monthly));
+        }
+      }
       if (cargoSummaryEl) {
         cargoSummaryEl.hidden = !summaryPricing.cargoNote;
         cargoSummaryEl.textContent =
           method === 'courier' ? `${summaryPricing.cargoNote} · ${cfg.labels.courierFeeNote}` : summaryPricing.cargoNote;
+      }
+      const costDetailsEl = document.querySelector<HTMLElement>('[data-co-cost-details]');
+      const costListEl = document.querySelector<HTMLElement>('[data-co-cost-list]');
+      if (costDetailsEl && costListEl) {
+        const plus = cfg.plusLabels ?? {};
+        const mkRow = (k: string, v: string) => {
+          const div = document.createElement('div');
+          div.className = 'cost-breakdown__row';
+          const dt = document.createElement('dt');
+          dt.textContent = k;
+          const dd = document.createElement('dd');
+          dd.className = 'num';
+          dd.textContent = v;
+          div.append(dt, dd);
+          return div;
+        };
+        const rows = [
+          mkRow(
+            plus.costProducts ?? 'Products',
+            `${summaryPricing.primaryAmount || '—'}${plan.hasCrossBorder ? ` (~$${plan.crossBorderUsd.toFixed(0)} USD)` : ''}`,
+          ),
+          mkRow(
+            plus.costCargo ?? 'Cargo',
+            cargoMax > 0 ? `~${formatRange({ min: cargoMin, max: cargoMax })}` : '0 ₼',
+          ),
+          mkRow(
+            method === 'courier' ? cfg.labels.courier : cfg.labels.pickup,
+            method === 'courier' ? cfg.labels.courierFeeNote : cfg.labels.pickupFree,
+          ),
+        ];
+        if (plan.requiresFin) {
+          rows.push(
+            mkRow(
+              'Smart Customs',
+              plan.exceedsCustomsLimit ? (plus.costCustomsOver ?? 'Over 300 USD') : (plus.costCustomsOk ?? '0 ₼'),
+            ),
+          );
+        }
+        costListEl.replaceChildren(...rows);
+        costDetailsEl.hidden = false;
       }
       if (submitBtn) {
         submitBtn.textContent = plan.unpricedCount > 0 ? cfg.labels.submitInquiry : cfg.labels.submit;
@@ -397,9 +504,7 @@ const clientConfig = {
     async function init(): Promise<void> {
       if (loadErrBox) loadErrBox.hidden = true;
       try {
-        const res = await fetch('/basket-data.json');
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const list = (await res.json()) as ClientCatalogItem[];
+        const list = await catalogFeed();
         catalogMap = new Map(list.map((p) => [p.id, p]));
         loadBasketLines();
         renderSummary();
@@ -407,10 +512,25 @@ const clientConfig = {
           trackEvent('checkout_start', { meta: { items: lines.length }, fbqEvent: 'InitiateCheckout' });
         }
       } catch {
+        toast(feedback.error, { type: 'error' });
         if (loadErrBox) loadErrBox.hidden = false;
         if (gridWrap) gridWrap.hidden = true;
       }
     }
+
+    let confirmed = false;
+    function refreshBasket() {
+      if (confirmed || !catalogMap.size || submitBtn?.disabled) return;
+      loadBasketLines();
+      renderSummary();
+    }
+    window.addEventListener('irzano:basket-change', refreshBasket);
+    window.addEventListener('storage', event => {
+      if (event.key === STORAGE_KEY || event.key === null) refreshBasket();
+    });
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) refreshBasket();
+    });
 
     retryBtn?.addEventListener('click', () => void init());
 
@@ -424,33 +544,45 @@ const clientConfig = {
       const finVal = normalizeFinCode(String(fd.get('finCode') ?? ''));
 
       if (method === 'courier' && addrVal.length < 5) {
-        firstInvalid = firstInvalid ?? setFieldError('address', cfg.labels.errAddress);
+        { const field = setFieldError('address', cfg.labels.errAddress); firstInvalid ??= field; }
       }
       if (nameVal.length < 2) {
-        firstInvalid = firstInvalid ?? setFieldError('customerName', cfg.labels.errName);
+        { const field = setFieldError('customerName', cfg.labels.errName); firstInvalid ??= field; }
       }
       if (!normalizeAzPhone(phoneVal)) {
-        firstInvalid = firstInvalid ?? setFieldError('phone', cfg.labels.errPhone);
+        { const field = setFieldError('phone', cfg.labels.errPhone); firstInvalid ??= field; }
       }
       if (currentRequiresFin && !finDeferred && finVal.length !== 7) {
-        firstInvalid = firstInvalid ?? setFieldError('finCode', cfg.labels.errFin);
+        { const field = setFieldError('finCode', cfg.labels.errFin); firstInvalid ??= field; }
       }
       return firstInvalid;
     }
 
     form?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!form || !submitBtn) return;
+      if (!form || !submitBtn || submitBtn.disabled || confirmed || !catalogMap.size) return;
+      const displayed = JSON.stringify(lines);
+      loadBasketLines();
+      if (!lines.length || displayed !== JSON.stringify(lines)) {
+        renderSummary();
+        toast(feedback.changed, { type: 'warning' });
+        if (errEl) {
+          errEl.textContent = feedback.changed;
+          errEl.hidden = false;
+        }
+        return;
+      }
       clearFieldErrors();
 
       const fd = new FormData(form);
       const invalidField = validateClient(fd);
       if (invalidField) {
+        toast(cfg.labels.errGeneric, { type: 'error' });
         if (errEl) {
           errEl.textContent = cfg.labels.errGeneric;
           errEl.hidden = false;
         }
-        invalidField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        invalidField.scrollIntoView({ behavior: 'auto', block: 'center' });
         invalidField.focus();
         return;
       }
@@ -470,13 +602,24 @@ const clientConfig = {
           deliveryMethod: String(fd.get('deliveryMethod') ?? 'pickup'),
           address: String(fd.get('address') ?? ''),
           customerNote: String(fd.get('customerNote') ?? ''),
-          items: lines.map((l) => ({ id: l.id, qty: Number(l.qty) || 1, note: String(l.note ?? '') })),
+          // Send the displayed quote for ordinary products as well as variants.
+          items: lines.map((l) => {
+            const product = catalogMap.get(l.id);
+            if (!product) throw new Error('unavailable_product');
+            const range = linePriceRange(l, product);
+            return {
+              id: l.id, qty: l.qty, note: l.note,
+              ...(range ? { unitPriceMin: range.min, unitPriceMax: range.max } : { quotedUnpriced: true }),
+            };
+          }),
         };
+        const key = await retryKey(JSON.stringify(payload));
         const res = await fetch('/api/orders', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(payload),
+          body: JSON.stringify({ ...payload, idempotencyKey: key }),
         });
+        if (res.status === 429) throw new Error('rate_limit');
         const out = (await res.json()) as {
           success?: boolean;
           error?: string;
@@ -486,15 +629,27 @@ const clientConfig = {
         if (!res.ok || !out.success || !out.data?.order) {
           throw out;
         }
+        idempotencyKey = '';
+        previousPayload = '';
+        try { sessionStorage.removeItem(retrySlot); } catch { /* Private browsing. */ }
         const orderCode = out.data.order.code;
+        toast(feedback.order + ' · ' + orderCode, { type: 'success' });
+        try {
+          confirmed = true;
+          const checkedOutKeys = new Set(lines.map((l) => lineKey(l.id, l.note)));
+          const rawAll = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
+          const allStored = Array.isArray(rawAll) ? rawAll : [];
+          const remaining = allStored.filter((l: BasketLine) => !checkedOutKeys.has(lineKey(l.id, l.note)));
+          if (remaining.length === 0) localStorage.removeItem(STORAGE_KEY);
+          else localStorage.setItem(STORAGE_KEY, JSON.stringify(remaining));
+          window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }));
+        } catch { /* A confirmed order must remain visible even if storage fails. */ }
         if (out.data.payment?.redirectUrl) {
-          localStorage.removeItem(STORAGE_KEY);
           location.href = out.data.payment.redirectUrl;
           return;
         }
         const phoneDigits = String(fd.get('phone') ?? '').replace(/\D/g, '').slice(-4);
-        localStorage.removeItem(STORAGE_KEY);
-        window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }));
+
         if (gridWrap) gridWrap.hidden = true;
         if (doneBox) doneBox.hidden = false;
         const doneTitleEl = document.querySelector<HTMLElement>('[data-done-title]');
@@ -507,11 +662,16 @@ const clientConfig = {
         }
         const codeEl = document.querySelector<HTMLElement>('[data-done-code]');
         if (codeEl) codeEl.textContent = orderCode;
-        const trackLink = document.querySelector<HTMLAnchorElement>('[data-done-track]');
-        if (trackLink) trackLink.href = `${cfg.trackUrl}?code=${encodeURIComponent(orderCode)}&phone4=${encodeURIComponent(phoneDigits)}`;
+        const copyButton = doneBox?.querySelector<HTMLButtonElement>('[data-copy-code]');
+        if (copyButton) copyButton.dataset.copyCode = orderCode;
+        const lookup = document.querySelector<HTMLFormElement>('[data-track-form]');
+        if (lookup) {
+          (lookup.elements.namedItem('code') as HTMLInputElement).value = orderCode;
+          (lookup.elements.namedItem('phone4') as HTMLInputElement).value = phoneDigits;
+        }
         const waLink = document.querySelector<HTMLAnchorElement>('[data-done-wa]');
         if (waLink) {
-          const msg = `Salam! Saytdan sifariş verdim. Kod: ${orderCode}`;
+          const msg = `${feedback.orderMessage} · ${orderCode}`;
           waLink.href = `https://wa.me/${cfg.whatsapp}?text=${encodeURIComponent(msg)}`;
         }
       } catch (err) {
@@ -533,16 +693,29 @@ const clientConfig = {
                 ? cfg.labels.errFin
                 : code === 'address_required'
                   ? cfg.labels.errAddress
-                  : cfg.labels.errGeneric;
+                  : code === 'validation_failed' ? cfg.labels.errGeneric
+                  : code === 'rate_limit' ? feedback.rate
+                  : code === 'zoll_routing_forbidden' ? feedback.route
+                  : feedback.error;
           errEl.hidden = false;
         }
+        if (errEl && /^(insufficient_stock|invalid_variant_price|unknown_product|unavailable_product|idempotency_conflict)/.test(code)) {
+          errEl.textContent = {
+            az: 'Səbətdəki məlumat dəyişib. Məhsulu, qiyməti və sayı yenidən yoxlayın.',
+            en: 'Your basket has changed. Check the item, price and quantity before trying again.',
+            ru: 'Корзина изменилась. Проверьте товар, цену и количество перед повторной отправкой.',
+          }[lang];
+        }
+        if (errEl && code.startsWith('insufficient_stock')) errEl.textContent = feedback.limit;
+        toast(errEl?.textContent || feedback.error, { type: 'error' });
         if (focusTarget) {
-          focusTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          focusTarget.scrollIntoView({ behavior: 'auto', block: 'center' });
           focusTarget.focus();
         }
       } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = prevLabel;
+        if (!confirmed) refreshBasket();
       }
     });
 

@@ -32,10 +32,23 @@ CREATE TABLE IF NOT EXISTS products (
   fulfillment_mode TEXT NOT NULL DEFAULT 'europe_preorder', baku_stock_qty INTEGER NOT NULL DEFAULT 0,
   source_country TEXT NOT NULL DEFAULT 'DK', cargo_class TEXT NOT NULL DEFAULT 'standard_cosmetics_bags',
   weight_grams INTEGER NOT NULL DEFAULT 0, cost_eur REAL, cost_dkk REAL,
+  search_blob TEXT NOT NULL DEFAULT '',
   created_by TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS products_brand ON products(brand_key);
 CREATE INDEX IF NOT EXISTS products_category ON products(category);
+-- Published catalog: WHERE status = 'published' ORDER BY idx (src/lib/live-catalog.ts).
+-- A standalone products(status) index is deliberately absent: status is this index's leftmost column.
+CREATE INDEX IF NOT EXISTS products_status_order ON products(status, idx);
+-- Product / guide split, with the catalog ordering carried along; its leftmost column serves products(type).
+CREATE INDEX IF NOT EXISTS products_type_status ON products(type, status, idx);
+-- search_blob holds buildSearchHaystack() + foldSearch() output (src/lib/search.ts): already folded and
+-- lowercased, so NOCASE lets SQLite use this index for LIKE 'token%' prefix scans. Substring ('%token%')
+-- matching still cannot use any b-tree index; that would need FTS5.
+CREATE INDEX IF NOT EXISTS products_search ON products(search_blob COLLATE NOCASE);
+-- The FTS5 index over search_blob (products_fts) and its sync triggers live in src/db/migrate.ts:
+-- trigger bodies contain semicolons, which this file's split(';') loader would tear apart, and FTS5 is
+-- an optional module that has to be created inside a try/catch. src/db/products-fts.ts queries it.
 
 CREATE TABLE IF NOT EXISTS product_media (
   id TEXT PRIMARY KEY, product_id TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0,
@@ -44,7 +57,81 @@ CREATE TABLE IF NOT EXISTS product_media (
 );
 CREATE INDEX IF NOT EXISTS media_product ON product_media(product_id);
 
+CREATE TABLE IF NOT EXISTS customers (
+  id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL,
+  email_verified INTEGER NOT NULL DEFAULT 0, display_name TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS customer_otps (
+  id TEXT PRIMARY KEY, email TEXT NOT NULL, code_hash TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS customer_otps_lookup ON customer_otps(email, created_at);
+CREATE INDEX IF NOT EXISTS customer_otps_expiry ON customer_otps(expires_at);
+CREATE TABLE IF NOT EXISTS customer_identities (
+  provider TEXT NOT NULL, subject TEXT NOT NULL,
+  customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+  PRIMARY KEY(provider, subject), UNIQUE(customer_id, provider)
+);
+CREATE TABLE IF NOT EXISTS customer_sessions (
+  digest TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id), expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS customer_expiry ON customer_sessions(expires);
+CREATE TABLE IF NOT EXISTS customer_limits (
+  digest TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS favorites (
+  customer_id TEXT NOT NULL REFERENCES customers(id), product_id TEXT NOT NULL REFERENCES products(id),
+  created_at INTEGER NOT NULL, PRIMARY KEY(customer_id, product_id)
+);
+CREATE TABLE IF NOT EXISTS reviews (
+  customer_id TEXT NOT NULL REFERENCES customers(id), product_id TEXT NOT NULL REFERENCES products(id),
+  rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5), body TEXT NOT NULL,
+  skin_profile TEXT NOT NULL DEFAULT '', photo_key TEXT NOT NULL DEFAULT '',
+  photos_json TEXT NOT NULL DEFAULT '[]', author_name TEXT NOT NULL DEFAULT '',
+  verified_purchase INTEGER NOT NULL DEFAULT 1, helpful_count INTEGER NOT NULL DEFAULT 0,
+  variant_label TEXT NOT NULL DEFAULT '', hidden INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL, PRIMARY KEY(customer_id, product_id)
+);
+CREATE INDEX IF NOT EXISTS reviews_product ON reviews(product_id, created_at);
+
+CREATE TABLE IF NOT EXISTS review_votes (
+  review_customer_id TEXT NOT NULL, product_id TEXT NOT NULL, voter_key TEXT NOT NULL,
+  created_at INTEGER NOT NULL, PRIMARY KEY(review_customer_id, product_id, voter_key),
+  FOREIGN KEY(review_customer_id, product_id) REFERENCES reviews(customer_id, product_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS review_votes_product ON review_votes(product_id, review_customer_id);
+
+CREATE TABLE IF NOT EXISTS product_questions (
+  id TEXT PRIMARY KEY,
+  product_id TEXT NOT NULL,
+  topic TEXT NOT NULL DEFAULT 'other',
+  question_text TEXT NOT NULL,
+  asker_name TEXT NOT NULL DEFAULT '',
+  answer_text TEXT NOT NULL DEFAULT '',
+  answered_by TEXT,
+  answered_at INTEGER,
+  response_minutes INTEGER,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS questions_product_status ON product_questions(product_id, status, created_at);
+CREATE INDEX IF NOT EXISTS questions_status_time ON product_questions(status, created_at);
+
+CREATE TABLE IF NOT EXISTS product_alerts (
+  id TEXT PRIMARY KEY,
+  product_id TEXT NOT NULL,
+  alert_type TEXT NOT NULL,
+  contact_channel TEXT NOT NULL,
+  contact_value TEXT NOT NULL,
+  lang TEXT NOT NULL DEFAULT 'az',
+  status TEXT NOT NULL DEFAULT 'active',
+  created_at INTEGER NOT NULL,
+  notified_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS alerts_product_status ON product_alerts(product_id, status, created_at);
 CREATE TABLE IF NOT EXISTS orders (
+  customer_id TEXT REFERENCES customers(id),
   id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, status TEXT NOT NULL DEFAULT 'received',
   lang TEXT NOT NULL DEFAULT 'az', customer_name TEXT NOT NULL, phone TEXT NOT NULL,
   contact TEXT NOT NULL DEFAULT '', fin_code TEXT, delivery_method TEXT NOT NULL DEFAULT 'pickup',
@@ -52,8 +139,19 @@ CREATE TABLE IF NOT EXISTS orders (
   total_max_azn REAL NOT NULL DEFAULT 0, cargo_fee_azn REAL NOT NULL DEFAULT 0,
   usd_total REAL NOT NULL DEFAULT 0, duty_azn REAL NOT NULL DEFAULT 0,
   payment_mode TEXT NOT NULL DEFAULT 'manual', payment_status TEXT NOT NULL DEFAULT 'pending',
+  -- Optional client-supplied retry key. Declared without an inline UNIQUE because schema-sync.mjs
+  -- skips UNIQUE columns on the additive ALTER path; the uniqueness lives in the partial index below,
+  -- which runs after the column is guaranteed to exist.
+  idempotency_key TEXT, request_hash TEXT,
   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
 );
+-- Admin order list: ORDER BY created_at DESC (src/lib/orders-repo.ts listAdminOrders).
+CREATE INDEX IF NOT EXISTS orders_customer ON orders(customer_id, created_at);
+CREATE INDEX IF NOT EXISTS orders_time ON orders(created_at);
+CREATE INDEX IF NOT EXISTS orders_status_time_id ON orders(status, created_at, id);
+CREATE INDEX IF NOT EXISTS orders_time_id ON orders(created_at, id);
+-- One order per idempotency key; multiple NULLs are allowed (checkout without a key still works).
+CREATE UNIQUE INDEX IF NOT EXISTS orders_idempotency ON orders(idempotency_key) WHERE idempotency_key IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS order_items (
   id TEXT PRIMARY KEY, order_id TEXT NOT NULL, product_id TEXT NOT NULL,
@@ -82,6 +180,9 @@ CREATE TABLE IF NOT EXISTS order_events (
   tracking_id TEXT, cargo_company TEXT, created_at INTEGER NOT NULL, created_by TEXT
 );
 CREATE INDEX IF NOT EXISTS events_order ON order_events(order_id);
+-- Order timeline: WHERE order_id = ? ORDER BY created_at DESC (src/lib/orders-repo.ts).
+-- This supersedes events_order, which is kept only so existing databases need no DROP INDEX.
+CREATE INDEX IF NOT EXISTS events_order_time ON order_events(order_id, created_at);
 
 CREATE TABLE IF NOT EXISTS price_inquiries (
   id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, product_id TEXT NOT NULL,
@@ -90,13 +191,45 @@ CREATE TABLE IF NOT EXISTS price_inquiries (
   quoted_price_azn REAL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS inquiries_code ON price_inquiries(code);
+-- Admin inquiry list: ORDER BY created_at DESC (src/lib/orders-repo.ts listPriceInquiries).
+CREATE INDEX IF NOT EXISTS inquiries_time ON price_inquiries(created_at);
 
 CREATE TABLE IF NOT EXISTS analytics_events (
   id TEXT PRIMARY KEY, type TEXT NOT NULL, product_id TEXT, path TEXT,
   created_at INTEGER NOT NULL, meta_json TEXT NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS analytics_type_time ON analytics_events(type, created_at);
+-- Time-bounded reads: the recent-events table on /admin/analytics (ORDER BY created_at DESC LIMIT 25),
+-- MIN(created_at) and the per-day range scans in scripts/prune-analytics.mjs.
+CREATE INDEX IF NOT EXISTS analytics_time ON analytics_events(created_at);
+
+-- Retention rollup for analytics_events: one row per UTC day, event type and product.
+-- Deliberately carries no PII and no free text: path and meta_json (which can hold a search query)
+-- are dropped at rollup time. product_id '' means "event had no product".
+CREATE TABLE IF NOT EXISTS analytics_daily (
+  day TEXT NOT NULL, type TEXT NOT NULL, product_id TEXT NOT NULL DEFAULT '',
+  count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, type, product_id)
+);
+-- No secondary index: the primary key's implicit index already serves the day-range reads on
+-- /admin/analytics, and nothing queries this table by type alone.
 
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS order_notifications (
+  id TEXT PRIMARY KEY,
+  order_id TEXT NOT NULL,
+  event_type TEXT NOT NULL,
+  channel TEXT NOT NULL DEFAULT 'queue',
+  status TEXT NOT NULL DEFAULT 'queued',
+  created_at INTEGER NOT NULL,
+  error_code TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS notifications_order ON order_notifications(order_id, created_at);
+CREATE INDEX IF NOT EXISTS customer_limits_expires ON customer_limits(expires);
+CREATE INDEX IF NOT EXISTS order_shipments_batch ON order_shipments(batch_code);
+CREATE INDEX IF NOT EXISTS order_shipments_warehouse ON order_shipments(warehouse);
+CREATE INDEX IF NOT EXISTS order_items_product_order ON order_items(product_id, order_id);
+CREATE INDEX IF NOT EXISTS sessions_expires ON sessions(expires_at);

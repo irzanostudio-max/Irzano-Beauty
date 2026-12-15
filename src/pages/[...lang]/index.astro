@@ -1,7 +1,9 @@
 ---
+import CustomerProof from '../../components/CustomerProof.astro';
 import '../../styles/home.css';
 import '../../styles/cards.css';
 import ProductCard from '../../components/ProductCard.astro';
+import Consult from '../../components/Consult.astro';
 import About from '../../components/home/About.astro';
 import Brands from '../../components/home/Brands.astro';
 import Categories from '../../components/home/Categories.astro';
@@ -12,7 +14,7 @@ import Process from '../../components/home/Process.astro';
 import { FEATURED, SITE } from '../../config';
 import { localePath, t } from '../../i18n/ui';
 import Base from '../../layouts/Base.astro';
-import { coverImage, foundPicture, productById as staticProductById } from '../../lib/catalog';
+import { coverImage, foundPicture } from '../../lib/catalog';
 import { getLiveCatalog } from '../../lib/live-catalog';
 import { imageSrc } from '../../lib/media';
 import { getCardAction } from '../../lib/product-meta';
@@ -29,8 +31,8 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-re
 const live = await getLiveCatalog();
 const s = t(lang);
 const credits = [foundPicture(FEATURED.buyPicture), foundPicture(FEATURED.bringPicture)];
-const heroLead = live.productById(FEATURED.heroReel[0]) ?? staticProductById(FEATURED.heroReel[0]);
-const ogImage = coverImage(heroLead);
+const heroLead = live.productById(FEATURED.heroReel[0]) ?? live.products[0];
+const ogImage = heroLead ? coverImage(heroLead) : null;
 
 // Build ready-to-buy "Seçilmiş məhsullar" row dynamically from live catalog:
 // prefer featured clean-cover priced single items first, then remaining priced items.
@@ -71,7 +73,7 @@ const store = {
 };
 ---
 <Base lang={lang} hasInlineSearch tallFooter={false} credits={credits} image={ogImage ? imageSrc(ogImage, 1200) : undefined} jsonLd={[store]}>
-  <Hero lang={lang} lookupById={(id) => live.productById(id)} />
+  <Hero lang={lang} lookupById={() => heroLead} />
   <Categories lang={lang} products={live.products} />
 
   <section class="home-products wrap" aria-labelledby="featured-products-title">
@@ -89,6 +91,8 @@ const store = {
     </div>
   </section>
 
+  <div class="wrap"><Consult lang={lang} /></div>
+
   <InBaku lang={lang} inBaku={live.inBaku} />
   <Brands lang={lang} brands={live.brands} />
 
@@ -102,5 +106,6 @@ const store = {
 
   <Process lang={lang} />
   <About lang={lang} productsCount={live.products.length} brandsCount={live.brands.length} allGuides={live.guides} />
+  <CustomerProof lang={lang} />
   <Closing lang={lang} />
 </Base>

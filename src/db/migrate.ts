@@ -1,43 +1,59 @@
 import type { Client } from '@libsql/client';
+import {
+  addMissingColumns as syncColumns,
+  declaredColumns,
+  parseStatements,
+  syncSchema,
+} from '../../scripts/schema-sync.mjs';
 import schemaSql from './schema.sql?raw';
 
-/** CREATE statements from src/db/schema.sql (the single source of truth). Comments stripped, then split. */
-export const STATEMENTS: string[] = schemaSql
-  .replace(/--.*$/gm, '')
-  .split(';')
-  .map((s) => s.trim())
-  .filter(Boolean);
+/**
+ * CREATE statements from src/db/schema.sql (the single source of truth).
+ *
+ * Parsed by the shared splitter rather than re-implemented here: SQL comments can contain a `;`,
+ * so stripping them before the split is load-bearing, and that rule needs exactly one home.
+ */
+export const STATEMENTS: string[] = parseStatements(schemaSql);
+
+let ftsEnabled = false;
 
 /**
- * Additive ALTER statements for existing databases (like local.db or an already-seeded Turso DB)
- * that were created before newer columns were added. Safe to re-run: duplicate-column errors are ignored.
+ * True once migrate() has built the full-text index in this process. Callers that can fall back to a
+ * scan (src/lib/catalog-query.ts) should check this instead of assuming FTS5 exists.
  */
-const ADDITIVE_COLUMNS: readonly string[] = [
-  "ALTER TABLE order_items ADD COLUMN note TEXT NOT NULL DEFAULT ''",
-  "ALTER TABLE order_items ADD COLUMN source_country TEXT NOT NULL DEFAULT 'DK'",
-  "ALTER TABLE order_shipments ADD COLUMN batch_code TEXT NOT NULL DEFAULT ''",
-  "ALTER TABLE order_shipments ADD COLUMN receipt_url TEXT NOT NULL DEFAULT ''",
-];
+export function isFtsEnabled(): boolean {
+  return ftsEnabled;
+}
+
+export { FTS_STATEMENTS, migrateFts } from '../../scripts/schema-sync.mjs';
+
+/** The columns schema.sql declares per table, derived from its `CREATE TABLE` statements. */
+export const DECLARED_COLUMNS = declaredColumns(schemaSql);
+
+/** `ALTER TABLE ... ADD COLUMN` for every column an existing table is missing. */
+export function addMissingColumns(client: Client): Promise<string[]> {
+  return syncColumns(client, schemaSql);
+}
 
 /**
  * Idempotent schema creation; run on every seed and once per server process.
  * Raw CREATE TABLE IF NOT EXISTS keeps setup zero-config and works on the exFAT drive without drizzle-kit.
+ *
+ * The ordering this depends on — tables, then missing columns, then everything that references
+ * them — lives in `scripts/schema-sync.mjs` so the seed script runs exactly the same bootstrap.
+ * They were separate implementations once, and they drifted: the seed script never built the
+ * full-text index, so a freshly seeded database had no `products_fts` at all.
  */
 export async function migrate(client: Client): Promise<void> {
-  for (const sql of STATEMENTS) await client.execute(sql);
-  for (const alter of ADDITIVE_COLUMNS) {
-    try {
-      await client.execute(alter);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
-      if (!/duplicate column/i.test(msg)) throw err;
-    }
-  }
+  const { fts } = await syncSchema(client, schemaSql);
+  ftsEnabled = fts;
 }
 
 /** The tables migrate() creates; used by tests to guard against schema drift. */
 export const TABLES = [
+  'customers', 'customer_otps', 'review_votes', 'customer_identities', 'customer_sessions', 'customer_limits', 'favorites', 'reviews',
+  'product_questions', 'product_alerts', 'order_notifications',
   'users', 'sessions', 'login_rate_limits', 'products', 'product_media',
   'orders', 'order_items', 'order_shipments', 'order_events', 'price_inquiries',
-  'analytics_events', 'settings',
+  'analytics_events', 'analytics_daily', 'settings',
 ] as const;

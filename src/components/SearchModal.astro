@@ -1,5 +1,7 @@
 ---
+import { discovery } from '../i18n/discovery';
 import { localePath, t } from '../i18n/ui';
+import { safeJsonScript } from '../lib/seo';
 import type { Lang } from '../lib/types';
 
 interface Props {
@@ -8,6 +10,27 @@ interface Props {
 
 const { lang } = Astro.props;
 const s = t(lang);
+const d = discovery(lang);
+const searchConfig = {
+  lang,
+  productBase: localePath(lang, '/product/'),
+  brandBase: localePath(lang, '/brand/'),
+  guideBase: localePath(lang, '/guide/'),
+  catalogUrl: localePath(lang, '/catalog'),
+  priceAsk: s.product.priceOnRequest,
+  bakuLabel: s.product.inBaku,
+  emptyLabel: s.nav.searchEmpty,
+  allLabel: s.nav.searchAll,
+  errorLabel: s.nav.loadError,
+  retryLabel: s.nav.retry,
+  quickTitle: d.search.quickTitle,
+  recentTitle: d.search.recentTitle,
+  groupBrands: d.search.groupBrands,
+  groupProducts: d.search.groupProducts,
+  groupGuides: d.search.groupGuides,
+  inBakuChip: d.search.inBakuChip,
+  chips: d.search.chips,
+};
 ---
 <dialog
   class="search-dialog"
@@ -37,4 +60,5 @@ const s = t(lang);
     </form>
     <div class="search-dialog__results" data-search-results aria-live="polite"></div>
   </div>
+  <script type="application/json" id="search-discovery-config" set:html={safeJsonScript(searchConfig)} />
 </dialog>
