@@ -26,3 +26,6 @@ exports/
 
 # Vercel build output
 .vercel/
+
+.vercel
+.env*
