@@ -3,6 +3,7 @@ import { trust } from '../i18n/trust';
 import { LANG_LABEL, localePath, stripLocale, t } from '../i18n/ui';
 import { member } from '../i18n/member';
 import { LANGS, type Lang } from '../lib/types';
+import MiniBasketRail from './MiniBasketRail.astro';
 
 interface Props {
   lang: Lang;
@@ -89,13 +90,21 @@ const isCurrent = (href: string) =>
         <circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/>
       </svg>
     </a>
-    <button type="button" class="btn btn--small basket-btn" data-basket-open aria-label={s.nav.basket} aria-haspopup="dialog" aria-controls="basket">
-      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
-        <path d="M5 7h10l1 10H4L5 7Z" fill="none" stroke="currentColor" stroke-width="1.5" />
-        <path d="M7.5 7V5.5a2.5 2.5 0 0 1 5 0V7" fill="none" stroke="currentColor" stroke-width="1.5" />
-      </svg>
-      <span>{s.nav.basket}</span>
-      <span class="basket-btn__count num" data-basket-count>0</span>
-    </button>
+    <div class="header-basket" data-header-basket>
+      <a
+        class="btn btn--small basket-btn"
+        href={localePath(lang, '/basket')}
+        data-header-basket-link
+        aria-label={s.nav.basket}
+      >
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+          <path d="M5 7h10l1 10H4L5 7Z" fill="none" stroke="currentColor" stroke-width="1.5" />
+          <path d="M7.5 7V5.5a2.5 2.5 0 0 1 5 0V7" fill="none" stroke="currentColor" stroke-width="1.5" />
+        </svg>
+        <span>{s.nav.basket}</span>
+        <span class="basket-btn__count num" data-basket-count>0</span>
+      </a>
+      {!['/checkout', '/basket'].includes(here.replace(/\/$/, '')) && <MiniBasketRail lang={lang} />}
+    </div>
   </div>
 </header>

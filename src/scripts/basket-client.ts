@@ -103,7 +103,6 @@ interface Strings {
 }
 
 const STORAGE_KEY = 'irzano-basket-v1';
-const MINI_COLLAPSED_KEY = 'irzano-mini-rail-collapsed';
 const ADDED_FEEDBACK_MS = 2200;
 const POST_CODE = /^[A-Za-z0-9_-]{5,40}$/;
 
@@ -557,24 +556,12 @@ function renderMiniRail(strings: Strings): void {
     return;
   }
 
-  let collapsed = false;
-  try {
-    collapsed = sessionStorage.getItem(MINI_COLLAPSED_KEY) === '1';
-  } catch { /* ignore */ }
-  rail.dataset.collapsed = collapsed ? '1' : '0';
-  const expandedBox = rail.querySelector<HTMLElement>('.mini-rail__expanded');
-  const tabBtn = rail.querySelector<HTMLButtonElement>('.mini-rail__tab');
-  if (expandedBox) expandedBox.hidden = collapsed;
-  if (tabBtn) tabBtn.hidden = !collapsed;
-
   const selectedEntries = known.filter(({ line }) => isLineSelected(line));
   const selectedQty = selectedEntries.reduce((sum, { line }) => sum + line.qty, 0);
-  const totalQty = known.reduce((sum, { line }) => sum + line.qty, 0);
 
   const checkoutLink = rail.querySelector<HTMLAnchorElement>('[data-mini-checkout]');
   const basketLink = rail.querySelector<HTMLAnchorElement>('[data-mini-basket]');
   const subtotalEl = rail.querySelector<HTMLElement>('[data-mini-subtotal]');
-  const tabLabel = rail.querySelector<HTMLElement>('[data-mini-tab-label]');
   const itemsList = rail.querySelector<HTMLUListElement>('[data-mini-items]');
 
   if (checkoutLink) {
@@ -590,10 +577,6 @@ function renderMiniRail(strings: Strings): void {
   }
   if (basketLink && strings.miniRail?.goToBasket) {
     basketLink.textContent = strings.miniRail.goToBasket;
-  }
-  if (tabLabel) {
-    const tpl = strings.miniRail?.expandTpl ?? 'Cart ({n})';
-    tabLabel.textContent = tpl.replace('{n}', String(totalQty));
   }
 
   const usdAzn = strings.usdAzn && strings.usdAzn > 0 ? strings.usdAzn : 1.7;
@@ -627,20 +610,20 @@ function renderMiniRail(strings: Strings): void {
           ? { min: unitRange.min * line.qty, max: unitRange.max * line.qty }
           : null;
         const priceStr = formatRange(lineTotalRange) ?? strings.priceTBDShort;
+        const href = `${productBase}${item.slug}`;
 
         const cb = el('input', { type: 'checkbox', checked: selected });
         cb.dataset.miniSelect = key;
         cb.setAttribute('aria-label', `${item.brand} ${item.name}`);
 
+        const checkWrap = el('label', { className: 'mini-rail__check' }, [cb]);
         const thumbLink = el(
           'a',
-          { className: 'mini-rail__thumb', href: `${productBase}${item.slug}` },
+          { className: 'mini-rail__thumb', href },
           item.thumb ? [el('img', { src: item.thumb, alt: `${item.brand} ${item.name}`, width: 52, height: 64, loading: 'lazy' })] : [],
         );
-        const checkWrap = el('label', { className: 'mini-rail__check' }, [cb]);
-        const mediaWrap = el('div', { className: 'mini-rail__media' }, [thumbLink, checkWrap]);
 
-        const priceNode = el('p', { className: 'mini-rail__price num', textContent: priceStr });
+        const priceNode = el('span', { className: 'mini-rail__price num', textContent: priceStr });
 
         const qtySelect = el('select', { className: 'mini-rail__qty' });
         qtySelect.setAttribute('aria-label', strings.miniRail?.qty ?? 'Qty');
@@ -663,7 +646,14 @@ function renderMiniRail(strings: Strings): void {
         rmBtn.textContent = '×';
 
         const controls = el('div', { className: 'mini-rail__controls' }, [qtySelect, rmBtn]);
-        const li = el('li', { className: 'mini-rail__item' }, [mediaWrap, priceNode, controls]);
+        const bottomBar = el('div', { className: 'mini-rail__bottom' }, [priceNode, controls]);
+        const infoCol = el('div', { className: 'mini-rail__info' }, [
+          el('span', { className: 'mini-rail__brand', textContent: item.brand }),
+          el('a', { className: 'mini-rail__name', href, textContent: item.name }),
+          bottomBar,
+        ]);
+
+        const li = el('li', { className: 'mini-rail__item' }, [checkWrap, thumbLink, infoCol]);
         li.dataset.selected = selected ? '1' : '0';
         return li;
       }),
@@ -921,16 +911,6 @@ document.addEventListener('click', async (event) => {
     if (!commit(addLine(lines, id, 1, variant))) return;
     confirmAdd([id], add, false);
     trackEvent('add_to_basket', { productId: id, fbqEvent: 'AddToCart', fbqPayload: { content_ids: [id], content_type: 'product' } });
-    return;
-  }
-
-  if (target.closest('[data-mini-toggle]')) {
-    const rail = document.querySelector<HTMLElement>('[data-mini-rail]');
-    if (rail) {
-      const nextCollapsed = rail.dataset.collapsed !== '1';
-      try { sessionStorage.setItem(MINI_COLLAPSED_KEY, nextCollapsed ? '1' : '0'); } catch { /* ignore */ }
-      renderMiniRail(strings);
-    }
     return;
   }
 

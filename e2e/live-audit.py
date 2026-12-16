@@ -685,17 +685,22 @@ def main() -> int:
             wait_for_toast(page)
             assert page.url == prev_url, "Disabled checkout link navigated despite 0 selected items"
 
-            # Seed light EU dry item to verify weight headroom suggestion block appears
+            basket_dialog.locator("[data-basket-close]").click()
+            page.wait_for_timeout(350)
+
+            # Seed light EU dry item and test Header click -> /basket + headroom
             page.evaluate(f"localStorage.setItem('irzano-basket-v1', '{json.dumps([{'id': light_eu['id'], 'qty': 1, 'selected': True}])}')")
             page.reload(wait_until="load")
             page.wait_for_timeout(250)
-            page.locator("[data-basket-open]").first.click()
-            basket_dialog.wait_for(state="visible", timeout=5000)
-            basket_dialog.locator("[data-basket-headroom]").wait_for(state="visible", timeout=5000)
+            # Test Header hover Mini-Basket Popover before clicking through to /basket
+            page.locator("[data-header-basket-link]").hover()
+            page.locator("[data-mini-rail]").wait_for(state="visible", timeout=5000)
+            page.locator("[data-header-basket-link]").click()
+            page.wait_for_url("**/basket**", timeout=15000)
+            page.locator("[data-cart-headroom]").wait_for(state="visible", timeout=5000)
 
-            basket_dialog.locator("[data-basket-close]").click()
             exp = samples["expensive_eu"]
-            # Use enough expensive EU items (> 520 AZN total -> > $300 USD)
+            # Use enough expensive EU items (> 520 AZN total -> > $300 USD) on /basket
             seeded_lines = [
                 {"id": exp[0]["id"], "qty": 1, "selected": True},
                 {"id": exp[1]["id"], "qty": 1, "selected": True},
@@ -703,15 +708,13 @@ def main() -> int:
             page.evaluate(f"localStorage.setItem('irzano-basket-v1', '{json.dumps(seeded_lines)}')")
             page.reload(wait_until="load")
             page.wait_for_timeout(250)
-            page.locator("[data-basket-open]").first.click()
-            basket_dialog.wait_for(state="visible", timeout=5000)
-            split_btn = basket_dialog.locator("[data-split-customs]")
+            split_btn = page.locator("[data-cart-split-customs]")
             split_btn.wait_for(state="visible", timeout=5000)
             dismiss_all_toasts(page)
             split_btn.click()
             wait_for_toast(page)
-            checked_count = basket_dialog.locator('[data-action="select"]:checked').count()
-            total_lines = basket_dialog.locator('[data-action="select"]').count()
+            checked_count = page.locator('[data-cart-action="select"]:checked').count()
+            total_lines = page.locator('[data-cart-action="select"]').count()
             assert 1 <= checked_count < total_lines, f"300 USD split failed: checked={checked_count}, total={total_lines}"
             tracker.assert_clean()
             ctx.close()
