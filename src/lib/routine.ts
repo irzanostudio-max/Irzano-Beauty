@@ -1,7 +1,15 @@
 import type { Product } from './types';
+import { isStudioPresentation } from './presentation';
 
 export const ROUTINE_GOALS = ['anti_aging', 'hydration', 'brightening', 'blemish', 'hair_repair'] as const;
 export type RoutineGoal = (typeof ROUTINE_GOALS)[number];
+
+/** Distills verbose encyclopedic keyActives entries into calm 1–3 word ingredient labels for UI badges. */
+export function conciseSignal(raw: string): string {
+  const cleaned = raw.split(/[(\u2014–:]/)[0]?.trim() ?? raw.trim();
+  const short = cleaned.split(/\s+/).slice(0, 3).join(' ');
+  return short.replace(/[,+&]+$/g, '').trim() || raw.slice(0, 24);
+}
 
 export interface RoutineStepResult {
   readonly stepIndex: 0 | 1 | 2;
@@ -51,6 +59,7 @@ function scoreProduct(p: Product, goal: RoutineGoal, bakuFirst: boolean): { scor
     if (hay.includes(kw)) signals.push(kw);
   }
   let score = signals.length * 10;
+  if (isStudioPresentation(p.id)) score += 16;
   if (bakuFirst && p.inStockBaku) score += 25;
   if (p.cargoClass !== 'perfume_aerosol_liquid') score += 2;
   return { score, signals };
@@ -113,7 +122,7 @@ export function buildClinicalRoutine(
       picked.push({
         stepIndex: targetStep,
         product: match.product,
-        matchedSignals: match.product.keyActives.slice(0, 3),
+        matchedSignals: Array.from(new Set(match.product.keyActives.map(conciseSignal).filter(Boolean))).slice(0, 2),
       });
     }
   }

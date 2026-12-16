@@ -7,14 +7,14 @@
   display: grid; gap: 0; align-content: start;
   text-decoration: none; color: var(--ink);
   background: var(--bg);
-  border: 1px solid var(--line);
-  transition: border-color 280ms var(--ease-out);
+  border: 1px solid rgba(154, 128, 79, 0.2);
+  transition: border-color 320ms var(--ease-out);
 }
-.bcard:hover, .bcard:focus-visible { border-color: var(--ink-soft); }
+.bcard:hover, .bcard:focus-visible { border-color: var(--gold); }
 .bcard__pic {
   position: relative; display: block; aspect-ratio: 1 / 1; overflow: hidden;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  background: #f4f1ea;
+  border-bottom: 1px solid rgba(154, 128, 79, 0.16);
 }
 /* Covers come from Instagram and differ wildly in treatment; a touch off the saturation at
    rest settles them into one row, and the hover gives the picture back. */
@@ -41,19 +41,19 @@
   transition: opacity 320ms var(--ease-out), transform 320ms var(--ease-out);
 }
 .bcard:hover .bcard__go, .bcard:focus-visible .bcard__go { opacity: 1; transform: none; }
-.bcard__body { display: grid; gap: 10px; padding: 16px 18px 18px; }
+.bcard__body { display: grid; gap: 11px; padding: 18px 20px 20px; }
 .bcard__name {
   font-family: var(--font-display); font-optical-sizing: auto; font-weight: 400;
-  font-size: clamp(1.2rem, 1rem + 0.85vw, 1.55rem); line-height: 1.15; letter-spacing: -0.015em;
+  font-size: clamp(1.2rem, 1rem + 0.85vw, 1.55rem); line-height: 1.2; letter-spacing: var(--track-lead);
 }
-.bcard__meta { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: var(--step-small); }
+.bcard__meta { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: var(--step-small); letter-spacing: var(--track-small); }
 .bcard__count { color: var(--muted); }
 .bcard__price { font-weight: 500; }
 .bcard__price--ask { font-weight: 400; color: var(--muted); }
 /* The price-range bar: where this brand sits within 35–365 AZN. */
 .bcard__bar { position: relative; height: 2px; background: var(--surface); overflow: hidden; }
-.bcard__bar > span { position: absolute; top: 0; bottom: 0; background: var(--accent); min-width: 6px; }
-.bcard__cats { font-size: var(--step-small); color: var(--muted); line-height: 1.4; }
+.bcard__bar > span { position: absolute; top: 0; bottom: 0; background: var(--champagne); min-width: 6px; }
+.bcard__cats { font-size: var(--step-small); color: var(--muted); line-height: 1.5; letter-spacing: var(--track-body); }
 .bcard:focus-visible { outline: none; }
 .bcard:focus-visible .bcard__pic { outline: 3px solid var(--ink); outline-offset: -3px; }
 .bcard:focus-visible .bcard__name { text-decoration: underline; text-underline-offset: 0.18em; }
@@ -203,17 +203,17 @@
 
 .catfilter { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 0; }
 .catfilter button {
-  min-height: 44px; padding: 10px 18px; border: 1px solid var(--line-strong); cursor: pointer;
-  background: var(--surface); color: var(--ink-soft);
-  font-family: var(--font-text); font-size: var(--step-small); font-weight: 500; line-height: 1;
-  letter-spacing: 0.01em;
-  transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
+  min-height: 44px; padding: 10px 18px; border: 1px solid rgba(154, 128, 79, 0.28); cursor: pointer;
+  background: #f3efe6; color: var(--ink-soft);
+  font-family: var(--font-text); font-size: var(--step-small); font-weight: 400; line-height: 1;
+  letter-spacing: var(--track-small);
+  transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
 }
-.catfilter button:hover { color: var(--ink); border-color: var(--obsidian); background: var(--bg); }
+.catfilter button:hover { color: var(--ink); border-color: var(--gold); background: var(--bg); }
 .catfilter button[aria-pressed='true'] {
-  background: var(--obsidian);
+  background: linear-gradient(135deg, #121b13 0%, #1c271d 100%);
   color: var(--obsidian-ink);
-  border-color: var(--obsidian);
+  border-color: var(--champagne);
 }
 .bcard[hidden] { display: none; }
 .brands-empty {

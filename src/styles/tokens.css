@@ -4,14 +4,14 @@
   --surface: #f2efe8;
   --ground: #eae5db;
   --ink: #1e201c;
-  --muted: #625b50;
+  --muted: #6c655a;
   --deep: #18200d;
   --accent: #2b3821;
   --accent-ink: #f8f6f1;
   --field-1: #232d1a;
   --field-1-ink: #f8f6f1;
   --gold: #9a804f;
-  --gold-soft: color-mix(in srgb, #9a804f 14%, transparent);
+  --gold-soft: color-mix(in srgb, #9a804f 12%, transparent);
   --danger: #8c2d19;
   --stone: #a39a8a;
 
@@ -19,12 +19,12 @@
   --obsidian: #0f1610;
   --obsidian-surface: #162018;
   --obsidian-ink: #f8f5ee;
-  --obsidian-muted: #c8c1b4;
-  --obsidian-line: rgba(201, 169, 110, 0.24);
+  --obsidian-muted: #d2cbc0;
+  --obsidian-line: rgba(201, 169, 110, 0.28);
   --champagne: #c9a96e;
 
-  --line: color-mix(in srgb, var(--ink) 15%, transparent);
-  --line-strong: color-mix(in srgb, var(--ink) 32%, transparent);
+  --line: color-mix(in srgb, var(--ink) 12%, transparent);
+  --line-strong: color-mix(in srgb, var(--ink) 26%, transparent);
   --ink-soft: var(--muted);
 
   --font-display: 'Onest Variable', 'Carlito', 'Calibri', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -37,18 +37,18 @@
   --step-display: clamp(2.5rem, 8vw, 6.5rem);
 
   --step-label: 0.8125rem;
-  --track-label: 0.006em;
+  --track-label: 0.015em;
 
-  --track-small: 0.004em;
-  --track-body: -0.005em;
-  --track-lead: -0.015em;
-  --track-head: -0.024em;
-  --track-display: -0.03em;
+  --track-small: 0.015em;
+  --track-body: 0.008em;
+  --track-lead: -0.004em;
+  --track-head: -0.012em;
+  --track-display: -0.018em;
 
   --margin: clamp(14px, 2.2vw, 32px);
   --shell-max: 1180px;
   --shell-pad: max(var(--margin), calc((100% - var(--shell-max)) / 2));
-  --gutter: 22px;
+  --gutter: clamp(18px, 2.2vw, 28px);
   --section: clamp(64px, 8vw, 128px);
   --header-h: 72px;
 

@@ -108,17 +108,17 @@ const toggleUrl = (nextUnder300: boolean, nextBakuFirst: boolean) =>
           class="routine__toggle"
           href={toggleUrl(!under300, bakuFirst)}
           aria-pressed={under300 ? 'true' : 'false'}
-          style={under300 ? 'background:var(--obsidian);color:var(--champagne);border-color:var(--obsidian);' : ''}
         >
-          <span>{under300 ? '✓' : '○'} {s.routine.under300}</span>
+          <span class="routine__check" aria-hidden="true">{under300 ? '✓' : ''}</span>
+          <span>{s.routine.under300}</span>
         </a>
         <a
           class="routine__toggle"
           href={toggleUrl(under300, !bakuFirst)}
           aria-pressed={bakuFirst ? 'true' : 'false'}
-          style={bakuFirst ? 'background:var(--obsidian);color:var(--champagne);border-color:var(--obsidian);' : ''}
         >
-          <span>{bakuFirst ? '✓' : '○'} {s.routine.bakuFirst}</span>
+          <span class="routine__check" aria-hidden="true">{bakuFirst ? '✓' : ''}</span>
+          <span>{s.routine.bakuFirst}</span>
         </a>
       </div>
     </div>
@@ -129,24 +129,22 @@ const toggleUrl = (nextUnder300: boolean, nextBakuFirst: boolean) =>
       <>
         <div class="routine__grid">
           {routine.steps.map((st) => (
-            <div class="routine-step">
-              <div class="routine-step__head">
-                <span class="routine-step__num num">0{st.stepIndex + 1} · {stepLabels[st.stepIndex]}</span>
-                {st.matchedSignals.length > 0 && (
-                  <p class="routine-step__why">{d.editorial.routineWhyMatched}: {st.matchedSignals.join(' · ')}</p>
-                )}
-              </div>
+            <article class="routine-step">
+              <header class="routine-step__head">
+                <span class="routine-step__index num">0{st.stepIndex + 1}</span>
+                <span class="routine-step__role">{stepLabels[st.stepIndex]}</span>
+              </header>
               <div class="routine-step__card">
                 <ProductCard product={st.product} lang={lang} sizes="(max-width: 900px) 100vw, 33vw" eager />
-                {st.product.keyActives.length > 0 && (
+                {st.matchedSignals.length > 0 && (
                   <div class="routine-step__actives" aria-label={d.editorial.routineActivesLabel}>
-                    {st.product.keyActives.slice(0, 3).map((act) => (
-                      <span class="routine-step__chip">{act}</span>
+                    {st.matchedSignals.map((sig) => (
+                      <span class="routine-step__chip">{sig}</span>
                     ))}
                   </div>
                 )}
               </div>
-            </div>
+            </article>
           ))}
         </div>
 
