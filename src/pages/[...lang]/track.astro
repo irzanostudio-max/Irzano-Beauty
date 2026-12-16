@@ -55,11 +55,17 @@ const orderSummary = order
   : null;
 ---
 <Base lang={lang} title={s.track.title} description={s.track.lead}>
-  <section data-track-result={searched ? (order ? copy.checked : s.track.notFound) : undefined} data-failed={searched && !order ? '1' : undefined} class="track wrap"  aria-labelledby="track-title">
-    <header class="page-head page-head--compact">
-      <h1 id="track-title">{s.track.title}</h1>
-      <p>{s.track.lead}</p>
-    </header>
+  <section class="catalog-mast catalog-mast--compact" aria-labelledby="track-title">
+    <div class="wrap catalog-mast__inner">
+      <div class="catalog-mast__copy">
+        <p class="catalog-mast__eyebrow">{d.editorial.trackMastEyebrow}</p>
+        <h1 class="catalog-mast__title" id="track-title">{s.track.title}</h1>
+        <p class="catalog-mast__lead">{s.track.lead}</p>
+      </div>
+    </div>
+  </section>
+
+  <section data-track-result={searched ? (order ? copy.checked : s.track.notFound) : undefined} data-failed={searched && !order ? '1' : undefined} class="track wrap" aria-label={s.track.title}>
     <CustomsNotice lang={lang} />
 
     {(!order || !user) && <form class="track__search" method="post" action={Astro.url.pathname}>

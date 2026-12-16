@@ -5,12 +5,13 @@ import '../../styles/cards.css';
 import ProductCard from '../../components/ProductCard.astro';
 import Consult from '../../components/Consult.astro';
 import About from '../../components/home/About.astro';
+import BrandMarquee from '../../components/home/BrandMarquee.astro';
 import Brands from '../../components/home/Brands.astro';
-import Categories from '../../components/home/Categories.astro';
 import Closing from '../../components/home/Closing.astro';
 import Hero from '../../components/home/Hero.astro';
 import InBaku from '../../components/home/InBaku.astro';
 import Process from '../../components/home/Process.astro';
+import RitualAtelyesi from '../../components/home/RitualAtelyesi.astro';
 import { FEATURED, SITE } from '../../config';
 import { localePath, t } from '../../i18n/ui';
 import Base from '../../layouts/Base.astro';
@@ -18,6 +19,7 @@ import { coverImage, foundPicture } from '../../lib/catalog';
 import { getLiveCatalog } from '../../lib/live-catalog';
 import { imageSrc } from '../../lib/media';
 import { getCardAction } from '../../lib/product-meta';
+import { buildClinicalRoutine, type RoutineGoal } from '../../lib/routine';
 import { resolveLang } from '../../lib/routes';
 import type { Product } from '../../lib/types';
 
@@ -34,22 +36,58 @@ const credits = [foundPicture(FEATURED.buyPicture), foundPicture(FEATURED.bringP
 const heroLead = live.productById(FEATURED.heroReel[0]) ?? live.products[0];
 const ogImage = heroLead ? coverImage(heroLead) : null;
 
-// Build ready-to-buy "Seçilmiş məhsullar" row dynamically from live catalog:
-// prefer featured clean-cover priced single items first, then remaining priced items.
-const preferredIds = [...FEATURED.heroReel, ...FEATURED.newIn];
+// Curated clean-cover luxury listings for "Seçilmiş məhsullar" (uniform studio packshots, skips text graphics).
+const CLEAN_COVER_CURATED = [
+  'DfQPN-3jZCm', // YSL Couture Mini Clutch
+  'Dc_4JRFDTKX', // Dior Backstage Glow Palette
+  'DbWTuNRjYIv', // Sisley L'Orchidée Highlighter & Blush
+  'DbfMFONjeWw', // YSL Palette & Mascara
+  'DemBpczjdW3', // Guerlain Rouge G
+  'DbarZo5DYKw', // Kiehl's Midnight Recovery Cloud Cream
+  'DdLglk_jUgg', // Giorgio Armani Eye Tint
+  'Dc2ovmuNvtu', // Kiehl's Calendula Herbal-Extract Toner
+  'Ddjd15_jdms', // Guerlain Météorites Brush
+] as const;
+
+const INFOGRAPHIC_SKIP = new Set<string>([
+  'DeVHIS-jZHp', // Shiseido +17% text infographic
+  'DeoITXAjR4p', // Shiseido Vital Perfection text infographic
+  'DcMOVjUDaqV', // Medik8 text infographic
+  'DbsqgoJjSi_', // Clinique quiz infographic
+  'DaH2PCADaI4', // Dior Solar 6H text infographic
+  'DZux_8-Db2k', // Dior Stick multi-callout infographic
+  'DcyArCODWU9', // Lancôme gift box text graphic
+  'Damw-27jR0g', // Kérastase text overlay graphic
+  'Dcd2YnptlHp', // YSL "from Denmark to Baku" text overlay
+  'DaQwEWiB3r6', // Promo badge overlay
+  'DdpII8Ejar_', // Promo text overlay
+  'DcqUF0qiqy1', // Promo text overlay
+]);
+
+const preferredIds = [...CLEAN_COVER_CURATED, ...FEATURED.heroReel, ...FEATURED.newIn];
 const seen = new Set<string>();
 const featuredProducts: Product[] = [];
 
 for (const id of preferredIds) {
+  if (featuredProducts.length >= 8) break;
+  if (INFOGRAPHIC_SKIP.has(id)) continue;
   const p = live.productById(id);
   if (p && p.type === 'product' && p.priceMin !== null && getCardAction(p) === 'add_to_basket' && !seen.has(p.id)) {
     seen.add(p.id);
     featuredProducts.push(p);
   }
 }
+for (const id of CLEAN_COVER_CURATED) {
+  if (featuredProducts.length >= 8) break;
+  const p = live.productById(id);
+  if (p && p.type === 'product' && p.priceMin !== null && !seen.has(p.id)) {
+    seen.add(p.id);
+    featuredProducts.push(p);
+  }
+}
 for (const p of live.products) {
   if (featuredProducts.length >= 8) break;
-  if (!seen.has(p.id) && p.priceMin !== null && getCardAction(p) === 'add_to_basket') {
+  if (!seen.has(p.id) && !INFOGRAPHIC_SKIP.has(p.id) && p.priceMin !== null && getCardAction(p) === 'add_to_basket') {
     seen.add(p.id);
     featuredProducts.push(p);
   }
@@ -62,6 +100,10 @@ for (const p of live.products) {
   }
 }
 
+const RITUAL_GOALS: readonly RoutineGoal[] = ['brightening', 'hydration', 'anti_aging', 'hair_repair'];
+const rituals = RITUAL_GOALS.map((goal) => buildClinicalRoutine(live.products, { goal, under300: true }));
+const curatedFragrances = live.products.filter((p) => p.category === '04_Fragrance_and_Body');
+
 const store = {
   '@context': 'https://schema.org',
   '@type': 'Store',
@@ -72,9 +114,10 @@ const store = {
   ...(Astro.site ? { url: new URL('/', Astro.site).href } : {}),
 };
 ---
-<Base lang={lang} hasInlineSearch tallFooter={false} credits={credits} image={ogImage ? imageSrc(ogImage, 1200) : undefined} jsonLd={[store]}>
+<Base lang={lang} darkHero tallFooter={false} credits={credits} image={ogImage ? imageSrc(ogImage, 1200) : undefined} jsonLd={[store]}>
   <Hero lang={lang} lookupById={() => heroLead} />
-  <Categories lang={lang} products={live.products} />
+  <BrandMarquee lang={lang} brands={live.brands} />
+  <RitualAtelyesi lang={lang} routines={rituals} fragrances={curatedFragrances} />
 
   <section class="home-products wrap" aria-labelledby="featured-products-title">
     <header class="home-products__head">
@@ -95,14 +138,6 @@ const store = {
 
   <InBaku lang={lang} inBaku={live.inBaku} />
   <Brands lang={lang} brands={live.brands} />
-
-  <section class="routine-callout">
-    <div class="routine-callout__text">
-      <h2>{s.routine.title}</h2>
-      <p>{s.routine.homeLead}</p>
-    </div>
-    <a class="btn" href={localePath(lang, '/routine')}>{s.routine.homeCta}</a>
-  </section>
 
   <Process lang={lang} />
   <About lang={lang} productsCount={live.products.length} brandsCount={live.brands.length} allGuides={live.guides} />

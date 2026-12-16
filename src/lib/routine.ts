@@ -15,6 +15,8 @@ export interface BuiltRoutine {
   readonly totalMinAzn: number;
   readonly totalMaxAzn: number;
   readonly totalUsd: number;
+  readonly bakuExcludedAzn: number;
+  readonly hasBakuStock: boolean;
   readonly underCustomsLimit: boolean;
 }
 
@@ -72,7 +74,14 @@ export function buildClinicalRoutine(
   const maxAzn = options.under300 ? limitUsd * usdAzn : Number.POSITIVE_INFINITY;
 
   const candidates = products
-    .filter((p) => p.type === 'product' && p.priceMin !== null && p.priceMin > 0 && p.media.some((m) => m.kind === 'image'))
+    .filter(
+      (p) =>
+        p.type === 'product' &&
+        p.priceMin !== null &&
+        p.priceMin > 0 &&
+        p.media.some((m) => m.kind === 'image') &&
+        !(p.fulfillmentMode === 'baku_stock' && (!p.inStockBaku || (typeof p.bakuStockQty === 'number' && p.bakuStockQty <= 0))),
+    )
     .map((p) => {
       const { score, signals } = scoreProduct(p, options.goal, Boolean(options.bakuFirst));
       return { product: p, score, signals, bucket: stepBucket(p, options.goal) };
@@ -83,21 +92,24 @@ export function buildClinicalRoutine(
   const picked: RoutineStepResult[] = [];
   const usedIds = new Set<string>();
   const usedBrands = new Set<string>();
-  let runningMax = 0;
+  let runningCrossBorderMax = 0;
+
+  const crossBorderDelta = (p: Product): number =>
+    p.inStockBaku ? 0 : (p.priceMax ?? p.priceMin ?? 0);
 
   for (const targetStep of [0, 1, 2] as const) {
     const pool = candidates.filter((c) => !usedIds.has(c.product.id) && c.bucket === targetStep);
     const fallbackPool = pool.length ? pool : candidates.filter((c) => !usedIds.has(c.product.id));
 
     const match =
-      fallbackPool.find((c) => !usedBrands.has(c.product.brand) && runningMax + (c.product.priceMax ?? c.product.priceMin ?? 0) <= maxAzn) ??
-      fallbackPool.find((c) => runningMax + (c.product.priceMax ?? c.product.priceMin ?? 0) <= maxAzn) ??
+      fallbackPool.find((c) => !usedBrands.has(c.product.brand) && runningCrossBorderMax + crossBorderDelta(c.product) <= maxAzn) ??
+      fallbackPool.find((c) => runningCrossBorderMax + crossBorderDelta(c.product) <= maxAzn) ??
       fallbackPool[0];
 
     if (match) {
       usedIds.add(match.product.id);
       usedBrands.add(match.product.brand);
-      runningMax += match.product.priceMax ?? match.product.priceMin ?? 0;
+      runningCrossBorderMax += crossBorderDelta(match.product);
       picked.push({
         stepIndex: targetStep,
         product: match.product,
@@ -111,6 +123,12 @@ export function buildClinicalRoutine(
   const crossBorderMax = picked
     .filter((x) => !x.product.inStockBaku)
     .reduce((s, x) => s + (x.product.priceMax ?? x.product.priceMin ?? 0), 0);
+  const bakuExcludedAzn = Math.round(
+    picked
+      .filter((x) => x.product.inStockBaku)
+      .reduce((s, x) => s + (x.product.priceMax ?? x.product.priceMin ?? 0), 0),
+  );
+  const hasBakuStock = picked.some((x) => x.product.inStockBaku);
   const totalUsd = Math.round((crossBorderMax / usdAzn) * 100) / 100;
 
   return {
@@ -119,6 +137,8 @@ export function buildClinicalRoutine(
     totalMinAzn,
     totalMaxAzn,
     totalUsd,
+    bakuExcludedAzn,
+    hasBakuStock,
     underCustomsLimit: totalUsd <= limitUsd,
   };
 }

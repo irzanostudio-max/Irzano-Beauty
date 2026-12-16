@@ -8,9 +8,9 @@ import { member } from '../i18n/member';
 
 // The faces the first screen is set in, preloaded so the headline does not swap fonts mid-view.
 // Vite emits these once; they are the same files the @font-face rules above point to.
-import interLatin from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
-import interLatinExt from '@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2?url';
-import interCyrillic from '@fontsource-variable/inter/files/inter-cyrillic-wght-normal.woff2?url';
+import onestLatin from '@fontsource-variable/onest/files/onest-latin-wght-normal.woff2?url';
+import onestLatinExt from '@fontsource-variable/onest/files/onest-latin-ext-wght-normal.woff2?url';
+import onestCyrillic from '@fontsource-variable/onest/files/onest-cyrillic-wght-normal.woff2?url';
 
 import BasketDrawer from '../components/BasketDrawer.astro';
 import Footer from '../components/Footer.astro';
@@ -32,12 +32,13 @@ interface Props {
   productId?: string;
   tallFooter?: boolean;
   hasInlineSearch?: boolean;
+  darkHero?: boolean;
   credits?: readonly FoundPicture[];
   /** Structured data for this page (schema.org objects). */
   jsonLd?: readonly Record<string, unknown>[];
 }
 
-const { lang, title, description, image, productId, tallFooter = false, hasInlineSearch = false, credits = [], jsonLd = [] } = Astro.props;
+const { lang, title, description, image, productId, tallFooter = false, hasInlineSearch = false, darkHero = true, credits = [], jsonLd = [] } = Astro.props;
 const metaPixelId = String(import.meta.env.PUBLIC_META_PIXEL_ID ?? process.env.PUBLIC_META_PIXEL_ID ?? '').replace(/\D/g, '');
 const metaPixelScript = /^\d{6,20}$/.test(metaPixelId)
   ? `!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${metaPixelId}');fbq('track','PageView');`
@@ -61,9 +62,9 @@ const organizationLd = buildOrganizationLd(
 // Azerbaijani needs latin-ext as well as latin: ə, Ə and ₼ all live there, and without it the
 // page would fall back mid-word. Russian needs cyrillic, plus latin for the brand names.
 const preloads: Record<Lang, string[]> = {
-  az: [interLatin, interLatinExt],
-  ru: [interCyrillic, interLatin],
-  en: [interLatin],
+  az: [onestLatin, onestLatinExt],
+  ru: [onestCyrillic, onestLatin],
+  en: [onestLatin],
 };
 ---
 <!doctype html>
@@ -102,7 +103,7 @@ const preloads: Record<Lang, string[]> = {
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{fullTitle}</title>
     <meta name="description" content={metaDescription} />
-    <meta name="theme-color" content="#f8f6f1" />
+    <meta name="theme-color" content={darkHero ? '#0f1610' : '#f8f6f1'} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     {preloads[lang].map((href) => <link rel="preload" as="font" type="font/woff2" href={href} crossorigin />)}
     <link rel="canonical" href={absolute(localePath(lang, here))} />
@@ -132,7 +133,7 @@ const preloads: Record<Lang, string[]> = {
   </head>
   <body>
     <a class="skip" href="#main">{lang === 'ru' ? 'К содержанию' : lang === 'en' ? 'Skip to content' : 'Məzmuna keç'}</a>
-    <Header lang={lang} hasInlineSearch={hasInlineSearch} />
+    <Header lang={lang} hasInlineSearch={hasInlineSearch} darkHero={darkHero} />
     <main id="main" data-product-id={productId || undefined}>
       <slot />
       {(productId || here === '/' || here === '/account') && <section class="wrap recent" hidden data-recent>

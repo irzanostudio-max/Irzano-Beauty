@@ -1,4 +1,5 @@
 ---
+import { discovery } from '../i18n/discovery';
 import { trust } from '../i18n/trust';
 import { localePath, t } from '../i18n/ui';
 import type { Lang } from '../lib/types';
@@ -7,6 +8,7 @@ interface Props { lang: Lang; }
 const { lang } = Astro.props;
 const c = trust(lang);
 const s = t(lang);
+const d = discovery(lang);
 const images = [
   { id: '003', width: 443, height: 565 },
   { id: '005', width: 512, height: 812 },
@@ -14,6 +16,7 @@ const images = [
 ];
 ---
 <section class="proof wrap" aria-labelledby="proof-title" id="customer-proof" data-proof-section>
+  <p class="policy-card__num" style="margin-bottom:6px">{d.editorial.aboutProofEyebrow}</p>
   <h2 id="proof-title">{c.proof}</h2>
   <p>{c.source}</p>
   <div class="proof-grid">
@@ -73,12 +76,12 @@ const images = [
 <style>
   @layer base {
     .proof { padding-block: 0 var(--section); }
-    .proof h2 { font-size: var(--step-head); }
-    .proof p { margin-block: 12px 28px; max-width: 65ch; }
+    .proof h2 { font-family: var(--font-display); font-weight: 400; font-size: var(--step-head); }
+    .proof p { margin-block: 10px 26px; max-width: 65ch; color: var(--ink-soft); }
     .proof-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gutter); }
-    .proof figure { margin: 0; }
+    .proof figure { margin: 0; border: 1px solid var(--line); background: var(--surface); }
     .proof img { width: 100%; height: auto; aspect-ratio: 4/5; padding: 12px; background: var(--surface); object-fit: contain; }
-    .proof figcaption { padding-block: 12px; color: var(--muted); font-size: var(--step-small); }
+    .proof figcaption { padding: 10px 14px 14px; color: var(--muted); font-size: var(--step-small); border-top: 1px solid var(--line); background: var(--bg); }
     .proof-lightbox {
       width: min(94vw, 680px); max-height: 90dvh; margin: auto; padding: 18px;
       border: 1px solid var(--line-strong); border-radius: 0; background: var(--bg); color: var(--ink);

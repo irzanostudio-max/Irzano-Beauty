@@ -38,15 +38,13 @@ Colour, from `tokens.css`:
 
 ### Typography
 
-Inter Variable is the only family for storefront and admin. Both font tokens use the
-same local family. Preload Latin and the locale's needed Latin Extended or Cyrillic
-subset. Use upright text throughout, including coloured emphasis in the hero.
+`Onest Variable` (paired with metric-compatible `Carlito` / `Calibri` fallback) is the typeface for storefront and admin. Both font tokens use the same humanist sans stack. Preload Latin and the locale's needed Latin Extended or Cyrillic subset. Use calm, sharp weight-`400` display headings and upright text throughout.
 
 | Use | Weight | Tracking | Line height |
 |---|---:|---:|---:|
-| Hero | 600 | −0.030em | 1.06 |
-| Section headings | 600 | −0.024em | 1.12 |
-| Product and card headings | 500–600 | −0.015em | 1.20 |
+| Hero | 400 | −0.030em | 1.06 |
+| Section headings | 400 | −0.024em | 1.12 |
+| Product and card headings | 400–500 | −0.015em | 1.20 |
 | Body and controls | 400, labels and buttons 500 | −0.005em | 1.55 |
 
 Scale is fluid and already tuned per step with its own tracking
@@ -80,11 +78,9 @@ Motion: `--ease-out`, `--ease-soft`, `--dur-press|ui|move|enter`, `--stagger`.
 
 ## 4. Current page shapes (preserve unless asked)
 
-- **Header:** sticky, hides on scroll down (`is-away`), hairline on stick
-  (`is-stuck`), `view-transition-name: site-header`.
-- **Home:** compact hero (headline, one line, inline search, one featured product),
-  category strip with counts, "Seçilmiş məhsullar" grid.
-- **Catalog:** search, filter sheet, sort, 4/3/2-column grid, "Bakıdadır" corner flag.
+- **Header:** sticky Obsidian-Emerald (`#0f1610`), stacked `IRZANO / BEAUTY` monogram, 5 centered nav links in `1180px` shell, hides on scroll down (`is-away`), `view-transition-name: site-header`.
+- **Home:** full-bleed Nero Marquina stone hero, monochrome luxury house marquee, bento Ritual Atelier (`01/02/03`) + expandable Obsidian concierge drawer, 4-column studio product gallery, Bakersfield/Baku compact hub.
+- **Catalog:** compact Obsidian masthead with live 300 USD Smart Customs duty headroom meter, 1-row category quick ribbon, integrated 1-row search/sort toolbar, semantic `<aside>` accordion filters + dynamic cross-facet counts (mobile bottom-sheet `<dialog>`), 3/2-column studio-curated grid, fuzzy typo recovery.
 - **Product:** gallery with thumbnails + view transition on the hero image, brand /
   name / variant / price, delivery and cargo line, quantity, basket, WhatsApp
   fallback, accordions (Haqqında, aktiv maddələr, istifadə, diqqət, çatdırılma),

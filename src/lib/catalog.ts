@@ -2,6 +2,7 @@ import catalogData from '../data/catalog.json';
 import foundData from '../data/found.json';
 import { CATEGORY_LABELS, GUIDE_TITLES, label } from '../i18n/ui';
 import { pickCleanest } from './brand';
+import { PREFERRED_COVER_SLIDE, isStudioPresentation } from './presentation';
 import { priceRange, type PriceRange } from './price';
 import { brandName, cleanName, productSlug, slugify } from './text';
 import type { ImageMedia, Lang, Product, RawItem } from './types';
@@ -132,7 +133,17 @@ export function images(product: Product): ImageMedia[] {
 }
 
 export function coverImage(product: Product): ImageMedia | null {
-  return images(product)[0] ?? null;
+  const imgs = images(product);
+  if (imgs.length === 0) return null;
+  const preferred = PREFERRED_COVER_SLIDE[product.id];
+  if (preferred !== undefined && imgs[preferred]) return imgs[preferred];
+  return imgs[0];
+}
+
+export function hoverImage(product: Product): ImageMedia | null {
+  const imgs = images(product);
+  const cover = coverImage(product);
+  return imgs.find((img) => img !== cover) ?? null;
 }
 
 export interface BrandCardData {
@@ -146,11 +157,24 @@ const MIN_HERO_WIDTH = 400;
 
 /** The single cleanest product photograph across a set of products, to front a brand or category. */
 export function cleanestImage(products: readonly Product[]): ImageMedia | null {
-  const candidates = products.flatMap((p, index) =>
-    images(p)
-      .filter((img) => img.w >= MIN_HERO_WIDTH)
-      .map((img) => ({ img, priced: p.priceMin !== null, busy: img.busy, area: img.w * img.h, index })),
-  );
+  const studioProducts = products.filter((p) => isStudioPresentation(p.id) && images(p).some((img) => img.w >= MIN_HERO_WIDTH));
+  const pool = studioProducts.length > 0 ? studioProducts : products;
+  const candidates = pool.flatMap((p, index) => {
+    const imgs = images(p);
+    const preferred = PREFERRED_COVER_SLIDE[p.id];
+    const picked =
+      preferred !== undefined && imgs[preferred] && imgs[preferred].w >= MIN_HERO_WIDTH
+        ? [imgs[preferred]]
+        : imgs.filter((img) => img.w >= MIN_HERO_WIDTH);
+    return picked.map((img) => ({
+      img,
+      priced: p.priceMin !== null,
+      // Slight preference toward near-square/portrait proportions so wide strips don't get vertically cropped.
+      busy: img.busy + (img.h / img.w < 0.85 ? 0.08 : 0),
+      area: img.w * img.h,
+      index,
+    }));
+  });
   return pickCleanest(candidates)?.img ?? null;
 }
 

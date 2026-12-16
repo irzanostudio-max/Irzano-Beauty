@@ -2,6 +2,7 @@
 import '../../styles/pages.css';
 import ProductCard from '../../components/ProductCard.astro';
 import Base from '../../layouts/Base.astro';
+import { discovery } from '../../i18n/discovery';
 import { localePath, t } from '../../i18n/ui';
 import { getLiveCatalog } from '../../lib/live-catalog';
 import { summarizePricing } from '../../lib/price';
@@ -17,6 +18,7 @@ if (!lang) return new Response('Not found', { status: 404 });
 Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
 
 const s = t(lang);
+const d = discovery(lang);
 const rawGoal = Astro.url.searchParams.get('goal') ?? 'hydration';
 const goal = (ROUTINE_GOALS as readonly string[]).includes(rawGoal) ? (rawGoal as RoutineGoal) : 'hydration';
 const under300 = Astro.url.searchParams.get('under300') !== '0';
@@ -33,6 +35,11 @@ const routine = buildClinicalRoutine(products, {
 
 const stepLabels = goal === 'hair_repair' ? s.routine.stepHair : s.routine.steps;
 const bundleIds = routine.steps.map((st) => st.product.id).join(',');
+const bakuCustomsNote = ({
+  az: `Bakı stoku ${settings.customsFreeLimitUsd} USD gömrük limitinə daxil deyil.`,
+  ru: `Товары в Баку не входят в таможенный лимит ${settings.customsFreeLimitUsd} USD.`,
+  en: `Baku in-stock items are excluded from the ${settings.customsFreeLimitUsd} USD customs limit.`,
+})[lang];
 const bundleSummary = summarizePricing(
   {
     min: routine.totalMinAzn,
@@ -43,15 +50,44 @@ const bundleSummary = summarizePricing(
   },
   lang,
 );
+
+const routineRatio = Math.min(1, Math.max(0, routine.totalUsd / Math.max(1, settings.customsFreeLimitUsd)));
+const routineRemainingUsd = Math.max(0, Math.round(settings.customsFreeLimitUsd - routine.totalUsd));
+const toggleUrl = (nextUnder300: boolean, nextBakuFirst: boolean) =>
+  `${localePath(lang, '/routine')}?${new URLSearchParams({
+    goal,
+    under300: nextUnder300 ? '1' : '0',
+    bakuFirst: nextBakuFirst ? '1' : '0',
+  }).toString()}`;
 ---
 <Base lang={lang} title={s.routine.title} description={s.routine.lead}>
-  <section class="routine wrap" aria-labelledby="routine-title">
-    <header class="page-head" data-reveal-group>
-      <h1 id="routine-title" data-reveal>{s.routine.title}</h1>
-      <p data-reveal style="--i:1">{s.routine.lead}</p>
-    </header>
+  <section class="catalog-mast catalog-mast--compact" aria-labelledby="routine-title">
+    <div class="wrap catalog-mast__inner">
+      <div class="catalog-mast__copy">
+        <p class="catalog-mast__eyebrow">{d.editorial.routineMastEyebrow}</p>
+        <h1 class="catalog-mast__title" id="routine-title">{s.routine.title}</h1>
+        <p class="catalog-mast__lead">{s.routine.lead}</p>
+      </div>
 
-    <form class="routine__form" method="GET">
+      <aside class="customs-hud" aria-label={d.editorial.routineCustomsMeter}>
+        <div class="customs-hud__top">
+          <span class="customs-hud__label">{d.editorial.routineCustomsMeter}</span>
+          <strong class="customs-hud__val num" data-over={routine.totalUsd > settings.customsFreeLimitUsd ? '1' : '0'}>
+            {routine.totalUsd > settings.customsFreeLimitUsd
+              ? d.catalogHud.customsOver(Math.ceil(routine.totalUsd - settings.customsFreeLimitUsd))
+              : d.catalogHud.customsRemaining(routineRemainingUsd, settings.customsFreeLimitUsd)}
+          </strong>
+        </div>
+        <div class="customs-hud__track" aria-hidden="true">
+          <span class="customs-hud__fill" style={`transform: scaleX(${routineRatio.toFixed(3)})`}></span>
+        </div>
+        <p class="customs-hud__sub">{routine.hasBakuStock ? bakuCustomsNote : d.catalogHud.bakuExempt}</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="routine wrap" aria-label={s.routine.title}>
+    <div class="routine__form">
       <div class="routine__goals" role="group" aria-label={s.routine.title}>
         {ROUTINE_GOALS.map((g) => {
           const params = new URLSearchParams({ goal: g, under300: under300 ? '1' : '0', bakuFirst: bakuFirst ? '1' : '0' });
@@ -67,17 +103,25 @@ const bundleSummary = summarizePricing(
         })}
       </div>
 
-      <input type="hidden" name="goal" value={goal} />
-      <label class="check">
-        <input type="checkbox" name="under300" value="1" checked={under300} onchange="this.form.submit()" />
-        <span>{s.routine.under300}</span>
-      </label>
-      <label class="check">
-        <input type="checkbox" name="bakuFirst" value="1" checked={bakuFirst} onchange="this.form.submit()" />
-        <span>{s.routine.bakuFirst}</span>
-      </label>
-      <noscript><button type="submit" class="btn btn--small">{s.track.submit}</button></noscript>
-    </form>
+      <div class="routine__toggles" role="group" aria-label={d.editorial.routineInstantLabel}>
+        <a
+          class="routine__toggle"
+          href={toggleUrl(!under300, bakuFirst)}
+          aria-pressed={under300 ? 'true' : 'false'}
+          style={under300 ? 'background:var(--obsidian);color:var(--champagne);border-color:var(--obsidian);' : ''}
+        >
+          <span>{under300 ? '✓' : '○'} {s.routine.under300}</span>
+        </a>
+        <a
+          class="routine__toggle"
+          href={toggleUrl(under300, !bakuFirst)}
+          aria-pressed={bakuFirst ? 'true' : 'false'}
+          style={bakuFirst ? 'background:var(--obsidian);color:var(--champagne);border-color:var(--obsidian);' : ''}
+        >
+          <span>{bakuFirst ? '✓' : '○'} {s.routine.bakuFirst}</span>
+        </a>
+      </div>
+    </div>
 
     {routine.steps.length === 0 ? (
       <p class="checkout__notice">{s.routine.empty}</p>
@@ -86,11 +130,22 @@ const bundleSummary = summarizePricing(
         <div class="routine__grid">
           {routine.steps.map((st) => (
             <div class="routine-step">
-              <span class="routine-step__num">{stepLabels[st.stepIndex]}</span>
-              <ProductCard product={st.product} lang={lang} sizes="(max-width: 900px) 100vw, 33vw" />
-              {st.matchedSignals.length > 0 && (
-                <p class="routine-step__why">{st.matchedSignals.join(' · ')}</p>
-              )}
+              <div class="routine-step__head">
+                <span class="routine-step__num num">0{st.stepIndex + 1} · {stepLabels[st.stepIndex]}</span>
+                {st.matchedSignals.length > 0 && (
+                  <p class="routine-step__why">{d.editorial.routineWhyMatched}: {st.matchedSignals.join(' · ')}</p>
+                )}
+              </div>
+              <div class="routine-step__card">
+                <ProductCard product={st.product} lang={lang} sizes="(max-width: 900px) 100vw, 33vw" eager />
+                {st.product.keyActives.length > 0 && (
+                  <div class="routine-step__actives" aria-label={d.editorial.routineActivesLabel}>
+                    {st.product.keyActives.slice(0, 3).map((act) => (
+                      <span class="routine-step__chip">{act}</span>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           ))}
         </div>
@@ -98,13 +153,14 @@ const bundleSummary = summarizePricing(
         <div class="routine__bar">
           <div class="routine__totals">
             <strong class="num">{bundleSummary.primaryLabel}: {bundleSummary.primaryAmount || '—'}</strong>
-            <span class="checkout__hint num">
+            <span class="num">
               {s.basket.customsGauge(routine.totalUsd, settings.customsFreeLimitUsd)} · {bundleSummary.cargoNote}
             </span>
+            {routine.hasBakuStock && <span>{bakuCustomsNote}</span>}
           </div>
           <button
             type="button"
-            class="btn"
+            class="atelier-btn atelier-btn--ivory"
             data-add-bundle={bundleIds}
             data-bundle-done={s.routine.bundleAdded}
           >

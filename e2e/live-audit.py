@@ -270,7 +270,7 @@ def check_inter(page: Page, selectors: list[str]) -> None:
             const bad = elements.filter(el => {
                 const css = getComputedStyle(el);
                 const families = css.fontFamily.split(',').map(s=>s.trim().replace(/['"]/g,''));
-                return families[0] !== 'Inter Variable' || families.includes('serif') ||
+                return families[0] !== 'Onest Variable' || families.includes('serif') ||
                     /garamond|georgia/i.test(css.fontFamily) || css.fontStyle !== 'normal';
             });
             return {selector, count:elements.length, bad:bad.map(el=>el.className)};
@@ -278,7 +278,7 @@ def check_inter(page: Page, selectors: list[str]) -> None:
     }""", selectors)
     assert all(r["count"] and not r["bad"] for r in report), f"Typography failure: {report}"
     assert page.evaluate("""() => Array.from(document.fonts).some(f =>
-        f.family.includes('Inter Variable') && f.status === 'loaded')"""), "Inter failed to load"
+        f.family.includes('Onest Variable') && f.status === 'loaded')"""), "Onest failed to load"
 
 
 def check_auth_dialog(page: Page) -> Any:
@@ -287,7 +287,7 @@ def check_auth_dialog(page: Page) -> Any:
     check_width(page)
     expect(modal.locator("[name=email]")).to_be_visible()
     expect(modal.locator("[name=password]")).not_to_be_visible()
-    for provider in ("google", "apple", "facebook"):
+    for provider in ("google",):
         button = modal.locator(f'[data-provider="{provider}"]')
         expect(button).to_be_visible()
         rect = button.bounding_box()
@@ -307,7 +307,7 @@ def authenticate_favorite(page: Page, prefix: str, product: dict[str, Any]) -> N
     account.click()
     modal = check_auth_dialog(page)
     # The sandbox has no OAuth credentials. A setup hint must leave email sign-in usable.
-    for provider in ("google", "apple", "facebook"):
+    for provider in ("google",):
         assert modal.locator(f'[data-provider="{provider}"]').get_attribute("data-unconfigured") is not None, (
             "Disable OAuth credentials in the local audit environment"
         )

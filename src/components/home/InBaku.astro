@@ -12,6 +12,8 @@ interface Props {
 const { lang, inBaku = IN_BAKU } = Astro.props;
 const s = t(lang);
 const products = inBaku.slice(0, 4);
+const isCompact = products.length <= 2;
+const isThree = products.length === 3;
 ---
 {products.length > 0 && (
   <section class="baku" aria-labelledby="baku-title">
@@ -22,10 +24,36 @@ const products = inBaku.slice(0, 4);
       </div>
       <a class="band__link" href={`${localePath(lang, '/catalog')}?baku=1`}>{s.baku.link}</a>
     </div>
-    <div class="grid-products">
-      {products.map((product) => (
-        <ProductCard product={product} lang={lang} sizes="(max-width: 760px) 50vw, 25vw" />
-      ))}
-    </div>
+
+    {isCompact ? (
+      <div class="baku__compact">
+        <div class="grid-products grid-products--compact">
+          {products.map((product) => (
+            <ProductCard product={product} lang={lang} sizes="(max-width: 760px) 50vw, 30vw" />
+          ))}
+        </div>
+        <aside class="baku-aside">
+          <p class="baku-aside__eyebrow">BAKI · LOCAL HUB</p>
+          <h3 class="baku-aside__title">{s.baku.asideTitle}</h3>
+          <ul class="baku-aside__list">
+            {s.baku.asidePoints.map((pt, i) => (
+              <li>
+                <span class="baku-aside__num num" aria-hidden="true">0{i + 1}</span>
+                <span>{pt}</span>
+              </li>
+            ))}
+          </ul>
+          <a class="atelier-btn atelier-btn--ghost baku-aside__cta" href={`${localePath(lang, '/catalog')}?baku=1`}>
+            {s.baku.link}
+          </a>
+        </aside>
+      </div>
+    ) : (
+      <div class:list={['grid-products', { 'grid-products--three': isThree }]}>
+        {products.map((product) => (
+          <ProductCard product={product} lang={lang} sizes={isThree ? '(max-width: 760px) 50vw, 33vw' : '(max-width: 760px) 50vw, 25vw'} />
+        ))}
+      </div>
+    )}
   </section>
 )}

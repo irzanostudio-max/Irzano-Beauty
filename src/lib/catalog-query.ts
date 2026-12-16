@@ -46,6 +46,7 @@ import {
   type ClinicalGoal,
   type DeliverySpeed,
 } from './facets';
+import { isStudioPresentation, STUDIO_DEPRIORITIZE_IDS } from './presentation';
 import { getLiveCatalog } from './live-catalog';
 import { buildSearchHaystack, expandSearchTokens, matchesSearchQuery } from './search';
 import { verifiedRatingMap, verifiedReview } from './verified-rating';
@@ -205,7 +206,8 @@ function lowPrice(p: Product): number | null {
 
 /**
  * The catalog's sort orders, matching `compare()` in `src/scripts/catalog-filter.ts` exactly:
- * `featured` floats Baku stock, then priced items; unpriced items always sink in price sorts.
+ * `featured` floats Baku stock, clean studio packshots, then priced items; unpriced items
+ * always sink in price sorts.
  */
 export function compareProducts(
   sort: CatalogSort,
@@ -218,6 +220,8 @@ export function compareProducts(
     if (bakuDelta !== 0) return bakuDelta;
     const pricedDelta = Number(lowPrice(b) !== null) - Number(lowPrice(a) !== null);
     if (pricedDelta !== 0) return pricedDelta;
+    const studioDelta = Number(isStudioPresentation(b.id)) - Number(isStudioPresentation(a.id));
+    if (studioDelta !== 0) return studioDelta;
     return baseOrder(a, b);
   };
 
@@ -444,9 +448,13 @@ function sqlOrder(sort: CatalogSort): SQL[] {
   const recency: SQL[] = [desc(productsTable.postedAt), asc(productsTable.index)];
 
   if (sort === 'new') return recency;
+  const studioExpr = STUDIO_DEPRIORITIZE_IDS.length
+    ? desc(sql`CASE WHEN ${productsTable.id} NOT IN (${sql.join(STUDIO_DEPRIORITIZE_IDS.map((id) => sql`${id}`), sql`, `)}) THEN 1 ELSE 0 END`)
+    : desc(sql`1`);
   const featured: SQL[] = [
     desc(sql`CASE WHEN ${inStockBakuSql} THEN 1 ELSE 0 END`),
     desc(sql`CASE WHEN ${productsTable.priceMin} IS NOT NULL THEN 1 ELSE 0 END`),
+    studioExpr,
     ...recency,
   ];
   if (sort === 'featured') return featured;

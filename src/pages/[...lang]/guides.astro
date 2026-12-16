@@ -2,8 +2,9 @@
 import '../../styles/pages.css';
 import Img from '../../components/Img.astro';
 import Base from '../../layouts/Base.astro';
+import { discovery } from '../../i18n/discovery';
 import { localePath, t } from '../../i18n/ui';
-import { coverImage, guideTitle } from '../../lib/catalog';
+import { categoryLabel, coverImage, guideTitle } from '../../lib/catalog';
 import { getLiveCatalog } from '../../lib/live-catalog';
 import { resolveLang } from '../../lib/routes';
 
@@ -16,26 +17,50 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-re
 
 const { guides: liveGuides } = await getLiveCatalog();
 const s = t(lang);
+const d = discovery(lang);
 const guides = [...liveGuides].sort((a, b) => (b.postedAt || '').localeCompare(a.postedAt || ''));
+const locale = lang === 'az' ? 'az-AZ' : lang === 'ru' ? 'ru-RU' : 'en-GB';
+const monthYear = (date: string) =>
+  date ? new Date(`${date}T12:00:00`).toLocaleDateString(locale, { month: 'short', year: 'numeric' }) : '';
 ---
 <Base lang={lang} title={s.guides.title} description={s.guides.lead}>
-  <section class="guides wrap" aria-labelledby="guides-title">
-    <header class="page-head" data-reveal-group>
-      <h1 id="guides-title" data-reveal>{s.guides.title}</h1>
-      <p data-reveal style="--i:1">{s.guides.lead}</p>
-    </header>
+  <section class="catalog-mast catalog-mast--compact" aria-labelledby="guides-title">
+    <div class="wrap catalog-mast__inner">
+      <div class="catalog-mast__copy">
+        <p class="catalog-mast__eyebrow">{d.editorial.guidesMastEyebrow}</p>
+        <h1 class="catalog-mast__title" id="guides-title">{s.guides.title}</h1>
+        <p class="catalog-mast__lead">{s.guides.lead}</p>
+      </div>
+      <div class="brand-mast__stats">
+        <div class="brand-mast__stat">
+          <span class="brand-mast__label">{s.guides.title}</span>
+          <strong class="brand-mast__val num">{d.editorial.guidesCountLabel(guides.length)}</strong>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="guides wrap" aria-label={s.guides.title}>
     <ul class="guides__list">
       {guides.map((g) => {
         const cover = coverImage(g);
         const summary = g.summary[lang] || g.summary.az;
+        const href = localePath(lang, `/guide/${g.slug}`);
+        const dateTag = monthYear(g.postedAt);
+        const catTag = categoryLabel(g.category, lang);
         return (
           <li class="guide-row" data-reveal-group>
-            <a class="guide-row__pic pic" href={localePath(lang, `/guide/${g.slug}`)} tabindex="-1" aria-hidden="true">
-              {cover && <Img image={cover} alt="" sizes="(max-width: 760px) 40vw, 18vw" />}
+            <a class="guide-row__pic pic" href={href} tabindex="-1" aria-hidden="true">
+              {cover && <Img image={cover} alt="" sizes="(max-width: 760px) 60vw, 400px" />}
             </a>
             <div class="guide-row__text">
-              <h2 data-reveal><a href={localePath(lang, `/guide/${g.slug}`)}>{guideTitle(g, lang)}</a></h2>
-              <p data-reveal style="--i:1">{summary}</p>
+              <div class="guide-row__meta">
+                <span>{catTag}</span>
+                {dateTag && <span class="num">· {dateTag}</span>}
+              </div>
+              <h2 data-reveal><a href={href}>{guideTitle(g, lang)}</a></h2>
+              <p class="guide-row__summary" data-reveal style="--i:1">{summary}</p>
+              <a class="text-link guide-row__read" href={href}>{d.editorial.guidesReadCta}</a>
             </div>
           </li>
         );

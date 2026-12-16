@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.astro/
+.cache/
+.vercel/
+.env
+.env.*
+!.env.example
+local.db
+local.db-*
+.tmp-e2e.db*
+public/uploads/
+public/media/u/
+exports/
+qa/

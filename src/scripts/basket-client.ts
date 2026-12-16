@@ -134,6 +134,7 @@ function readStorage(): BasketLine[] {
 function writeStorage(next: BasketLine[]): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent('irzano:basket-update', { detail: { lines: next, items } }));
     return true;
   } catch {
     toast(getFeedback().storage, { type: 'error' });

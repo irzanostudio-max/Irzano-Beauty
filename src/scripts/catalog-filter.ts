@@ -1,9 +1,10 @@
 import { toast } from './toast';
 import { actions } from '../i18n/actions';
 import { pluralRu } from '../lib/plural';
-import { matchesSearchQuery } from '../lib/search';
+import { matchesSearchQuery, scoreSearchMatch, suggestSearchTerms } from '../lib/search';
 
 const PAGE_SIZE = 24;
+const BASKET_KEY = 'irzano-basket-v1';
 
 interface Filters {
   category: string;
@@ -82,30 +83,33 @@ function readUrl(f: HTMLFormElement): void {
   );
 }
 
-function matches(card: HTMLElement, f: Filters): boolean {
+function matches(card: HTMLElement, f: Filters, skipDim?: keyof Filters): boolean {
   const d = card.dataset;
-  if (f.category && d.category !== f.category) return false;
-  if (f.brand && d.brand !== f.brand) return false;
-  if (f.baku && d.baku !== '1') return false;
-  if (f.priced && !d.price) return false;
-  if (f.delivery && d.delivery !== f.delivery) return false;
-  if (f.goal && !(d.goals ?? '').split(',').includes(f.goal)) return false;
-  if (f.active && !(d.actives ?? '').split(',').includes(f.active)) return false;
+  if (skipDim !== 'category' && f.category && d.category !== f.category) return false;
+  if (skipDim !== 'brand' && f.brand && d.brand !== f.brand) return false;
+  if (skipDim !== 'baku' && f.baku && d.baku !== '1') return false;
+  if (skipDim !== 'priced' && f.priced && !d.price) return false;
+  if (skipDim !== 'delivery' && f.delivery && d.delivery !== f.delivery) return false;
+  if (skipDim !== 'goal' && f.goal && !(d.goals ?? '').split(',').includes(f.goal)) return false;
+  if (skipDim !== 'active' && f.active && !(d.actives ?? '').split(',').includes(f.active)) return false;
 
-  const minP = f.minPrice !== '' ? Number(f.minPrice) : null;
-  const maxP = f.maxPrice !== '' ? Number(f.maxPrice) : null;
-  const cardPrice = d.price ? Number(d.price) : null;
-  if (minP !== null && Number.isFinite(minP) && (cardPrice === null || cardPrice < minP)) return false;
-  if (maxP !== null && Number.isFinite(maxP) && (cardPrice === null || cardPrice > maxP)) return false;
+  if (skipDim !== 'minPrice') {
+    const minP = f.minPrice !== '' ? Number(f.minPrice) : null;
+    const maxP = f.maxPrice !== '' ? Number(f.maxPrice) : null;
+    const cardPrice = d.price ? Number(d.price) : null;
+    if (minP !== null && Number.isFinite(minP) && (cardPrice === null || cardPrice < minP)) return false;
+    if (maxP !== null && Number.isFinite(maxP) && (cardPrice === null || cardPrice > maxP)) return false;
+  }
 
   if (f.q && !matchesSearchQuery(d.search ?? '', f.q)) return false;
   return true;
 }
 
-function compare(sort: string): (a: HTMLElement, b: HTMLElement) => number {
+function compare(sort: string, query = ''): (a: HTMLElement, b: HTMLElement) => number {
   const price = (el: HTMLElement) => (el.dataset.price ? Number(el.dataset.price) : null);
   const order = (el: HTMLElement) => Number(el.dataset.order);
   const baku = (el: HTMLElement) => (el.dataset.baku === '1' ? 1 : 0);
+  const studio = (el: HTMLElement) => (el.dataset.studio === '1' ? 1 : 0);
   const rating = (el: HTMLElement) => (el.dataset.rating ? Number(el.dataset.rating) : 0);
   const ratingCount = (el: HTMLElement) => (el.dataset.ratingCount ? Number(el.dataset.ratingCount) : 0);
 
@@ -116,10 +120,28 @@ function compare(sort: string): (a: HTMLElement, b: HTMLElement) => number {
     const pa = price(a) !== null ? 1 : 0;
     const pb = price(b) !== null ? 1 : 0;
     if (pa !== pb) return pb - pa;
+    const sa = studio(a);
+    const sb = studio(b);
+    if (sa !== sb) return sb - sa;
     return order(a) - order(b);
   };
 
-  if (sort === 'featured') return featuredCmp;
+  if (sort === 'featured') {
+    const cleanQ = query.trim();
+    if (!cleanQ) return featuredCmp;
+    return (a, b) => {
+      const ra = scoreSearchMatch(
+        { brand: a.dataset.brand ?? '', name: a.dataset.title ?? '', actives: a.dataset.actives ?? '', studio: studio(a) === 1, baku: baku(a) === 1 },
+        cleanQ,
+      );
+      const rb = scoreSearchMatch(
+        { brand: b.dataset.brand ?? '', name: b.dataset.title ?? '', actives: b.dataset.actives ?? '', studio: studio(b) === 1, baku: baku(b) === 1 },
+        cleanQ,
+      );
+      if (ra !== rb) return rb - ra;
+      return featuredCmp(a, b);
+    };
+  }
   if (sort === 'new') return (a, b) => order(a) - order(b);
   if (sort === 'rating') {
     return (a, b) => rating(b) - rating(a) || ratingCount(b) - ratingCount(a) || featuredCmp(a, b);
@@ -136,6 +158,91 @@ function compare(sort: string): (a: HTMLElement, b: HTMLElement) => number {
   };
 }
 
+function initCustomsHud(cards: readonly HTMLElement[]): void {
+  const hud = document.querySelector<HTMLElement>('[data-customs-hud]');
+  if (!hud) return;
+  const statusEl = hud.querySelector<HTMLElement>('[data-customs-status]');
+  const barEl = hud.querySelector<HTMLElement>('[data-customs-bar]');
+  if (!statusEl || !barEl) return;
+
+  const limitUsd = Number(hud.dataset.limitUsd) || 300;
+  const usdAzn = Number(hud.dataset.usdAzn) || 1.7;
+  const lang = hud.dataset.lang ?? 'az';
+
+  const cardPriceMap = new Map<string, { price: number; baku: boolean }>();
+  for (const c of cards) {
+    const id = c.dataset.id;
+    const p = c.dataset.price ? Number(c.dataset.price) : 0;
+    if (id && Number.isFinite(p) && p > 0) {
+      cardPriceMap.set(id, { price: p, baku: c.dataset.baku === '1' });
+    }
+  }
+
+  const formatStatus = (usedUsd: number): { text: string; over: boolean } => {
+    const rem = Math.max(0, Math.round(limitUsd - usedUsd));
+    if (usedUsd > limitUsd) {
+      const over = Math.round(usedUsd - limitUsd);
+      return {
+        over: true,
+        text:
+          lang === 'ru'
+            ? `Лимит +${over} USD превышен`
+            : lang === 'en'
+              ? `Over by +${over} USD · split parcel`
+              : `+${over} USD limit aşılır · hissəli göndəriş`,
+      };
+    }
+    return {
+      over: false,
+      text:
+        lang === 'ru'
+          ? `осталось ${rem} / ${limitUsd} USD`
+          : lang === 'en'
+            ? `${rem} / ${limitUsd} USD left`
+            : `${rem} / ${limitUsd} USD qalıb`,
+    };
+  };
+
+  const renderHud = (detail?: { lines?: Array<{ id?: string; qty?: number; selected?: boolean }>; items?: Map<string, { priceMin?: number | null; inStockBaku?: boolean }> }) => {
+    let lines: Array<{ id?: string; qty?: number; selected?: boolean }> = detail?.lines ?? [];
+    if (!detail?.lines) {
+      try {
+        const raw = JSON.parse(localStorage.getItem(BASKET_KEY) ?? '[]');
+        if (Array.isArray(raw)) lines = raw;
+      } catch {
+        lines = [];
+      }
+    }
+
+    let euAzn = 0;
+    for (const ln of lines) {
+      if (ln.selected === false || !ln.id) continue;
+      const qty = Math.max(1, Number(ln.qty) || 1);
+      const itemInfo = detail?.items?.get(ln.id);
+      if (itemInfo) {
+        if (!itemInfo.inStockBaku && itemInfo.priceMin) euAzn += itemInfo.priceMin * qty;
+      } else {
+        const fallback = cardPriceMap.get(ln.id);
+        if (fallback && !fallback.baku) euAzn += fallback.price * qty;
+      }
+    }
+
+    const usedUsd = euAzn / usdAzn;
+    const ratio = Math.min(1, Math.max(0, usedUsd / limitUsd));
+    const formatted = formatStatus(usedUsd);
+    statusEl.textContent = formatted.text;
+    statusEl.dataset.over = formatted.over ? '1' : '0';
+    barEl.style.transform = `scaleX(${ratio.toFixed(3)})`;
+  };
+
+  window.addEventListener('irzano:basket-ready', (ev) => renderHud((ev as CustomEvent).detail));
+  window.addEventListener('irzano:basket-update', (ev) => renderHud((ev as CustomEvent).detail));
+  window.addEventListener('storage', (ev) => {
+    if (ev.key === BASKET_KEY || ev.key === null) renderHud();
+  });
+  renderHud();
+}
+
 function initCatalog(): void {
   const form = document.querySelector<HTMLFormElement>('[data-filters]');
   const grid = document.querySelector<HTMLElement>('[data-grid]');
@@ -144,6 +251,7 @@ function initCatalog(): void {
 
   const countEl = document.querySelector<HTMLElement>('[data-count]');
   const none = document.querySelector<HTMLElement>('[data-none]');
+  const didYouMeanEl = document.querySelector<HTMLElement>('[data-didyoumean]');
   const pager = document.querySelector<HTMLElement>('[data-pager]');
   const loadMoreBtn = document.querySelector<HTMLButtonElement>('[data-load-more]');
   const scrollTopBtn = document.querySelector<HTMLButtonElement>('[data-scroll-top]');
@@ -155,14 +263,29 @@ function initCatalog(): void {
   const minInput = form.querySelector<HTMLInputElement>('input[name="minPrice"]');
   const maxInput = form.querySelector<HTMLInputElement>('input[name="maxPrice"]');
 
+  const asideHost = document.querySelector<HTMLElement>('[data-aside-host]');
+  const filterPanel = document.querySelector<HTMLElement>('[data-filter-panel]');
+  const dialogSlot = document.querySelector<HTMLElement>('[data-dialog-slot]');
   const sheet = document.querySelector<HTMLDialogElement>('[data-filter-sheet]');
   const openFiltersBtn = document.querySelector<HTMLButtonElement>('[data-open-filters]');
   const closeFiltersBtn = document.querySelector<HTMLButtonElement>('[data-close-filters]');
   const applyFiltersBtn = document.querySelector<HTMLButtonElement>('[data-apply-filters]');
   const filterBadge = document.querySelector<HTMLElement>('[data-filter-badge]');
+  const sideBadge = document.querySelector<HTMLElement>('[data-filter-badge-side]');
+  const sideResetBtn = document.querySelector<HTMLButtonElement>('[data-filter-panel] [data-reset]');
 
   const cards = [...grid.querySelectorAll<HTMLElement>('[data-card]')];
   cards.forEach((card, i) => (card.dataset.order = String(i)));
+
+  let vocab: string[] = [];
+  try {
+    const parsed = JSON.parse(form.dataset.vocab ?? '[]');
+    if (Array.isArray(parsed)) vocab = parsed.filter((x): x is string => typeof x === 'string');
+  } catch {
+    vocab = [];
+  }
+
+  initCustomsHud(cards);
 
   const savedLimit = Number((history.state as { limit?: unknown } | null)?.limit);
   let visibleLimit = Number.isFinite(savedLimit) && savedLimit >= PAGE_SIZE ? savedLimit : PAGE_SIZE;
@@ -181,9 +304,44 @@ function initCatalog(): void {
     });
   };
 
+  const syncRibbon = (f: Filters) => {
+    form.querySelectorAll<HTMLButtonElement>('[data-ribbon-cat]').forEach((btn) => {
+      const cat = btn.dataset.ribbonCat ?? '';
+      btn.setAttribute('aria-pressed', f.category === cat ? 'true' : 'false');
+    });
+    form.querySelector<HTMLButtonElement>('[data-ribbon-baku]')?.setAttribute('aria-pressed', f.baku ? 'true' : 'false');
+    form.querySelector<HTMLButtonElement>('[data-ribbon-priced]')?.setAttribute('aria-pressed', f.priced ? 'true' : 'false');
+
+    const mast = document.querySelector<HTMLElement>('[data-catalog-mast]');
+    if (mast) {
+      mast.classList.toggle('catalog-mast--baku', f.baku);
+      const eyebrow = mast.querySelector<HTMLElement>('[data-mast-eyebrow]');
+      const title = mast.querySelector<HTMLElement>('[data-mast-title]');
+      const lead = mast.querySelector<HTMLElement>('[data-mast-lead]');
+      if (eyebrow) eyebrow.textContent = (f.baku ? mast.dataset.bakuEyebrow : mast.dataset.defaultEyebrow) ?? '';
+      if (title) title.textContent = (f.baku ? mast.dataset.bakuTitle : mast.dataset.defaultTitle) ?? '';
+      if (lead) lead.textContent = (f.baku ? mast.dataset.bakuLead : mast.dataset.defaultLead) ?? '';
+    }
+  };
+
+  const openActiveAccordions = (f: Filters) => {
+    const openMap: Record<string, boolean> = {
+      category: true,
+      goal: true,
+      active: Boolean(f.active),
+      price: Boolean(f.minPrice || f.maxPrice),
+      delivery: Boolean(f.delivery),
+      brand: Boolean(f.brand),
+    };
+    form.querySelectorAll<HTMLDetailsElement>('[data-acc]').forEach((acc) => {
+      const key = acc.dataset.acc ?? '';
+      if (openMap[key]) acc.open = true;
+    });
+  };
+
   const radioLabel = (name: string, val: string): string => {
     const checkedRadio = form.querySelector<HTMLInputElement>(`input[name="${name}"][value="${CSS.escape(val)}"]`);
-    return checkedRadio?.nextElementSibling?.childNodes[0]?.textContent?.trim() ?? val;
+    return checkedRadio?.nextElementSibling?.firstElementChild?.textContent?.trim() ?? val;
   };
 
   const resetRadio = (name: string) => {
@@ -192,57 +350,9 @@ function initCatalog(): void {
   };
 
   const renderChips = (f: Filters) => {
-    if (!chipsWrap) return;
-    const chips: Array<{ label: string; clear: () => void }> = [];
-
-    if (f.q) {
-      chips.push({ label: `“${f.q}”`, clear: () => { if (searchInput) searchInput.value = ''; } });
-    }
-    if (f.category) {
-      chips.push({ label: radioLabel('category', f.category), clear: () => resetRadio('category') });
-    }
-    if (f.goal) {
-      chips.push({ label: radioLabel('goal', f.goal), clear: () => resetRadio('goal') });
-    }
-    if (f.active) {
-      chips.push({ label: radioLabel('active', f.active), clear: () => resetRadio('active') });
-    }
-    if (f.delivery) {
-      chips.push({ label: radioLabel('delivery', f.delivery), clear: () => resetRadio('delivery') });
-    }
-    if (f.minPrice || f.maxPrice) {
-      const lbl = `${f.minPrice || '0'}–${f.maxPrice || '∞'} ₼`;
-      chips.push({
-        label: lbl,
-        clear: () => {
-          if (minInput) minInput.value = '';
-          if (maxInput) maxInput.value = '';
-        },
-      });
-    }
-    if (f.brand) {
-      const sel = form.elements.namedItem('brand') as HTMLSelectElement | null;
-      const text = sel?.selectedOptions[0]?.textContent?.replace(/\s*\(\d+\)$/, '') ?? f.brand;
-      chips.push({ label: text, clear: () => { if (sel) sel.value = ''; } });
-    }
-    if (f.baku) {
-      chips.push({
-        label: sheet?.dataset.bakuLabel ?? 'Bakıda',
-        clear: () => {
-          const cb = form.querySelector<HTMLInputElement>('input[name="baku"]');
-          if (cb) cb.checked = false;
-        },
-      });
-    }
-    if (f.priced) {
-      chips.push({
-        label: sheet?.dataset.pricedLabel ?? 'Qiymətli',
-        clear: () => {
-          const cb = form.querySelector<HTMLInputElement>('input[name="priced"]');
-          if (cb) cb.checked = false;
-        },
-      });
-    }
+    const clearLabel = form.dataset.clearLabel ?? 'Təmizlə';
+    const bakuLabel = form.dataset.bakuLabel ?? 'Bakıda';
+    const pricedLabel = form.dataset.pricedLabel ?? 'Qiymətli';
 
     const filterCount = [
       f.category,
@@ -259,6 +369,54 @@ function initCatalog(): void {
       filterBadge.hidden = filterCount === 0;
       filterBadge.textContent = String(filterCount);
     }
+    if (sideBadge) {
+      sideBadge.hidden = filterCount === 0;
+      sideBadge.textContent = String(filterCount);
+    }
+    if (sideResetBtn) {
+      sideResetBtn.hidden = filterCount === 0 && !f.q;
+    }
+
+    if (!chipsWrap) return;
+    const chips: Array<{ label: string; clear: () => void }> = [];
+
+    if (f.q) chips.push({ label: `“${f.q}”`, clear: () => { if (searchInput) searchInput.value = ''; } });
+    if (f.category) chips.push({ label: radioLabel('category', f.category), clear: () => resetRadio('category') });
+    if (f.goal) chips.push({ label: radioLabel('goal', f.goal), clear: () => resetRadio('goal') });
+    if (f.active) chips.push({ label: radioLabel('active', f.active), clear: () => resetRadio('active') });
+    if (f.delivery) chips.push({ label: radioLabel('delivery', f.delivery), clear: () => resetRadio('delivery') });
+    if (f.minPrice || f.maxPrice) {
+      chips.push({
+        label: `${f.minPrice || '0'}–${f.maxPrice || '∞'} ₼`,
+        clear: () => {
+          if (minInput) minInput.value = '';
+          if (maxInput) maxInput.value = '';
+        },
+      });
+    }
+    if (f.brand) {
+      const sel = form.elements.namedItem('brand') as HTMLSelectElement | null;
+      const text = sel?.selectedOptions[0]?.textContent?.replace(/\s*\(\d+\)$/, '') ?? f.brand;
+      chips.push({ label: text, clear: () => { if (sel) sel.value = ''; } });
+    }
+    if (f.baku) {
+      chips.push({
+        label: bakuLabel,
+        clear: () => {
+          const cb = form.querySelector<HTMLInputElement>('input[name="baku"]');
+          if (cb) cb.checked = false;
+        },
+      });
+    }
+    if (f.priced) {
+      chips.push({
+        label: pricedLabel,
+        clear: () => {
+          const cb = form.querySelector<HTMLInputElement>('input[name="priced"]');
+          if (cb) cb.checked = false;
+        },
+      });
+    }
 
     chipsWrap.replaceChildren();
     chipsWrap.hidden = chips.length === 0;
@@ -272,7 +430,7 @@ function initCatalog(): void {
       x.setAttribute('aria-hidden', 'true');
       x.textContent = '×';
       btn.append(txt, x);
-      btn.setAttribute('aria-label', `${sheet?.dataset.clearLabel ?? 'Clear'}: ${c.label}`);
+      btn.setAttribute('aria-label', `${clearLabel}: ${c.label}`);
       btn.addEventListener('click', () => {
         c.clear();
         run(true);
@@ -283,7 +441,7 @@ function initCatalog(): void {
       const clearAll = document.createElement('button');
       clearAll.type = 'button';
       clearAll.className = 'active-chip active-chip--clear';
-      clearAll.textContent = sheet?.dataset.clearLabel ?? 'Təmizlə';
+      clearAll.textContent = clearLabel;
       clearAll.addEventListener('click', () => {
         form.reset();
         resetBrandFilter();
@@ -291,6 +449,98 @@ function initCatalog(): void {
       });
       chipsWrap.append(clearAll);
     }
+  };
+
+  /** Computes live dynamic cross-facet counts across every filter dimension. */
+  const updateDynamicCounts = (f: Filters) => {
+    const dims: Array<{ dim: 'category' | 'goal' | 'active' | 'delivery' | 'baku' | 'priced'; items: HTMLElement[] }> = [
+      { dim: 'category', items: [...form.querySelectorAll<HTMLElement>('[data-facet-item="category"]')] },
+      { dim: 'goal', items: [...form.querySelectorAll<HTMLElement>('[data-facet-item="goal"]')] },
+      { dim: 'active', items: [...form.querySelectorAll<HTMLElement>('[data-facet-item="active"]')] },
+      { dim: 'delivery', items: [...form.querySelectorAll<HTMLElement>('[data-facet-item="delivery"]')] },
+      { dim: 'baku', items: [...form.querySelectorAll<HTMLElement>('[data-facet-item="baku"]')] },
+      { dim: 'priced', items: [...form.querySelectorAll<HTMLElement>('[data-facet-item="priced"]')] },
+    ];
+
+    const ribbonCounts = new Map<string, number>();
+
+    for (const { dim, items } of dims) {
+      if (items.length === 0) continue;
+      const baseMatches = cards.filter((c) => matches(c, f, dim));
+      const tally = new Map<string, number>();
+      for (const c of baseMatches) {
+        const d = c.dataset;
+        if (dim === 'category' && d.category) tally.set(d.category, (tally.get(d.category) ?? 0) + 1);
+        else if (dim === 'delivery' && d.delivery) tally.set(d.delivery, (tally.get(d.delivery) ?? 0) + 1);
+        else if (dim === 'baku' && d.baku === '1') tally.set('1', (tally.get('1') ?? 0) + 1);
+        else if (dim === 'priced' && d.price) tally.set('1', (tally.get('1') ?? 0) + 1);
+        else if (dim === 'goal' && d.goals) {
+          for (const g of d.goals.split(',')) if (g) tally.set(g, (tally.get(g) ?? 0) + 1);
+        } else if (dim === 'active' && d.actives) {
+          for (const a of d.actives.split(',')) if (a) tally.set(a, (tally.get(a) ?? 0) + 1);
+        }
+      }
+
+      if (dim === 'category') {
+        ribbonCounts.set('', baseMatches.length);
+        for (const [k, v] of tally.entries()) ribbonCounts.set(k, v);
+      }
+      if (dim === 'baku') {
+        const bakuRibbonNum = form.querySelector<HTMLElement>('[data-ribbon-baku] .num');
+        if (bakuRibbonNum) bakuRibbonNum.textContent = String(tally.get('1') ?? 0);
+      }
+
+      for (const el of items) {
+        const val = el.dataset.facetVal ?? '';
+        const count = val === '' ? baseMatches.length : (tally.get(val) ?? 0);
+        const numEl = el.querySelector<HTMLElement>('[data-facet-count]');
+        if (numEl) numEl.textContent = String(count);
+        const checked = el.querySelector<HTMLInputElement>('input')?.checked ?? false;
+        el.dataset.empty = count === 0 && val !== '' && !checked ? '1' : '0';
+      }
+    }
+
+    form.querySelectorAll<HTMLButtonElement>('[data-ribbon-cat]').forEach((btn) => {
+      const cat = btn.dataset.ribbonCat ?? '';
+      const count = cat === '' ? (ribbonCounts.get('') ?? 0) : (ribbonCounts.get(cat) ?? 0);
+      const numEl = btn.querySelector<HTMLElement>('[data-ribbon-count]');
+      if (numEl) numEl.textContent = String(count);
+      btn.dataset.empty = count === 0 && cat !== '' ? '1' : '0';
+    });
+  };
+
+  const renderDidYouMean = (f: Filters, matched: number) => {
+    if (!didYouMeanEl) return;
+    if (matched > 0 || f.q.length < 3) {
+      didYouMeanEl.hidden = true;
+      didYouMeanEl.replaceChildren();
+      return;
+    }
+    const suggestions = suggestSearchTerms(f.q, vocab, 4);
+    if (suggestions.length === 0) {
+      didYouMeanEl.hidden = true;
+      didYouMeanEl.replaceChildren();
+      return;
+    }
+    const label = document.createElement('span');
+    label.textContent = didYouMeanEl.dataset.label ?? 'Did you mean:';
+    const nodes: HTMLElement[] = [label];
+    for (const term of suggestions) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'catalog__suggest-chip';
+      btn.textContent = term;
+      btn.addEventListener('click', () => {
+        if (searchInput) {
+          searchInput.value = term;
+          searchInput.focus();
+        }
+        run(true);
+      });
+      nodes.push(btn);
+    }
+    didYouMeanEl.replaceChildren(...nodes);
+    didYouMeanEl.hidden = false;
   };
 
   const resetBrandFilter = () => {
@@ -310,6 +560,31 @@ function initCatalog(): void {
     }
   });
 
+  form.querySelectorAll<HTMLButtonElement>('[data-ribbon-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetCat = btn.dataset.ribbonCat ?? '';
+      const radio = form.querySelector<HTMLInputElement>(`input[name="category"][value="${CSS.escape(targetCat)}"]`);
+      if (radio) {
+        radio.checked = true;
+        run(true);
+      }
+    });
+  });
+  form.querySelector<HTMLButtonElement>('[data-ribbon-baku]')?.addEventListener('click', () => {
+    const cb = form.querySelector<HTMLInputElement>('input[name="baku"]');
+    if (cb) {
+      cb.checked = !cb.checked;
+      run(true);
+    }
+  });
+  form.querySelector<HTMLButtonElement>('[data-ribbon-priced]')?.addEventListener('click', () => {
+    const cb = form.querySelector<HTMLInputElement>('input[name="priced"]');
+    if (cb) {
+      cb.checked = !cb.checked;
+      run(true);
+    }
+  });
+
   form.querySelectorAll<HTMLButtonElement>('[data-price-preset]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const pMin = btn.dataset.min ?? '';
@@ -326,15 +601,18 @@ function initCatalog(): void {
     setTimeout(resetBrandFilter, 0);
   });
 
-  let lastSort = '';
+  let lastSortKey = '';
   let sortedCards: HTMLElement[] = [...cards];
   const apply = () => {
     const filters = readForm(form);
     if (searchClearBtn) searchClearBtn.hidden = filters.q.length === 0;
     syncPresetStates(filters);
-    if (filters.sort !== lastSort) {
-      lastSort = filters.sort;
-      sortedCards = [...cards].sort(compare(filters.sort));
+    syncRibbon(filters);
+
+    const sortKey = `${filters.sort}|${filters.q.toLowerCase()}`;
+    if (sortKey !== lastSortKey) {
+      lastSortKey = sortKey;
+      sortedCards = [...cards].sort(compare(filters.sort, filters.q));
       const frag = document.createDocumentFragment();
       for (const c of sortedCards) frag.append(c);
       grid.append(frag);
@@ -365,6 +643,8 @@ function initCatalog(): void {
     if (none) none.hidden = matched > 0;
 
     renderChips(filters);
+    updateDynamicCounts(filters);
+    renderDidYouMean(filters, matched);
 
     const remaining = Math.max(0, matched - visibleLimit);
     if (pager && loadMoreBtn) {
@@ -414,6 +694,7 @@ function initCatalog(): void {
 
   const renderServerChrome = (filters: Filters, matched: number): void => {
     syncPresetStates(filters);
+    syncRibbon(filters);
     const word = plural(matched, forms, lang);
     if (countEl) countEl.textContent = `${matched} ${word}`;
     if (applyFiltersBtn) {
@@ -422,6 +703,7 @@ function initCatalog(): void {
     }
     if (none) none.hidden = matched > 0;
     renderChips(filters);
+    renderDidYouMean(filters, matched);
 
     const remaining = Math.max(0, matched - loaded);
     if (pager && loadMoreBtn) {
@@ -477,10 +759,13 @@ function initCatalog(): void {
       renderServerChrome(filters, serverTotal);
     } catch {
       if (token !== requestToken) return;
-      toast(feedback.error, {type:'error',action:{
-        label: document.querySelector('[data-page-retry]')?.textContent?.trim() || feedback.reset,
-        run: () => run(!append),
-      }});
+      toast(feedback.error, {
+        type: 'error',
+        action: {
+          label: document.querySelector('[data-page-retry]')?.textContent?.trim() || feedback.reset,
+          run: () => run(!append),
+        },
+      });
       retryAppend = append;
       if (errorBox) errorBox.hidden = false;
       if (!append) {
@@ -522,10 +807,12 @@ function initCatalog(): void {
 
   document.querySelector('[data-page-retry]')?.addEventListener('click', () => run(!retryAppend));
   readUrl(form);
+  openActiveAccordions(readForm(form));
 
   openFiltersBtn?.addEventListener('click', () => {
     if (!sheet || sheet.open) return;
     sheetOpener = openFiltersBtn;
+    if (filterPanel && dialogSlot) dialogSlot.append(filterPanel);
     sheet.showModal();
   });
 
@@ -539,6 +826,7 @@ function initCatalog(): void {
     if (e.target === sheet) closeSheet();
   });
   sheet?.addEventListener('close', () => {
+    if (filterPanel && asideHost) asideHost.append(filterPanel);
     if (sheetOpener && document.contains(sheetOpener)) {
       sheetOpener.focus();
     }
@@ -555,7 +843,7 @@ function initCatalog(): void {
   form.addEventListener('change', (e) => {
     const target = e.target;
     if (target instanceof HTMLSelectElement && target.name === 'sort') {
-      toast(target.selectedOptions[0].text, {type:'info'});
+      toast(target.selectedOptions[0].text, { type: 'info' });
     }
     if (
       target !== searchInput &&
@@ -586,6 +874,16 @@ function initCatalog(): void {
   document.querySelector('[data-edit-search]')?.addEventListener('click', () => {
     searchInput?.focus();
     searchInput?.select();
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+    const tag = (event.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (event.target as HTMLElement | null)?.isContentEditable) return;
+    if (!searchInput || document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    searchInput.focus();
+    searchInput.select();
   });
 
   loadMoreBtn?.addEventListener('click', (event) => {

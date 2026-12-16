@@ -7,7 +7,7 @@ import Stars from './Stars.astro';
 import { SITE } from '../config';
 import { localePath, t } from '../i18n/ui';
 import { whatsappLink } from '../lib/basket';
-import { categoryLabel } from '../lib/catalog';
+import { categoryLabel, coverImage } from '../lib/catalog';
 import { classifyParcel, estimateCargoFeeAzn, estimateDeliveryWindow } from '../lib/checkout';
 import { imageSrc, imageSrcset } from '../lib/media';
 import { formatRange, priceRange } from '../lib/price';
@@ -53,6 +53,7 @@ const initialPriceDisplay =
 const effectiveMinPrice = defaultVariant?.priceMin ?? item.priceMin;
 const showInstallment =
   buyable &&
+  !outOfStock &&
   installmentMonths >= 2 &&
   effectiveMinPrice !== null &&
   effectiveMinPrice >= installmentMinAzn;
@@ -76,7 +77,15 @@ const azExtraDetails = !isAz
     ].filter((d) => d.value)
   : [];
 
-const cargoEst = !item.inStockBaku
+const isBakuStockItem = item.fulfillmentMode === 'baku_stock' || item.inStockBaku;
+const stockAlertTitle = isBakuStockItem
+  ? d.alerts.titleStock
+  : ({
+      az: 'Yenidən mövcud olanda xəbər ver',
+      ru: 'Сообщить, когда товар снова появится',
+      en: 'Notify me when back in stock',
+    })[lang];
+const cargoEst = !item.inStockBaku && !outOfStock
   ? estimateCargoFeeAzn(item.weightGrams ?? 0, item.sourceCountry === 'GB' ? 'UK' : 'DE')
   : null;
 const askHref = whatsappLink(SITE.whatsapp, s.product.askMessage(`${item.brand} ${name}`));
@@ -95,15 +104,29 @@ const deliveryParcel = classifyParcel(
   },
   lang,
 );
-const deliveryWindow = buyable ? estimateDeliveryWindow(deliveryParcel.parcelType, new Date(), lang) : null;
-const deliverySummary = item.inStockBaku
-  ? s.product.deliveryBaku
-  : item.sourceCountry === 'GB'
-    ? s.product.deliveryUk
-    : item.cargoClass === 'perfume_aerosol_liquid'
-      ? `${s.product.deliveryLiquid}${nextLiquidFlightDate ? ` (${nextLiquidFlightDate})` : ''}`
-      : s.product.deliveryEu;
+const deliveryWindow = buyable && !outOfStock ? estimateDeliveryWindow(deliveryParcel.parcelType, new Date(), lang) : null;
+const deliverySummary = outOfStock
+  ? ({
+      az: isBakuStockItem
+        ? 'Hazırda Bakı anbarında bitib. Yenidən mövcud olanda xəbər almaq üçün bildirişə qoşulun və ya WhatsApp-da yazın.'
+        : 'Hazırda mövcud deyil. Yenidən mövcud olanda xəbər almaq üçün bildirişə qoşulun və ya WhatsApp-da yazın.',
+      ru: isBakuStockItem
+        ? 'Сейчас нет в наличии в Баку. Подпишитесь на уведомление о поступлении или напишите в WhatsApp.'
+        : 'Сейчас нет в наличии. Подпишитесь на уведомление о поступлении или напишите в WhatsApp.',
+      en: isBakuStockItem
+        ? 'Currently out of stock in Baku. Join the restock alert above or message us on WhatsApp.'
+        : 'Currently unavailable. Join the restock alert above or message us on WhatsApp.',
+    })[lang]
+  : item.inStockBaku
+    ? s.product.deliveryBaku
+    : item.sourceCountry === 'GB'
+      ? s.product.deliveryUk
+      : item.cargoClass === 'perfume_aerosol_liquid'
+        ? `${s.product.deliveryLiquid}${nextLiquidFlightDate ? ` (${nextLiquidFlightDate})` : ''}`
+        : s.product.deliveryEu;
 const backHref = localePath(lang, buyable ? '/catalog' : '/guides');
+const preferredCover = coverImage(item);
+const initialMediaIdx = Math.max(0, preferredCover ? item.media.findIndex((m) => m === preferredCover) : 0);
 ---
 <article class="product wrap">
   <div class="product__gallery" data-gallery>
@@ -113,25 +136,25 @@ const backHref = localePath(lang, buyable ? '/catalog' : '/guides');
           <img
             class="product__media"
             data-media={i}
-            hidden={i > 0}
+            hidden={i !== initialMediaIdx}
             src={imageSrc(m, 1200)}
             srcset={imageSrcset(m)}
             sizes="(max-width: 900px) 100vw, 56vw"
             width={m.w}
             height={m.h}
             alt={`${item.brand}: ${name}${i > 0 ? `, ${i + 1}` : ''}`}
-            loading={i === 0 ? 'eager' : 'lazy'}
-            fetchpriority={i === 0 ? 'high' : undefined}
+            loading={i === initialMediaIdx ? 'eager' : 'lazy'}
+            fetchpriority={i === initialMediaIdx ? 'high' : undefined}
             decoding="async"
-            style={i === 0 ? 'view-transition-name:product-hero' : undefined}
-            data-vt-marked={i === 0 ? '' : undefined}
-            data-vt-own={i === 0 ? '' : undefined}
+            style={i === initialMediaIdx ? 'view-transition-name:product-hero' : undefined}
+            data-vt-marked={i === initialMediaIdx ? '' : undefined}
+            data-vt-own={i === initialMediaIdx ? '' : undefined}
           />
         ) : (
           <video
             class="product__media"
             data-media={i}
-            hidden={i > 0}
+            hidden={i !== initialMediaIdx}
             src={`/media/${m.src}`}
             controls
             muted
@@ -141,15 +164,15 @@ const backHref = localePath(lang, buyable ? '/catalog' : '/guides');
           />
         ),
       )}
-      {item.media.length > 1 && <span class="product__counter num" data-media-counter>{`1 / ${item.media.length}`}</span>}
+      {item.media.length > 1 && <span class="product__counter num" data-media-counter>{`${initialMediaIdx + 1} / ${item.media.length}`}</span>}
     </div>
     {item.media.length > 1 && (
       <ul class="product__thumbs" aria-label={s.product.photos}>
         {item.media.map((m, i) => (
           <li>
-            <button type="button" data-show={i} aria-pressed={i === 0 ? 'true' : 'false'} aria-label={`${s.product.photos} ${i + 1}`}>
+            <button type="button" data-show={i} aria-pressed={i === initialMediaIdx ? 'true' : 'false'} aria-label={`${s.product.photos} ${i + 1}`}>
               {m.kind === 'image' ? (
-                <img src={imageSrc(m, 200)} alt="" width="64" height="80" loading={i < 4 ? 'eager' : 'lazy'} decoding="async" />
+                <img src={imageSrc(m, 200)} alt="" width="64" height="80" loading={i < 4 || i === initialMediaIdx ? 'eager' : 'lazy'} decoding="async" />
               ) : (
                 <span class="product__thumb-video">▶</span>
               )}
@@ -212,9 +235,9 @@ const backHref = localePath(lang, buyable ? '/catalog' : '/guides');
 
         <div class="product__price-row">
           <p class="product__price num" data-pdp-price-display>{initialPriceDisplay ?? s.product.priceOnRequest}</p>
-          {(item.inStockBaku || item.isLimited) && (
+          {((item.inStockBaku && !outOfStock) || item.isLimited) && (
             <div class="product__flags">
-              {item.inStockBaku && <span class="product__flag product__flag--baku">{s.product.inBaku}</span>}
+              {item.inStockBaku && !outOfStock && <span class="product__flag product__flag--baku">{s.product.inBaku}</span>}
               {item.isLimited && <span class="product__flag">{s.product.limited}</span>}
             </div>
           )}
@@ -223,28 +246,30 @@ const backHref = localePath(lang, buyable ? '/catalog' : '/guides');
           <p class="product__installment num">{d.installment.line(installmentMonths, monthlyEstimate)}</p>
         )}
 
-        <div class="product__delivery-compact">
-          {deliveryWindow && (
-            <p class="product__delivery-eta">
-              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
-                <rect x="3" y="4.5" width="14" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5" />
-                <path d="M3 8h14M7 3v3M13 3v3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" />
-              </svg>
-              <span>{s.product.deliveryBy}: <strong class="num">{deliveryWindow.label}</strong></span>
+        {!outOfStock && (
+          <div class="product__delivery-compact">
+            {deliveryWindow && (
+              <p class="product__delivery-eta">
+                <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+                  <rect x="3" y="4.5" width="14" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+                  <path d="M3 8h14M7 3v3M13 3v3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" />
+                </svg>
+                <span>{s.product.deliveryBy}: <strong class="num">{deliveryWindow.label}</strong></span>
+              </p>
+            )}
+            <p class="product__delivery-line">
+              <strong>{etaShort}</strong>
+              <span> · </span>
+              <span>
+                {item.inStockBaku
+                  ? s.product.cargoFreeShort
+                  : cargoEst && cargoEst.maxAzn > 0
+                    ? s.product.cargoEst(cargoEst.minAzn, cargoEst.maxAzn)
+                    : s.product.cargoSeparateShort}
+              </span>
             </p>
-          )}
-          <p class="product__delivery-line">
-            <strong>{etaShort}</strong>
-            <span> · </span>
-            <span>
-              {item.inStockBaku
-                ? s.product.cargoFreeShort
-                : cargoEst && cargoEst.maxAzn > 0
-                  ? s.product.cargoEst(cargoEst.minAzn, cargoEst.maxAzn)
-                  : s.product.cargoSeparateShort}
-            </span>
-          </p>
-        </div>
+          </div>
+        )}
 
         <TrustDialog lang={lang} />
         {isCollage && <p class="product__collage-note">{s.product.collageNote}</p>}
@@ -255,17 +280,20 @@ const backHref = localePath(lang, buyable ? '/catalog' : '/guides');
               <button type="button" class="btn product__add" disabled>{s.product.outOfStock}</button>
             </div>
             <form class="alert-form" data-alert-form data-product-id={item.id} data-alert-type="back_in_stock" novalidate>
-              <p class="alert-form__title">{d.alerts.titleStock}</p>
+              <p class="alert-form__title">{stockAlertTitle}</p>
               <div class="alert-form__row">
                 <select name="contactChannel" aria-label="Channel">
                   <option value="whatsapp">{d.alerts.channelWhatsapp}</option>
                   <option value="email">{d.alerts.channelEmail}</option>
                 </select>
-                <input type="tel" name="contactValue" required placeholder={d.alerts.contactPlaceholderPhone} aria-label={d.alerts.titleStock} />
+                <input type="tel" name="contactValue" required placeholder={d.alerts.contactPlaceholderPhone} aria-label={stockAlertTitle} />
                 <button type="submit" class="btn btn--outline btn--small">{d.alerts.submit}</button>
               </div>
               <p class="inquiry-form__status" data-alert-status role="status" aria-live="polite"></p>
             </form>
+            <div class="product__actions-row">
+              <a class="text-link" href={askHref} rel="noopener noreferrer" target="_blank">{s.product.ask}</a>
+            </div>
           </div>
         ) : price === null ? (
           <div class="product__inquiry-primary" id="inquiry">
@@ -423,7 +451,7 @@ const backHref = localePath(lang, buyable ? '/catalog' : '/guides');
             {cargoEst && cargoEst.maxAzn > 0 && (
               <p class="num">{s.product.cargoEst(cargoEst.minAzn, cargoEst.maxAzn)}</p>
             )}
-            {!item.inStockBaku && <p class="product__delivery-note">{s.product.customsNote}</p>}
+            {!isBakuStockItem && <p class="product__delivery-note">{s.product.customsNote}</p>}
             <div class="sla-box">
               <span>{s.product.slaShort}</span>
               <a class="text-link" href={localePath(lang, '/policies')}>{s.nav.policies} →</a>

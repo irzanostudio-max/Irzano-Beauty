@@ -1,35 +1,49 @@
 ---
-import { FEATURED, SITE } from '../../config';
-import { t } from '../../i18n/ui';
-import { images, productById } from '../../lib/catalog';
+import { SITE } from '../../config';
+import { discovery } from '../../i18n/discovery';
+import { localePath, t } from '../../i18n/ui';
 import { whatsappLink } from '../../lib/basket';
-import { inkOn } from '../../lib/media';
 import type { Lang } from '../../lib/types';
-import Img from '../Img.astro';
 
 interface Props {
   lang: Lang;
 }
 
-const LIGHT_INK = '#ecebe7';
-const DARK_INK = '#38450f';
-
 const { lang } = Astro.props;
 const s = t(lang);
-const product = productById(FEATURED.closing.id);
-const image = images(product)[FEATURED.closing.image];
-if (!image) throw new Error(`Closing picture ${FEATURED.closing.id} #${FEATURED.closing.image} is missing`);
-const ink = inkOn(image.color, LIGHT_INK, DARK_INK);
-const onLight = ink === DARK_INK;
+const d = discovery(lang);
 const greeting = lang === 'ru' ? 'Здравствуйте! У меня вопрос.' : lang === 'en' ? 'Hello! I have a question.' : 'Salam! Sualım var.';
 ---
-<section class:list={['closing', { 'closing--light': onLight }]} aria-labelledby="closing-title" style={`background-color:${image.color};color:${ink}`}>
-  <div class="pic closing__pic" data-rise style={`background-color:${image.color}`}>
-    <Img image={image} alt={`${product.brand}: Plein Air`} sizes="100vw" position="50% 45%" placeholder={false} />
+<section class="closing" aria-labelledby="closing-title">
+  <div class="closing__backdrop" aria-hidden="true">
+    <img
+      src="/media/editorial/closing-atelier.webp"
+      alt=""
+      width="1344"
+      height="756"
+      loading="lazy"
+      decoding="async"
+    />
+    <span class="closing__vignette"></span>
   </div>
-  <div class="closing__text" data-reveal-group>
-    <h2 id="closing-title" data-lines>{s.closing.line}</h2>
-    <p data-reveal style="--i:1">{s.closing.text}</p>
-    <a class:list={['btn', { 'btn--light': !onLight }]} href={whatsappLink(SITE.whatsapp, greeting)} rel="noopener" target="_blank" data-reveal style="--i:2">{s.closing.cta}</a>
+  <div class="closing__shell">
+    <div class="closing__content" data-reveal-group>
+      <p class="closing__eyebrow" data-reveal>{d.editorial.closingEyebrow}</p>
+      <h2 id="closing-title" data-lines>{s.closing.line}</h2>
+      <p class="closing__lead" data-reveal style="--i:1">{s.closing.text}</p>
+      <div class="closing__actions" data-reveal style="--i:2">
+        <a
+          class="atelier-btn atelier-btn--ivory"
+          href={whatsappLink(SITE.whatsapp, greeting)}
+          rel="noopener"
+          target="_blank"
+        >
+          {s.closing.cta}
+        </a>
+        <a class="atelier-btn atelier-btn--ghost" href={localePath(lang, '/contact')}>
+          {d.editorial.closingSecondaryCta}
+        </a>
+      </div>
+    </div>
   </div>
 </section>

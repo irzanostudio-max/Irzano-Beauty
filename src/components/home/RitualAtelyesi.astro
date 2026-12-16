@@ -1,0 +1,332 @@
+---
+import { localePath, t } from '../../i18n/ui';
+import { formatRange, priceRange } from '../../lib/price';
+import type { BuiltRoutine } from '../../lib/routine';
+import { shortName } from '../../lib/text';
+import type { Lang, Product } from '../../lib/types';
+
+interface Props {
+  lang: Lang;
+  routines: readonly BuiltRoutine[];
+  fragrances?: readonly Product[];
+}
+
+const { lang, routines, fragrances = [] } = Astro.props;
+const s = t(lang);
+
+const byGoal = new Map(routines.map((r) => [r.goal, r]));
+const brightening = byGoal.get('brightening');
+const hydration = byGoal.get('hydration');
+const antiAging = byGoal.get('anti_aging');
+
+const curatedFragrances = fragrances
+  .slice()
+  .sort((a, b) => (b.priceMin !== null ? 1 : 0) - (a.priceMin !== null ? 1 : 0))
+  .slice(0, 3);
+
+type PillarKey = 'brightening' | 'hydration' | 'scent';
+
+const PILLARS: readonly {
+  key: PillarKey;
+  index: '01' | '02' | '03';
+  image: string;
+}[] = [
+  { key: 'brightening', index: '01', image: '/media/editorial/ritual-glow.webp' },
+  { key: 'hydration', index: '02', image: '/media/editorial/ritual-barrier.webp' },
+  { key: 'scent', index: '03', image: '/media/editorial/ritual-scent.webp' },
+];
+
+const routineByPillar: Record<'brightening' | 'hydration', BuiltRoutine | undefined> = {
+  brightening,
+  hydration,
+};
+
+const stepNumbers = ['01', '02', '03'] as const;
+const hasContent = Boolean(brightening || hydration || curatedFragrances.length > 0 || antiAging);
+---
+{hasContent && (
+  <section class="ritual-atelier wrap" id="ritual-atelyesi" aria-labelledby="ritual-atelier-title" data-ritual-root>
+    <div class="ritual-bento">
+      <div class="ritual-bento__left">
+        <header class="ritual-bento__intro">
+          <p class="ritual-atelier__eyebrow">{s.home.ritualEyebrow}</p>
+          <h2 class="ritual-atelier__title" id="ritual-atelier-title">{s.home.ritualBentoTitle}</h2>
+          <p class="ritual-atelier__lead">{s.home.ritualLead}</p>
+        </header>
+
+        <button
+          type="button"
+          class="bento-concierge"
+          data-ritual-open="brightening"
+          aria-expanded="false"
+          aria-controls="ritual-concierge-drawer"
+        >
+          <img
+            src="/media/editorial/ritual-concierge.webp"
+            width="1200"
+            height="675"
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            decoding="async"
+          />
+          <span class="bento-concierge__veil" aria-hidden="true"></span>
+          <span class="bento-concierge__cap">
+            <span class="bento-concierge__tag">{s.home.ritualConciergeTag}</span>
+            <span class="bento-concierge__cta">
+              {s.home.ritualTitle} <span aria-hidden="true">→</span>
+            </span>
+          </span>
+        </button>
+      </div>
+
+      <div class="ritual-bento__pillars" role="group" aria-label={s.home.ritualBentoTitle}>
+        {PILLARS.map((pillar) => {
+          const meta = s.home.ritualPillars[pillar.key];
+          return (
+            <button
+              type="button"
+              class="ritual-pillar"
+              data-ritual-open={pillar.key}
+              aria-expanded="false"
+              aria-controls="ritual-concierge-drawer"
+            >
+              <img
+                src={pillar.image}
+                width="720"
+                height="960"
+                alt=""
+                aria-hidden="true"
+                loading="lazy"
+                decoding="async"
+              />
+              <span class="ritual-pillar__veil" aria-hidden="true"></span>
+              <span class="ritual-pillar__cap">
+                <span class="ritual-pillar__index num" aria-hidden="true">{pillar.index}</span>
+                <span class="ritual-pillar__title">{meta.title}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+
+    <div class="concierge-drawer" id="ritual-concierge-drawer" data-ritual-drawer hidden>
+      <div class="concierge-drawer__bar">
+        <div class="concierge-drawer__tabs" role="tablist" aria-label={s.home.ritualTitle}>
+          {PILLARS.map((pillar) => {
+            const meta = s.home.ritualPillars[pillar.key];
+            return (
+              <button
+                type="button"
+                role="tab"
+                class="concierge-drawer__tab"
+                data-ritual-tab={pillar.key}
+                aria-selected="false"
+              >
+                <span class="num" aria-hidden="true">{pillar.index}</span>
+                <span>{meta.title}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div class="concierge-drawer__util">
+          <a class="concierge-drawer__full" href={localePath(lang, '/routine')}>
+            {s.home.ritualAll} <span aria-hidden="true">↗</span>
+          </a>
+          <button
+            type="button"
+            class="concierge-drawer__close"
+            data-ritual-close
+            aria-label={s.home.ritualDrawerClose}
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+      </div>
+
+      {(['brightening', 'hydration'] as const).map((goalKey) => {
+        const r = routineByPillar[goalKey];
+        if (!r || r.steps.length === 0) return null;
+        const totalLabel = formatRange({ min: r.totalMinAzn, max: r.totalMaxAzn }) ?? '';
+        const bundleIds = r.steps.map((st) => st.product.id).join(',');
+        const meta = s.home.ritualPillars[goalKey];
+
+        return (
+          <div class="concierge-panel" data-ritual-panel={goalKey} hidden>
+            <div class="concierge-panel__top">
+              <h3 class="concierge-panel__heading">{meta.title}</h3>
+              <span class="concierge-panel__note">{meta.note}</span>
+            </div>
+
+            <ol class="concierge-steps">
+              {r.steps.map((step, stepIdx) => {
+                const p = step.product;
+                const pName = shortName(p.name, p.brand);
+                const pPrice = formatRange(priceRange(p)) ?? s.product.priceOnRequest;
+                const roleLabel = s.home.ritualStepShort[stepIdx] ?? '';
+                return (
+                  <li class="concierge-step">
+                    <span class="concierge-step__num num" aria-hidden="true">{stepNumbers[stepIdx]}</span>
+                    <div class="concierge-step__info">
+                      <span class="concierge-step__meta">{roleLabel} · {p.brand}</span>
+                      <a class="concierge-step__name" href={localePath(lang, `/product/${p.slug}`)}>
+                        {pName}
+                      </a>
+                    </div>
+                    <span class="concierge-step__price num">{pPrice}</span>
+                  </li>
+                );
+              })}
+            </ol>
+
+            <div class="concierge-panel__foot">
+              <div class="concierge-panel__totals">
+                <div class="concierge-panel__sum">
+                  <span>{s.basket.total}</span>
+                  <strong class="num">{totalLabel}</strong>
+                </div>
+                <p class="concierge-panel__customs num">{s.home.ritualCustomsNote(r.totalUsd, r.hasBakuStock)}</p>
+              </div>
+
+              <div class="concierge-panel__actions">
+                <button
+                  type="button"
+                  class="atelier-btn atelier-btn--ivory concierge-panel__bundle"
+                  data-add-bundle={bundleIds}
+                >
+                  <span data-flash>{s.home.ritualAddBundle}</span>
+                </button>
+                <a
+                  class="atelier-btn atelier-btn--ghost concierge-panel__more"
+                  href={`${localePath(lang, '/routine')}?goal=${goalKey}`}
+                >
+                  {s.showcase.more}
+                </a>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+
+      <div class="concierge-panel" data-ritual-panel="scent" hidden>
+        <div class="concierge-panel__top">
+          <h3 class="concierge-panel__heading">{s.home.ritualPillars.scent.title}</h3>
+          <span class="concierge-panel__note">{s.home.ritualPillars.scent.note}</span>
+        </div>
+
+        <ol class="concierge-steps">
+          {(curatedFragrances.length > 0 ? curatedFragrances : (antiAging?.steps.map((st) => st.product) ?? [])).map((p, idx) => {
+            const pName = shortName(p.name, p.brand);
+            const pPrice = formatRange(priceRange(p)) ?? s.product.priceOnRequest;
+            return (
+              <li class="concierge-step">
+                <span class="concierge-step__num num" aria-hidden="true">{stepNumbers[idx]}</span>
+                <div class="concierge-step__info">
+                  <span class="concierge-step__meta">{p.brand}</span>
+                  <a class="concierge-step__name" href={localePath(lang, `/product/${p.slug}`)}>
+                    {pName}
+                  </a>
+                </div>
+                <span class="concierge-step__price num">{pPrice}</span>
+              </li>
+            );
+          })}
+        </ol>
+
+        <div class="concierge-panel__foot">
+          <div class="concierge-panel__actions">
+            <a
+              class="atelier-btn atelier-btn--ivory concierge-panel__bundle"
+              href={`${localePath(lang, '/catalog')}?category=04_Fragrance_and_Body`}
+            >
+              <span>{s.home.ritualQuickScent}</span>
+              <span aria-hidden="true">→</span>
+            </a>
+            <a
+              class="atelier-btn atelier-btn--ghost concierge-panel__more"
+              href={`${localePath(lang, '/routine')}?goal=hair_repair`}
+            >
+              {s.home.ritualQuickHair}
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+)}
+
+<script>
+  const roots = document.querySelectorAll<HTMLElement>('[data-ritual-root]');
+  for (const root of roots) {
+    const drawer = root.querySelector<HTMLElement>('[data-ritual-drawer]');
+    const triggers = [...root.querySelectorAll<HTMLButtonElement>('[data-ritual-open]')];
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-ritual-tab]')];
+    const panels = [...root.querySelectorAll<HTMLElement>('[data-ritual-panel]')];
+    const closeBtn = root.querySelector<HTMLButtonElement>('[data-ritual-close]');
+
+    let currentKey: string | null = null;
+
+    const closeDrawer = () => {
+      currentKey = null;
+      if (drawer) drawer.hidden = true;
+      for (const btn of triggers) {
+        btn.setAttribute('aria-expanded', 'false');
+        btn.dataset.active = '0';
+      }
+      for (const tab of tabs) {
+        tab.setAttribute('aria-selected', 'false');
+        tab.dataset.active = '0';
+      }
+      for (const panel of panels) {
+        panel.hidden = true;
+      }
+    };
+
+    const openKey = (key: string) => {
+      currentKey = key;
+      if (drawer) drawer.hidden = false;
+      for (const btn of triggers) {
+        const isMatch = btn.dataset.ritualOpen === key;
+        btn.setAttribute('aria-expanded', isMatch ? 'true' : 'false');
+        btn.dataset.active = isMatch ? '1' : '0';
+      }
+      for (const tab of tabs) {
+        const isMatch = tab.dataset.ritualTab === key;
+        tab.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+        tab.dataset.active = isMatch ? '1' : '0';
+      }
+      for (const panel of panels) {
+        panel.hidden = panel.dataset.ritualPanel !== key;
+      }
+    };
+
+    for (const btn of triggers) {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.ritualOpen;
+        if (!key) return;
+        if (currentKey === key && drawer && !drawer.hidden) {
+          closeDrawer();
+          return;
+        }
+        openKey(key);
+      });
+    }
+
+    for (const tab of tabs) {
+      tab.addEventListener('click', () => {
+        const key = tab.dataset.ritualTab;
+        if (key) openKey(key);
+      });
+    }
+
+    closeBtn?.addEventListener('click', closeDrawer);
+
+    // If user clicks Hero CTA "#ritual-atelyesi", expand the drawer softly.
+    for (const heroCta of document.querySelectorAll<HTMLAnchorElement>('a[href="#ritual-atelyesi"]')) {
+      heroCta.addEventListener('click', () => {
+        openKey(currentKey ?? 'brightening');
+      });
+    }
+  }
+</script>

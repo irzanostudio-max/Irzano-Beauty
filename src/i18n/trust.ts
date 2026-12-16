@@ -16,6 +16,15 @@ const az = {
   notes: ['Lancôme və Michael Kors sifarişinin çatması barədə mesaj.', 'Dəriyə qulluq məhsullarının çatdırılmasına və qiymətinə görə təşəkkür.', 'Bobbi Brown dəsti alan müştərinin xidmət haqqında rəyi.'],
   trigger: 'Avropa rəsmi mağaza və apteklərindən · Qəbz və batch pasportu · 7 gün qaytarma →',
   safety: 'Təhlükəsizlik qeydi: Irzano heç vaxt SMS və ya kənar linklə əlavə ödəniş və kart məlumatı tələb etmir. Gömrük bəyanatı yalnız rəsmi Smart Customs tətbiqi və ya e.customs.gov.az üzərindən aparılır.',
+  ordersLineTitle: 'Sifariş və Çatdırılma Dəstəyi',
+  ordersLineText: 'Qiymət, Bakı stoku, sifariş rəsmiləşdirməsi, karqo mərhələsi və Smart Customs sualları üçün rəsmi WhatsApp xətti.',
+  ordersLineCta: 'Sifariş xəttinə yazın',
+  consultLineTitle: 'Pulsuz Dermatoloq Konsultasiyası',
+  consultLineText: 'Dəri tipi, saç baxımı, aktiv tərkib uyğunluğu və fərdi rutin seçimi üçün ödənişsiz bələdçilik. Tibbi diaqnoz və müalicə üçün həkimə müraciət edin.',
+  consultLineCta: 'Konsultasiya üçün yazın',
+  consultPrefill: 'Salam! Irzano Beauty vasitəsilə pulsuz dəri/saç konsultasiyası almaq istəyirəm.',
+  pickupCardTitle: 'Təhvil, Qaytarma və İzləmə',
+  pickupPointLabel: 'Bakı təhvil məntəqəsi',
 };
 const ru: typeof az = {
   about: 'О нас', contact: 'Контакты', proof: 'Ваши отзывы',
@@ -33,6 +42,15 @@ const ru: typeof az = {
   notes: ['Сообщение о получении заказа Lancôme и Michael Kors.', 'Благодарность за доставку и цены на средства по уходу за кожей.', 'Отзыв о сервисе после покупки набора Bobbi Brown.'],
   trigger: 'Официальные магазины и аптеки Европы · Чек и код партии · 7 дней на возврат →',
   safety: 'Безопасность: Irzano никогда не просит доплату или данные карты по SMS или сторонней ссылке. Декларируйте посылки только в официальном приложении Smart Customs или на e.customs.gov.az.',
+  ordersLineTitle: 'Заказы и поддержка доставки',
+  ordersLineText: 'Официальная линия WhatsApp по ценам, наличию в Баку, оформлению заказов, этапам карго и вопросам Smart Customs.',
+  ordersLineCta: 'Написать по заказу',
+  consultLineTitle: 'Бесплатная консультация дерматолога',
+  consultLineText: 'Индивидуальная помощь с подбором ухода для кожи и волос, сочетанием активов и рутиной. Для медицинского диагноза и лечения обратитесь к врачу.',
+  consultLineCta: 'Написать для консультации',
+  consultPrefill: 'Здравствуйте! Хочу получить бесплатную консультацию по уходу через Irzano Beauty.',
+  pickupCardTitle: 'Получение, возврат и отслеживание',
+  pickupPointLabel: 'Пункт выдачи в Баку',
 };
 const en: typeof az = {
   about: 'About', contact: 'Contact', proof: 'From our customers',
@@ -50,6 +68,15 @@ const en: typeof az = {
   notes: ['Confirmation that a Lancôme and Michael Kors order arrived.', 'Thanks for delivery and pricing of skincare products.', 'Feedback on service after buying a Bobbi Brown set.'],
   trigger: 'Official European retailers and pharmacies · Receipt and batch passport · 7-day returns →',
   safety: 'Security notice: Irzano never asks for extra payments or card details by SMS or external link. Declare parcels only in the official Smart Customs app or at e.customs.gov.az.',
+  ordersLineTitle: 'Orders & Delivery Support',
+  ordersLineText: 'Official WhatsApp line for pricing, Baku stock checks, order placement, cargo updates, and Smart Customs guidance.',
+  ordersLineCta: 'Message Orders Line',
+  consultLineTitle: 'Free Dermatologist Consultation',
+  consultLineText: 'Complimentary guidance on skin type, hair care, active ingredient pairing, and routine selection. Consult a doctor for medical diagnosis or treatment.',
+  consultLineCta: 'Start Free Consultation',
+  consultPrefill: 'Hello! I would like a free skincare/haircare consultation through Irzano Beauty.',
+  pickupCardTitle: 'Collection, Returns & Tracking',
+  pickupPointLabel: 'Baku collection point',
 };
 export const trust = (lang: Lang) => ({az, ru, en})[lang];
 

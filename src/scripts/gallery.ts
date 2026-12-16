@@ -7,7 +7,7 @@ if (gallery) {
   const media = [...gallery.querySelectorAll<HTMLElement>('[data-media]')];
   const buttons = [...gallery.querySelectorAll<HTMLButtonElement>('[data-show]')];
   const counter = gallery.querySelector<HTMLElement>('[data-media-counter]');
-  let active = 0;
+  let active = Math.max(0, media.findIndex((m) => !m.hidden));
 
   let request = 0;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');

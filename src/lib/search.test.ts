@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import catalogData from '../data/catalog.json';
 import { CATEGORY_LABELS } from '../i18n/ui';
-import { buildSearchHaystack, foldSearch, matchesSearchQuery } from './search';
+import { buildSearchHaystack, damerauLevenshtein, foldSearch, matchesSearchQuery, scoreSearchMatch, suggestSearchTerms } from './search';
 import { brandName, cleanName } from './text';
 import type { RawItem } from './types';
 
@@ -36,5 +36,24 @@ describe('search folding and local query matching', () => {
 
   test('foldSearch normalizes Azerbaijani letters', () => {
     expect(foldSearch('Ətir, Göz Kremi, Şampun, Üz')).toBe('etir, goz kremi, sampun, uz');
+  });
+
+  test('matches common phonetic typos cleanly via SYNONYMS across SQL and memory', () => {
+    expect(products.filter((p) => matchesSearchQuery(p.haystack, 'ritinol')).length).toBeGreaterThanOrEqual(4);
+    expect(products.filter((p) => matchesSearchQuery(p.haystack, 'kielhs')).length).toBeGreaterThanOrEqual(8);
+  });
+
+  test('suggests closest catalog keywords with Damerau-Levenshtein typo recovery', () => {
+    const vocab = ['Retinol', "Kiehl's", 'Lancôme', 'Niacinamide', 'Kerastase', 'Hyaluronic'];
+    expect(damerauLevenshtein('retinol', 'retynol')).toBe(1);
+    expect(suggestSearchTerms('ritnol', vocab)[0]).toBe('Retinol');
+    expect(suggestSearchTerms('kielh', vocab)[0]).toBe("Kiehl's");
+    expect(suggestSearchTerms('lancom', vocab)[0]).toBe('Lancôme');
+  });
+
+  test('scores exact brand matches above generic mentions', () => {
+    const directBrand = scoreSearchMatch({ brand: 'Dior', name: 'Forever Cushion', studio: true }, 'Dior');
+    const vagueMention = scoreSearchMatch({ brand: 'Clinique', name: 'Skin Set', actives: 'Dior', studio: false }, 'Dior');
+    expect(directBrand).toBeGreaterThan(vagueMention);
   });
 });

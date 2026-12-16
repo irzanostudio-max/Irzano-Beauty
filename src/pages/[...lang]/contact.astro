@@ -1,31 +1,117 @@
 ---
 import '../../styles/pages.css';
 import Base from '../../layouts/Base.astro';
+import { discovery } from '../../i18n/discovery';
 import { trust } from '../../i18n/trust';
-import { localePath, t } from '../../i18n/ui';
+import { localePath } from '../../i18n/ui';
 import { resolveLang } from '../../lib/routes';
-import { getSiteSettings } from '../../lib/settings-repo';
+import { DEFAULT_SETTINGS, getSiteSettings } from '../../lib/settings-repo';
 import { SITE } from '../../config';
+
 export const prerender = false;
 const lang = resolveLang(Astro.params.lang);
 if (!lang) return new Response('Not found', { status: 404 });
 Astro.response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
+
+function formatPhoneDisplay(digits: string): string {
+  const clean = digits.replace(/\D/g, '');
+  if (/^994\d{9}$/.test(clean)) {
+    return `+${clean.slice(0, 3)} ${clean.slice(3, 5)} ${clean.slice(5, 8)} ${clean.slice(8, 10)} ${clean.slice(10, 12)}`;
+  }
+  return clean ? `+${clean}` : '';
+}
+
 const settings = await getSiteSettings();
 const c = trust(lang);
+const d = discovery(lang);
+const ordersDigits = settings.whatsapp.replace(/\D/g, '') || SITE.whatsapp;
+const consultDigits = SITE.consultWhatsapp.replace(/\D/g, '');
+const ordersPhone = formatPhoneDisplay(ordersDigits);
+const consultPhone = formatPhoneDisplay(consultDigits);
+const hubAddress = settings.bakuHubAddress.trim();
+const showHubAddress = Boolean(hubAddress) && (lang === 'az' || hubAddress !== DEFAULT_SETTINGS.bakuHubAddress);
 ---
 <Base lang={lang} title={c.contact} description={c.support}>
-  <section class="policies wrap">
-    <header class="page-head"><h1>{c.contact}</h1><p>{c.support}</p></header>
-    <nav class="trust-links">
-      <a class="btn" href={'https://wa.me/' + settings.whatsapp} rel="noopener noreferrer">{c.chat} →</a>
-      <a class="text-link" href={'https://www.instagram.com/' + SITE.instagram + '/'} rel="noopener noreferrer">@{SITE.instagram}</a>
-    </nav>
-    <article class="policy-card">
-      <h2>{c.returns}</h2><p>{c.pickup}</p><p>{c.inspect}</p>
-      <nav class="trust-links">
-        <a href={localePath(lang, '/track')}>{t(lang).nav.track} →</a>
-        <a href={localePath(lang, '/policies')}>{t(lang).nav.policies} →</a>
+  <section class="contact-mast" aria-labelledby="contact-title">
+    <div class="contact-mast__bg" aria-hidden="true">
+      <img
+        src="/media/editorial/contact-atelier.webp"
+        alt=""
+        width="1344"
+        height="756"
+        loading="eager"
+        decoding="async"
+      />
+      <span class="contact-mast__vignette"></span>
+    </div>
+    <div class="contact-mast__shell">
+      <div class="contact-mast__copy">
+        <p class="contact-mast__eyebrow">{d.editorial.contactMastEyebrow}</p>
+        <h1 class="contact-mast__title" id="contact-title">{c.contact}</h1>
+        <p class="contact-mast__lead">{c.support}</p>
+        <div class="contact-mast__hours">
+          <span>{d.editorial.contactHoursLabel}</span>
+          <strong class="num">{d.editorial.contactHoursValue}</strong>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="contact-page wrap" aria-label={c.contact}>
+    <div class="contact-desks">
+      <article class="contact-desk">
+        <span class="contact-desk__role">{d.editorial.contactOrdersRole}</span>
+        <h2>{c.ordersLineTitle}</h2>
+        {ordersPhone && (
+          <p class="contact-desk__phone num">
+            <a href={`tel:+${ordersDigits}`}>{ordersPhone}</a>
+          </p>
+        )}
+        <p class="contact-desk__text">{c.ordersLineText}</p>
+        <nav class="contact-desk__actions">
+          <a class="btn" href={`https://wa.me/${ordersDigits}`} target="_blank" rel="noopener noreferrer">{c.ordersLineCta} →</a>
+          <a class="text-link contact-desk__ig" href={`https://www.instagram.com/${SITE.instagram}/`} target="_blank" rel="noopener noreferrer">@{SITE.instagram}</a>
+        </nav>
+      </article>
+
+      <article class="contact-desk contact-desk--consult">
+        <span class="contact-desk__role">{d.editorial.contactConsultRole}</span>
+        <h2>{c.consultLineTitle}</h2>
+        {consultPhone && (
+          <p class="contact-desk__phone num">
+            <a href={`tel:+${consultDigits}`}>{consultPhone}</a>
+          </p>
+        )}
+        <p class="contact-desk__text">{c.consultLineText}</p>
+        <nav class="contact-desk__actions">
+          <a
+            class="btn btn--outline"
+            href={`https://wa.me/${consultDigits}?text=${encodeURIComponent(c.consultPrefill)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {c.consultLineCta} →
+          </a>
+        </nav>
+      </article>
+    </div>
+
+    <article class="contact-hub">
+      <div>
+        <p class="contact-hub__eyebrow">{d.editorial.contactHubEyebrow}</p>
+        <h2>{c.pickupCardTitle}</h2>
+        {showHubAddress && (
+          <p><strong>{c.pickupPointLabel}:</strong> {hubAddress}</p>
+        )}
+        <p>{c.pickup}</p>
+        <p>{c.inspect}</p>
+      </div>
+      <nav class="contact-hub__actions">
+        <a class="atelier-btn atelier-btn--ivory" href={localePath(lang, '/track')}>{d.editorial.contactTrackBtn}</a>
+        <a class="atelier-btn atelier-btn--ghost" href={localePath(lang, '/policies')}>{d.editorial.contactPoliciesBtn}</a>
       </nav>
     </article>
+
+    <p class="checkout__hint">{c.safety}</p>
   </section>
 </Base>

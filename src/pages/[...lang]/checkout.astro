@@ -18,6 +18,12 @@ const lang = resolveLang(Astro.params.lang);
 if (!lang) return new Response('Not found', { status: 404 });
 
 const [s, d, settings] = await Promise.all([Promise.resolve(t(lang)), Promise.resolve(discovery(lang)), getSiteSettings()]);
+const loadingLabel = ({ az: 'Hesablanır…', ru: 'Расчёт…', en: 'Calculating…' })[lang];
+const noscriptNotice = ({
+  az: 'Səbəti və karqo hesablamasını görmək üçün brauzerdə JavaScript aktiv olmalıdır, ya da sifarişi WhatsApp-da göndərə bilərsiniz.',
+  ru: 'Для отображения корзины и расчёта карго включите JavaScript в браузере или напишите нам в WhatsApp.',
+  en: 'Enable JavaScript in your browser to view your basket and cargo estimate, or message us on WhatsApp.',
+})[lang];
 Astro.response.headers.set('Cache-Control','private, no-store');
 const user = await customer(Astro.cookies);
 const clientConfig = {
@@ -42,12 +48,33 @@ const clientConfig = {
 };
 ---
 <Base lang={lang} title={s.checkout.title} description={s.checkout.lead}>
-  <section class="checkout wrap" aria-labelledby="checkout-title">
-    <header class="page-head page-head--compact">
-      <h1 id="checkout-title">{s.checkout.title}</h1>
-      <p>{s.checkout.lead}</p>
-      <a class="text-link" data-auth-open={!user || undefined} href={localePath(lang, '/account') + '?next=' + encodeURIComponent(Astro.url.pathname)}>{user ? member(lang).title + ' · ' + user.email : member(lang).checkout} →</a>
-    </header>
+  <section class="catalog-mast catalog-mast--compact" aria-labelledby="checkout-title">
+    <div class="wrap catalog-mast__inner">
+      <div class="catalog-mast__copy">
+        <p class="catalog-mast__eyebrow">{d.editorial.checkoutMastEyebrow}</p>
+        <h1 class="catalog-mast__title" id="checkout-title">{s.checkout.title}</h1>
+        <p class="catalog-mast__lead">{s.checkout.lead}</p>
+      </div>
+      <div class="brand-mast__stats">
+        <a
+          class="atelier-btn atelier-btn--ghost"
+          data-auth-open={!user || undefined}
+          href={localePath(lang, '/account') + '?next=' + encodeURIComponent(Astro.url.pathname)}
+        >
+          {user ? member(lang).title + ' · ' + user.email : member(lang).checkout} →
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="checkout wrap" aria-label={s.checkout.title}>
+
+    <noscript>
+      <p class="checkout__notice">
+        {noscriptNotice}{' '}
+        <a class="text-link" href={`https://wa.me/${settings.whatsapp}`} rel="noopener noreferrer">{s.checkout.doneWhatsapp} →</a>
+      </p>
+    </noscript>
 
     <div class="checkout__err" data-checkout-load-err hidden role="alert">
       <p>{s.nav.loadError}</p>
@@ -73,9 +100,9 @@ const clientConfig = {
             <p class="field__err" data-field-err="address" hidden></p>
           </div>
 
-          <div class="sla-box" data-co-cargo-box>
+          <div class="sla-box" data-co-cargo-box hidden>
             <strong>{s.checkout.cargoEstLabel}:</strong>
-            <span data-co-cargo-text>{s.checkout.pickupFree}</span>
+            <span data-co-cargo-text>{loadingLabel}</span>
           </div>
         </section>
 
@@ -136,10 +163,10 @@ const clientConfig = {
 
         <p class="checkout__hint" data-co-qty-warn hidden>{s.checkout.qtyWarn}</p>
 
-        <div class="checkout__totals">
+        <div class="checkout__totals" data-co-totals aria-busy="true">
           <div class="checkout__total-row">
             <span data-co-total-label>{s.basket.total}</span>
-            <span class="num" data-co-total>—</span>
+            <span class="num" data-co-total>{loadingLabel}</span>
           </div>
           <p class="checkout__hint" data-co-ask hidden></p>
           <p class="checkout__hint num" data-co-installment hidden></p>
@@ -151,7 +178,7 @@ const clientConfig = {
           <dl class="cost-breakdown" data-co-cost-list></dl>
         </details>
 
-        <div class="sla-box" data-co-dispatch>
+        <div class="sla-box" data-co-dispatch hidden>
           <strong>{s.checkout.dispatchCutoff}:</strong> {settings.nextEuDispatchLabel}
         </div>
         <p class="checkout__notice">{s.checkout.customsNotice}</p>
@@ -348,6 +375,7 @@ const clientConfig = {
       }
 
       const method = form?.querySelector<HTMLInputElement>('input[name="deliveryMethod"]:checked')?.value ?? 'pickup';
+      const cargoBox = document.querySelector<HTMLElement>('[data-co-cargo-box]');
       const cargoTopText = document.querySelector<HTMLElement>('[data-co-cargo-text]');
       const summaryPricing = summarizePricing(
         {
@@ -364,6 +392,9 @@ const clientConfig = {
       if (cargoTopText) {
         const baseCargo = summaryPricing.cargoNote;
         cargoTopText.textContent = method === 'courier' ? `${baseCargo} · ${cfg.labels.courierFeeNote}` : baseCargo;
+      }
+      if (cargoBox) {
+        cargoBox.hidden = !summaryPricing.cargoNote;
       }
 
       if (groupsEl) {
@@ -427,14 +458,16 @@ const clientConfig = {
       const qtyWarn = document.querySelector<HTMLElement>('[data-co-qty-warn]');
       if (qtyWarn) qtyWarn.hidden = plan.highQtyItems.length === 0;
 
+      const totalsWrap = document.querySelector<HTMLElement>('[data-co-totals]');
       const totalLabelEl = document.querySelector<HTMLElement>('[data-co-total-label]');
       const totalEl = document.querySelector<HTMLElement>('[data-co-total]');
       const askEl = document.querySelector<HTMLElement>('[data-co-ask]');
       const instEl = document.querySelector<HTMLElement>('[data-co-installment]');
       const cargoSummaryEl = document.querySelector<HTMLElement>('[data-co-cargo-summary]');
 
+      if (totalsWrap) totalsWrap.removeAttribute('aria-busy');
       if (totalLabelEl) totalLabelEl.textContent = summaryPricing.primaryLabel;
-      if (totalEl) totalEl.textContent = summaryPricing.primaryAmount;
+      if (totalEl) totalEl.textContent = summaryPricing.primaryAmount || '—';
       if (askEl) {
         askEl.hidden = !summaryPricing.unpricedNote;
         askEl.textContent = summaryPricing.unpricedNote;

@@ -9,6 +9,7 @@ import { CATEGORY_ORDER, categoryLabel } from '../../lib/catalog';
 import { catalogFilters, getCatalogFacets, getCatalogShape, queryProducts, PAGE_SIZE } from '../../lib/catalog-query';
 import { PRICE_PRESETS } from '../../lib/facets';
 import { resolveLang } from '../../lib/routes';
+import { getSiteSettings } from '../../lib/settings-repo';
 import { verifiedRatingMap } from '../../lib/verified-rating';
 
 export const prerender = false;
@@ -18,12 +19,15 @@ if (!lang) return new Response('Not found', { status: 404 });
 
 Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
 
-const [shape, facets, ratings] = await Promise.all([
+const [shape, facets, ratings, settings] = await Promise.all([
   getCatalogShape(),
   getCatalogFacets(),
   ensureReady().then(() => verifiedRatingMap(client)).catch(() => new Map<string, { n: number; mean: number }>()),
+  getSiteSettings(),
 ]);
-const firstPage = shape.renderAll ? await queryProducts({ all: true }) : await queryProducts({ ...catalogFilters(Astro.url.searchParams), limit: PAGE_SIZE });
+const initialFilters = catalogFilters(Astro.url.searchParams);
+const isBakuOnly = Boolean(initialFilters.inBakuOnly);
+const firstPage = shape.renderAll ? await queryProducts({ all: true }) : await queryProducts({ ...initialFilters, limit: PAGE_SIZE });
 const products = firstPage.items;
 const total = shape.total;
 const brands = facets.brands;
@@ -36,6 +40,15 @@ const categories = CATEGORY_ORDER.map((key) => ({
   label: categoryLabel(key, lang),
   count: facetCount.get(key) ?? 0,
 })).filter((c) => c.count > 0);
+const bakuCount = facets.deliveries.find((x) => x.key === 'baku')?.count ?? 0;
+
+// Verified suggestion vocabulary for fuzzy zero-result recovery (brands + actives + goal labels).
+const vocabulary = [
+  ...brands.map((b) => b.name),
+  ...facets.actives.map((a) => d.facets.actives[a.key]),
+  ...facets.goals.map((g) => d.facets.goals[g.key]),
+];
+
 const countForms =
   lang === 'ru'
     ? ['товар', 'товара', 'товаров']
@@ -49,13 +62,49 @@ const showTpl =
       ? 'Show {n} {word}'
       : '{n} məhsulu göstər';
 ---
-<Base lang={lang} hasInlineSearch title={s.catalog.title} description={s.catalog.lead(total)}>
-  <section class="catalog wrap" aria-labelledby="catalog-title">
-    <header class="page-head page-head--compact">
-      <h1 id="catalog-title">{s.catalog.title}</h1>
-      <p>{s.catalog.lead(total)}</p>
-    </header>
+<Base lang={lang} hasInlineSearch title={isBakuOnly ? d.editorial.bakuMastTitle : s.catalog.title} description={isBakuOnly ? d.editorial.bakuMastLead(bakuCount) : s.catalog.lead(total)}>
+  <section
+    class:list={['catalog-mast', { 'catalog-mast--baku': isBakuOnly }]}
+    aria-labelledby="catalog-title"
+    data-catalog-mast
+    data-default-eyebrow={d.catalogHud.eyebrow}
+    data-default-title={s.catalog.title}
+    data-default-lead={s.catalog.lead(total)}
+    data-baku-eyebrow={d.editorial.bakuMastEyebrow}
+    data-baku-title={d.editorial.bakuMastTitle}
+    data-baku-lead={d.editorial.bakuMastLead(bakuCount)}
+  >
+    <div class="wrap catalog-mast__inner">
+      <div class="catalog-mast__copy">
+        <p class="catalog-mast__eyebrow" data-mast-eyebrow>{isBakuOnly ? d.editorial.bakuMastEyebrow : d.catalogHud.eyebrow}</p>
+        <h1 class="catalog-mast__title" id="catalog-title" data-mast-title>{isBakuOnly ? d.editorial.bakuMastTitle : s.catalog.title}</h1>
+        <p class="catalog-mast__lead" data-mast-lead>{isBakuOnly ? d.editorial.bakuMastLead(bakuCount) : s.catalog.lead(total)}</p>
+      </div>
 
+      <aside
+        class="customs-hud"
+        data-customs-hud
+        data-limit-usd={String(settings.customsFreeLimitUsd)}
+        data-usd-azn={String(settings.usdAzn)}
+        data-tpl-rem={d.catalogHud.customsRemaining(settings.customsFreeLimitUsd, settings.customsFreeLimitUsd)}
+        data-lang={lang}
+        aria-label={d.catalogHud.customsLabel}
+      >
+        <div class="customs-hud__top">
+          <span class="customs-hud__label">{d.catalogHud.customsLabel}</span>
+          <strong class="customs-hud__val num" data-customs-status>
+            {d.catalogHud.customsRemaining(settings.customsFreeLimitUsd, settings.customsFreeLimitUsd)}
+          </strong>
+        </div>
+        <div class="customs-hud__track" aria-hidden="true">
+          <span class="customs-hud__fill" data-customs-bar style="transform: scaleX(0)"></span>
+        </div>
+        <p class="customs-hud__sub">{d.catalogHud.bakuExempt}</p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="catalog wrap">
     <form
       class="catalog__controls"
       data-filters
@@ -64,9 +113,37 @@ const showTpl =
       data-page-size={String(shape.pageSize)}
       data-next-offset={String(firstPage.nextOffset)}
       data-lang={lang}
+      data-vocab={JSON.stringify(vocabulary)}
+      data-baku-label={s.catalog.inBaku}
+      data-priced-label={s.catalog.priced}
+      data-clear-label={s.catalog.clearAll}
       role="search"
       aria-label={s.catalog.search}
     >
+      <nav class="cat-ribbon" aria-label={d.catalogHud.ribbonLabel}>
+        <div class="cat-ribbon__track">
+          <button type="button" class="cat-ribbon__btn" data-ribbon-cat="" aria-pressed="true">
+            <span>{s.catalog.all}</span>
+            <span class="num" data-ribbon-count>{total}</span>
+          </button>
+          {categories.map((c) => (
+            <button type="button" class="cat-ribbon__btn" data-ribbon-cat={c.key} aria-pressed="false">
+              <span>{c.label}</span>
+              <span class="num" data-ribbon-count>{c.count}</span>
+            </button>
+          ))}
+          <span class="cat-ribbon__sep" aria-hidden="true"></span>
+          <button type="button" class="cat-ribbon__btn cat-ribbon__btn--accent" data-ribbon-baku aria-pressed="false">
+            <span class="cat-ribbon__dot" aria-hidden="true"></span>
+            <span>{d.catalogHud.inBakuShort}</span>
+            <span class="num">{bakuCount}</span>
+          </button>
+          <button type="button" class="cat-ribbon__btn" data-ribbon-priced aria-pressed="false">
+            <span>{d.catalogHud.pricedShort}</span>
+          </button>
+        </div>
+      </nav>
+
       <div class="catalog__search-row">
         <div class="inline-search__form catalog__search-box">
           <svg class="inline-search__icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
@@ -82,6 +159,7 @@ const showTpl =
             autocomplete="off"
             data-catalog-search
           />
+          <kbd class="catalog__kbd" aria-hidden="true">/</kbd>
           <button type="button" class="inline-search__clear" data-search-clear aria-label={s.nav.searchClear} hidden>
             <span aria-hidden="true">×</span>
           </button>
@@ -120,154 +198,184 @@ const showTpl =
       <div class="active-chips" data-active-chips hidden aria-label={s.catalog.activeFilters}></div>
 
       <div class="catalog__layout">
-        <dialog
-          class="filter-sheet"
-          id="catalog-filter-sheet"
-          data-filter-sheet
-          aria-labelledby="filter-sheet-title"
-          data-all-label={s.catalog.all}
-          data-all-brands-label={s.catalog.allBrands}
-          data-baku-label={s.catalog.inBaku}
-          data-priced-label={s.catalog.priced}
-          data-clear-label={s.catalog.clearAll}
-        >
-          <div class="filter-sheet__inner">
-            <div class="filter-sheet__head">
-              <h2 id="filter-sheet-title">{s.catalog.filtersToggle}</h2>
-              <button type="button" class="basket__close" data-close-filters>{s.basket.close}</button>
+        <aside class="catalog__aside" aria-label={s.catalog.filtersToggle} data-aside-host>
+          <div class="filter-panel" data-filter-panel>
+            <div class="filter-panel__top">
+              <div class="filter-panel__title-wrap">
+                <h2 class="filter-panel__title">{s.catalog.filtersToggle}</h2>
+                <span class="filter-badge num" data-filter-badge-side hidden>0</span>
+              </div>
+              <button type="button" class="filter-panel__reset" data-reset hidden>{s.catalog.clearAll}</button>
             </div>
 
             <div class="filter-sheet__body">
-              <fieldset class="filter-group">
-                <legend class="filter-group__title">{s.catalog.category}</legend>
+              <details class="filter-acc" open data-acc="category">
+                <summary class="filter-acc__sum">{s.catalog.category}</summary>
                 <div class="filter-pills">
-                  <label class="filter-pill">
+                  <label class="filter-pill" data-facet-item="category" data-facet-val="">
                     <input type="radio" name="category" value="" checked />
-                    <span>{s.catalog.all} <span class="num">{total}</span></span>
+                    <span>
+                      <span>{s.catalog.all}</span>
+                      <span class="num filter-pill__n" data-facet-count>{total}</span>
+                    </span>
                   </label>
                   {categories.map((c) => (
-                    <label class="filter-pill">
+                    <label class="filter-pill" data-facet-item="category" data-facet-val={c.key}>
                       <input type="radio" name="category" value={c.key} />
-                      <span>{c.label} <span class="num">{c.count}</span></span>
+                      <span>
+                        <span class="filter-pill__lbl">{c.label}</span>
+                        <span class="num filter-pill__n" data-facet-count>{c.count}</span>
+                      </span>
                     </label>
                   ))}
                 </div>
-              </fieldset>
+              </details>
 
               {facets.goals.length > 0 && (
-                <fieldset class="filter-group">
-                  <legend class="filter-group__title">{d.facets.goalTitle}</legend>
+                <details class="filter-acc" open data-acc="goal">
+                  <summary class="filter-acc__sum">{d.facets.goalTitle}</summary>
                   <div class="filter-pills">
-                    <label class="filter-pill">
+                    <label class="filter-pill" data-facet-item="goal" data-facet-val="">
                       <input type="radio" name="goal" value="" checked />
-                      <span>{s.catalog.all}</span>
+                      <span>
+                        <span>{s.catalog.all}</span>
+                        <span class="num filter-pill__n" data-facet-count>{total}</span>
+                      </span>
                     </label>
                     {facets.goals.map((g) => (
-                      <label class="filter-pill">
+                      <label class="filter-pill" data-facet-item="goal" data-facet-val={g.key}>
                         <input type="radio" name="goal" value={g.key} />
-                        <span>{d.facets.goals[g.key]} <span class="num">{g.count}</span></span>
+                        <span>
+                          <span class="filter-pill__lbl">{d.facets.goals[g.key]}</span>
+                          <span class="num filter-pill__n" data-facet-count>{g.count}</span>
+                        </span>
                       </label>
                     ))}
                   </div>
-                </fieldset>
+                </details>
               )}
 
               {facets.actives.length > 0 && (
-                <fieldset class="filter-group">
-                  <legend class="filter-group__title">{d.facets.activeTitle}</legend>
+                <details class="filter-acc" data-acc="active">
+                  <summary class="filter-acc__sum">{d.facets.activeTitle}</summary>
                   <div class="filter-pills">
-                    <label class="filter-pill">
+                    <label class="filter-pill" data-facet-item="active" data-facet-val="">
                       <input type="radio" name="active" value="" checked />
-                      <span>{s.catalog.all}</span>
+                      <span>
+                        <span>{s.catalog.all}</span>
+                        <span class="num filter-pill__n" data-facet-count>{total}</span>
+                      </span>
                     </label>
                     {facets.actives.map((a) => (
-                      <label class="filter-pill">
+                      <label class="filter-pill" data-facet-item="active" data-facet-val={a.key}>
                         <input type="radio" name="active" value={a.key} />
-                        <span>{d.facets.actives[a.key]} <span class="num">{a.count}</span></span>
+                        <span>
+                          <span class="filter-pill__lbl">{d.facets.actives[a.key]}</span>
+                          <span class="num filter-pill__n" data-facet-count>{a.count}</span>
+                        </span>
                       </label>
                     ))}
                   </div>
-                </fieldset>
+                </details>
               )}
+
+              <details class="filter-acc" data-acc="price">
+                <summary class="filter-acc__sum">{d.facets.priceTitle}</summary>
+                <div class="filter-acc__pad">
+                  <div class="price-presets">
+                    {PRICE_PRESETS.map((p) => (
+                      <button
+                        type="button"
+                        class="price-preset"
+                        data-price-preset
+                        data-min={p.min !== undefined ? String(p.min) : ''}
+                        data-max={p.max !== undefined ? String(p.max) : ''}
+                      >
+                        {d.facets.pricePresets[p.id]}
+                      </button>
+                    ))}
+                  </div>
+                  <div class="price-range-inputs">
+                    <input
+                      type="number"
+                      name="minPrice"
+                      min="0"
+                      step="1"
+                      inputmode="numeric"
+                      placeholder={d.facets.priceMinPlaceholder}
+                      aria-label={d.facets.priceMinPlaceholder}
+                    />
+                    <span>–</span>
+                    <input
+                      type="number"
+                      name="maxPrice"
+                      min="0"
+                      step="1"
+                      inputmode="numeric"
+                      placeholder={d.facets.priceMaxPlaceholder}
+                      aria-label={d.facets.priceMaxPlaceholder}
+                    />
+                  </div>
+                </div>
+              </details>
 
               {facets.deliveries.length > 0 && (
-                <fieldset class="filter-group">
-                  <legend class="filter-group__title">{d.facets.deliveryTitle}</legend>
+                <details class="filter-acc" open data-acc="delivery">
+                  <summary class="filter-acc__sum">{d.facets.deliveryTitle}</summary>
                   <div class="filter-pills">
-                    <label class="filter-pill">
+                    <label class="filter-pill" data-facet-item="delivery" data-facet-val="">
                       <input type="radio" name="delivery" value="" checked />
-                      <span>{s.catalog.all}</span>
+                      <span>
+                        <span>{s.catalog.all}</span>
+                        <span class="num filter-pill__n" data-facet-count>{total}</span>
+                      </span>
                     </label>
                     {facets.deliveries.map((del) => (
-                      <label class="filter-pill">
+                      <label class="filter-pill" data-facet-item="delivery" data-facet-val={del.key}>
                         <input type="radio" name="delivery" value={del.key} />
-                        <span>{d.facets.deliveries[del.key]} <span class="num">{del.count}</span></span>
+                        <span>
+                          <span class="filter-pill__lbl">{d.facets.deliveries[del.key]}</span>
+                          <span class="num filter-pill__n" data-facet-count>{del.count}</span>
+                        </span>
                       </label>
                     ))}
                   </div>
-                </fieldset>
+                </details>
               )}
 
-              <fieldset class="filter-group">
-                <legend class="filter-group__title">{d.facets.priceTitle}</legend>
-                <div class="price-presets">
-                  {PRICE_PRESETS.map((p) => (
-                    <button
-                      type="button"
-                      class="price-preset"
-                      data-price-preset
-                      data-min={p.min !== undefined ? String(p.min) : ''}
-                      data-max={p.max !== undefined ? String(p.max) : ''}
-                    >
-                      {d.facets.pricePresets[p.id]}
-                    </button>
-                  ))}
+              <details class="filter-acc" open data-acc="brand">
+                <summary class="filter-acc__sum">{s.catalog.brand}</summary>
+                <div class="filter-acc__pad">
+                  <label class="field">
+                    <span class="sr-only">{s.catalog.brand}</span>
+                    <input
+                      type="search"
+                      class="brand-search-input"
+                      placeholder={d.facets.brandSearchPlaceholder}
+                      aria-label={d.facets.brandSearchPlaceholder}
+                      autocomplete="off"
+                      data-brand-search
+                    />
+                    <select name="brand" data-brand-select>
+                      <option value="">{s.catalog.allBrands}</option>
+                      {brands.map((b) => <option value={b.slug} data-brand-name={b.name.toLowerCase()}>{b.name} ({b.products.length})</option>)}
+                    </select>
+                  </label>
                 </div>
-                <div class="price-range-inputs">
-                  <input
-                    type="number"
-                    name="minPrice"
-                    min="0"
-                    step="1"
-                    inputmode="numeric"
-                    placeholder={d.facets.priceMinPlaceholder}
-                    aria-label={d.facets.priceMinPlaceholder}
-                  />
-                  <span>–</span>
-                  <input
-                    type="number"
-                    name="maxPrice"
-                    min="0"
-                    step="1"
-                    inputmode="numeric"
-                    placeholder={d.facets.priceMaxPlaceholder}
-                    aria-label={d.facets.priceMaxPlaceholder}
-                  />
-                </div>
-              </fieldset>
+              </details>
 
-              <div class="filter-group">
-                <label class="field">
-                  <span class="field__label">{s.catalog.brand}</span>
-                  <input
-                    type="search"
-                    class="brand-search-input"
-                    placeholder={d.facets.brandSearchPlaceholder}
-                    aria-label={d.facets.brandSearchPlaceholder}
-                    autocomplete="off"
-                    data-brand-search
-                  />
-                  <select name="brand" data-brand-select>
-                    <option value="">{s.catalog.allBrands}</option>
-                    {brands.map((b) => <option value={b.slug} data-brand-name={b.name.toLowerCase()}>{b.name} ({b.products.length})</option>)}
-                  </select>
-                </label>
-              </div>
-
-              <fieldset class="filter-group">
+              <fieldset class="filter-group filter-group--checks">
                 <legend class="filter-group__title">{s.catalog.availability}</legend>
-                <label class="check"><input type="checkbox" name="baku" value="1" /><span>{s.catalog.inBaku}</span></label>
-                <label class="check"><input type="checkbox" name="priced" value="1" /><span>{s.catalog.priced}</span></label>
+                <label class="check" data-facet-item="baku" data-facet-val="1">
+                  <input type="checkbox" name="baku" value="1" />
+                  <span class="check__lbl">{s.catalog.inBaku}</span>
+                  <span class="num check__n" data-facet-count>{bakuCount}</span>
+                </label>
+                <label class="check" data-facet-item="priced" data-facet-val="1">
+                  <input type="checkbox" name="priced" value="1" />
+                  <span class="check__lbl">{s.catalog.priced}</span>
+                  <span class="num check__n" data-facet-count>{total}</span>
+                </label>
               </fieldset>
             </div>
 
@@ -278,6 +386,21 @@ const showTpl =
               </button>
             </div>
           </div>
+        </aside>
+
+        <dialog
+          class="filter-sheet"
+          id="catalog-filter-sheet"
+          data-filter-sheet
+          aria-labelledby="filter-sheet-title"
+        >
+          <div class="filter-sheet__inner">
+            <div class="filter-sheet__head">
+              <h2 id="filter-sheet-title">{s.catalog.filtersToggle}</h2>
+              <button type="button" class="basket__close" data-close-filters>{s.basket.close}</button>
+            </div>
+            <div data-dialog-slot></div>
+          </div>
         </dialog>
 
         <div class="catalog__main">
@@ -285,7 +408,7 @@ const showTpl =
             {s.nav.loadError} <button class="btn btn--small" type="button" data-page-retry>{s.nav.retry}</button>
           </div>
           <div class="grid-products grid-products--catalog" data-grid>
-            {products.map((product, idx) => <ProductCard product={product} lang={lang} eager={idx < 4} rating={ratings.get(product.id)} />)}
+            {products.map((product, idx) => <ProductCard product={product} lang={lang} eager={idx < 6} rating={ratings.get(product.id)} />)}
           </div>
 
           <div class="catalog__pager" data-pager hidden>
@@ -294,10 +417,11 @@ const showTpl =
           </div>
 
           <div class="catalog__none" data-none hidden>
-            <p>{s.catalog.none}</p>
+            <p class="catalog__none-msg">{s.catalog.none}</p>
+            <div class="catalog__didyoumean" data-didyoumean hidden data-label={d.catalogHud.didYouMean}></div>
             <div class="catalog__none-actions">
               <button type="button" class="btn btn--outline" data-edit-search>{s.catalog.editSearch}</button>
-              <button type="button" class="btn" data-reset>{s.catalog.reset}</button>
+              <button type="button" class="btn" data-reset>{d.catalogHud.relaxFilter}</button>
             </div>
           </div>
         </div>

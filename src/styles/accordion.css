@@ -12,7 +12,7 @@
   --acc-w4: 1cqw;
   --acc-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --acc-dur: 760ms;
-  padding: calc(var(--section) * 0.6) var(--margin) calc(var(--section) * 0.7);
+  padding: calc(var(--section) * 0.6) var(--shell-pad) calc(var(--section) * 0.7);
 }
 
 .accordion__head {

@@ -1,69 +1,68 @@
 ---
-import { member } from '../../i18n/member';
-import { FEATURED } from '../../config';
 import { localePath, t } from '../../i18n/ui';
-import { coverImage, productById as staticProductById } from '../../lib/catalog';
-import { formatRange, priceRange } from '../../lib/price';
-import { shortName } from '../../lib/text';
 import type { Lang, Product } from '../../lib/types';
-import Img from '../Img.astro';
 
 interface Props {
   lang: Lang;
   lookupById?: (id: string) => Product | undefined;
 }
 
-const { lang, lookupById } = Astro.props;
+const { lang } = Astro.props;
 const s = t(lang);
-const leadId = FEATURED.heroReel[0];
-const leadProduct = lookupById ? lookupById(leadId) : staticProductById(leadId);
-const leadImage = leadProduct ? coverImage(leadProduct) : null;
-const leadName = leadProduct ? shortName(leadProduct.name, leadProduct.brand) : '';
-const leadPrice = leadProduct ? (formatRange(priceRange(leadProduct)) ?? s.product.priceOnRequest) : '';
+const provenanceIndices = ['01', '02', '03'] as const;
 ---
-<section class="hero wrap" aria-labelledby="hero-title">
-  <div class="hero__inner">
-    <div class="hero__copy">
-      <span class="studio-label">IRZANO BEAUTY STUDIO</span>
-      <h1 class="hero__title" id="hero-title">{s.hero.a} <span>{s.hero.b}</span></h1>
-      <p class="hero__lead">{s.hero.tagline}</p>
-
-      <div class="inline-search" data-inline-search>
-        <form class="inline-search__form" action={localePath(lang, '/catalog')} method="GET" role="search" aria-label={s.nav.search}>
-          <svg class="inline-search__icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
-            <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6" />
-            <path d="M13 13l4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" />
-          </svg>
-          <input
-            type="search"
-            name="q"
-            class="inline-search__input"
-            placeholder={s.nav.searchInlinePlaceholder}
-            aria-label={s.nav.searchInlinePlaceholder}
-            autocomplete="off"
-            data-inline-input
-          />
-          <button type="button" class="inline-search__clear" data-inline-clear aria-label={s.nav.searchClear} hidden>
-            <span aria-hidden="true">×</span>
-          </button>
-          <button type="submit" class="btn btn--small inline-search__submit">{s.nav.searchSubmit}</button>
-        </form>
-        <div class="inline-search__drop" data-inline-results hidden></div>
-      </div>
+<section class="atelier-hero" aria-labelledby="hero-title">
+  <div class="atelier-hero__stage">
+    <div class="atelier-hero__media" aria-hidden="true">
+      <picture>
+        <source
+          media="(max-width: 767px)"
+          srcset="/media/editorial/hero-atelier-mobile.webp"
+          width="884"
+          height="756"
+        />
+        <img
+          src="/media/editorial/hero-atelier-desktop.webp"
+          srcset="/media/editorial/hero-atelier-desktop-sm.webp 960w, /media/editorial/hero-atelier-desktop.webp 1344w"
+          sizes="100vw"
+          width="1344"
+          height="756"
+          alt=""
+          fetchpriority="high"
+          loading="eager"
+          decoding="sync"
+        />
+      </picture>
     </div>
 
-    {leadProduct && leadImage && (
-      <a class="hero__feature" href={localePath(lang, `/product/${leadProduct.slug}`)} data-morph data-morph-root>
-        <span class="pic hero__feature-pic">
-          <Img image={leadImage} alt={`${leadProduct.brand}: ${leadName}`} sizes="(max-width: 900px) 100vw, 28vw" priority placeholder={false} />
-        </span>
-        <span class="hero__feature-meta">
-          <span class="studio-label">{member(lang).edit}</span>
-          <span class="hero__feature-brand">{leadProduct.brand}</span>
-          <span class="hero__feature-name">{leadName}</span>
-          <span class="hero__feature-price num">{leadPrice}</span>
-        </span>
-      </a>
-    )}
+    <div class="atelier-hero__content wrap">
+      <div class="atelier-hero__copy">
+        <p class="atelier-hero__eyebrow">{s.hero.eyebrow}</p>
+        <h1 class="atelier-hero__title hero__title" id="hero-title">
+          {s.hero.a}<br />{s.hero.b}
+        </h1>
+        <p class="atelier-hero__lead">{s.hero.tagline}</p>
+
+        <div class="atelier-hero__actions">
+          <a class="atelier-btn atelier-btn--ivory" href="#ritual-atelyesi">
+            <span>{s.hero.ctaRitual}</span>
+          </a>
+          <a class="atelier-btn atelier-btn--ghost" href={localePath(lang, '/catalog')}>
+            <span>{s.hero.ctaCatalog}</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="atelier-hero__provenance wrap">
+    <ol class="provenance-strip">
+      {s.hero.provenance.map((label, i) => (
+        <li class="provenance-strip__item">
+          <span class="provenance-strip__num num" aria-hidden="true">{provenanceIndices[i]}</span>
+          <span class="provenance-strip__label">{label}</span>
+        </li>
+      ))}
+    </ol>
   </div>
 </section>

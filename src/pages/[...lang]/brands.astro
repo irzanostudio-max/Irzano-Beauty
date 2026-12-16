@@ -3,6 +3,7 @@ import '../../styles/pages.css';
 import '../../styles/cards.css';
 import BrandCard from '../../components/BrandCard.astro';
 import Base from '../../layouts/Base.astro';
+import { discovery } from '../../i18n/discovery';
 import { t } from '../../i18n/ui';
 import { categoryLabel } from '../../lib/catalog';
 import { getLiveCatalog } from '../../lib/live-catalog';
@@ -17,23 +18,66 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-re
 
 const live = await getLiveCatalog();
 const s = t(lang);
+const d = discovery(lang);
 const brands = [...live.brands].sort((a, b) => b.products.length - a.products.length || a.name.localeCompare(b.name, 'en'));
 const categories = live.brandsByCategory().map((g) => g.category);
+const bakuHouses = brands.filter((b) => b.products.some((p) => p.inStockBaku)).length;
 ---
 <Base lang={lang} title={s.brands.heading} description={s.brandsPage.lead(live.brands.length, live.products.length)}>
-  <section class="band" aria-labelledby="brands-title">
-    <header class="page-head" data-reveal-group>
-      <h1 id="brands-title" data-reveal>{s.brands.heading}</h1>
-      <p data-reveal style="--i:1">{s.brandsPage.lead(live.brands.length, live.products.length)}</p>
-    </header>
+  <section class="catalog-mast catalog-mast--compact" aria-labelledby="brands-title">
+    <div class="wrap catalog-mast__inner">
+      <div class="catalog-mast__copy">
+        <p class="catalog-mast__eyebrow">{d.editorial.brandsMastEyebrow}</p>
+        <h1 class="catalog-mast__title" id="brands-title">{s.brands.heading}</h1>
+        <p class="catalog-mast__lead">{s.brandsPage.lead(live.brands.length, live.products.length)}</p>
+      </div>
+      <div class="brand-mast__stats">
+        <div class="brand-mast__stat">
+          <span class="brand-mast__label">{s.brands.heading}</span>
+          <strong class="brand-mast__val num">{brands.length} / {live.products.length}</strong>
+          <span class="brand-mast__baku">{d.editorial.brandsInBakuCount(bakuHouses)}</span>
+        </div>
+      </div>
+    </div>
+  </section>
 
-    <div class="catfilter" role="group" aria-label={s.catalog.category} data-brand-filter>
-      <button type="button" data-filter="" aria-pressed="true">{s.brandsPage.filterAll}</button>
-      {categories.map((c) => <button type="button" data-filter={c} aria-pressed="false">{categoryLabel(c, lang)}</button>)}
+  <section class="brands-dir wrap" data-brand-directory aria-label={s.brands.heading}>
+    <div class="brands-toolbar">
+      <div class="brands-toolbar__top">
+        <label class="brands-search">
+          <span class="sr-only">{s.catalog.search}</span>
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+            <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6" />
+            <path d="M13 13l4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" />
+          </svg>
+          <input
+            type="search"
+            placeholder={d.editorial.brandsSearchPlaceholder}
+            aria-label={d.editorial.brandsSearchPlaceholder}
+            autocomplete="off"
+            data-brand-dir-search
+          />
+        </label>
+        <p class="brands-toolbar__meta num" data-brands-count data-tpl={d.editorial.brandsShowingCount(999, 888).replace('999', '{n}').replace('888', '{total}')}>
+          {d.editorial.brandsShowingCount(brands.length, brands.length)}
+        </p>
+      </div>
+
+      <div class="catfilter" role="group" aria-label={s.catalog.category} data-brand-filter>
+        <button type="button" data-filter="" aria-pressed="true">{s.brandsPage.filterAll}</button>
+        {categories.map((c) => <button type="button" data-filter={c} aria-pressed="false">{categoryLabel(c, lang)}</button>)}
+      </div>
     </div>
 
     <div class="grid-brands" data-brand-grid>
       {brands.map((brand) => <BrandCard brand={brand} lang={lang} />)}
+    </div>
+
+    <div class="brands-empty" data-brands-empty hidden>
+      <p>{d.editorial.brandsEmpty}</p>
+      <button type="button" class="atelier-btn atelier-btn--ghost" style="background:var(--obsidian);color:var(--obsidian-ink);border-color:var(--obsidian)" data-brands-reset>
+        {d.editorial.brandsReset}
+      </button>
     </div>
   </section>
   <script>

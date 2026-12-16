@@ -1,0 +1,58 @@
+---
+import { localePath, t } from '../../i18n/ui';
+import { BRANDS, type Brand } from '../../lib/catalog';
+import type { Lang } from '../../lib/types';
+
+interface Props {
+  lang: Lang;
+  brands?: readonly Brand[];
+}
+
+const { lang, brands = BRANDS } = Astro.props;
+const s = t(lang);
+
+const PRESTIGE_ORDER = [
+  'dior',
+  'yves-saint-laurent',
+  'skinceuticals',
+  'medik8',
+  'kerastase',
+  'guerlain',
+  'amouage',
+  'clarins',
+  'shiseido',
+  'lancome',
+  'chanel',
+  'hermes',
+  'sisley',
+  'giorgio-armani',
+] as const;
+
+const bySlug = new Map(brands.map((b) => [b.slug.toLowerCase(), b]));
+const curated: Brand[] = [];
+const seen = new Set<string>();
+
+for (const slug of PRESTIGE_ORDER) {
+  const match = bySlug.get(slug);
+  if (match && !seen.has(match.slug)) {
+    seen.add(match.slug);
+    curated.push(match);
+  }
+}
+
+// Only show top luxury houses actually present in live.brands (up to 10 for calm architectural rhythm)
+const houses = curated.slice(0, 10);
+---
+{houses.length > 0 && (
+  <nav class="brand-marquee" aria-label={s.home.brandStripLabel}>
+    <ul class="brand-marquee__list wrap">
+      {houses.map((brand) => (
+        <li class="brand-marquee__item">
+          <a class="brand-marquee__link" href={localePath(lang, `/brand/${brand.slug}`)}>
+            {brand.name}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+)}

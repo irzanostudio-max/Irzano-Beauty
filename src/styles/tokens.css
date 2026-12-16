@@ -15,12 +15,20 @@
   --danger: #8c2d19;
   --stone: #a39a8a;
 
+  /* Architectural obsidian-emerald tokens for flagship hero & concierge surfaces */
+  --obsidian: #0f1610;
+  --obsidian-surface: #162018;
+  --obsidian-ink: #f8f5ee;
+  --obsidian-muted: #c8c1b4;
+  --obsidian-line: rgba(201, 169, 110, 0.24);
+  --champagne: #c9a96e;
+
   --line: color-mix(in srgb, var(--ink) 15%, transparent);
   --line-strong: color-mix(in srgb, var(--ink) 32%, transparent);
   --ink-soft: var(--muted);
 
-  --font-display: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-text: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Onest Variable', 'Carlito', 'Calibri', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-text: 'Onest Variable', 'Carlito', 'Calibri', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
   --step-small: clamp(0.8125rem, 0.79rem + 0.1vw, 0.875rem);
   --step-body: clamp(0.96875rem, 0.94rem + 0.16vw, 1.03125rem);
@@ -38,9 +46,11 @@
   --track-display: -0.03em;
 
   --margin: clamp(14px, 2.2vw, 32px);
+  --shell-max: 1180px;
+  --shell-pad: max(var(--margin), calc((100% - var(--shell-max)) / 2));
   --gutter: 22px;
   --section: clamp(64px, 8vw, 128px);
-  --header-h: 68px;
+  --header-h: 72px;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-soft: cubic-bezier(0.33, 1, 0.68, 1);

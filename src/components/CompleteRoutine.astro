@@ -37,7 +37,8 @@ const initialCrossUsd = pairings
         </span>
         <button
           type="button"
-          class="btn"
+          class="atelier-btn"
+          style="background:var(--obsidian);color:var(--obsidian-ink);border:1px solid var(--obsidian)"
           data-add-bundle={initialIds}
           data-cross-submit
         >
@@ -130,17 +131,18 @@ const initialCrossUsd = pairings
 @layer base {
   .cross-sell { padding-block: clamp(28px, 4vw, 56px); border-top: 1px solid var(--line); display: grid; gap: 20px; }
   .cross-sell__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px; }
-  .cross-sell__head h2 { font-size: clamp(1.75rem, 2.6vw, 2.3rem); line-height: 1.1; }
+  .cross-sell__head h2 { font-size: clamp(1.5rem, 2.3vw, 2.1rem); font-weight: 400; line-height: 1.12; }
   .cross-sell__head p { margin-top: 6px; font-size: var(--step-small); color: var(--muted); max-width: 52ch; }
   .cross-sell__summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
-  .cross-sell__summary > span { font-size: var(--step-small); font-weight: 600; }
+  .cross-sell__summary > span { font-size: var(--step-small); font-weight: 500; }
   .cross-sell__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gutter); }
   .cross-card {
     display: grid; grid-template-columns: auto 64px 1fr; gap: 12px; align-items: center;
     padding: 12px; background: var(--surface); border: 1px solid var(--line); cursor: pointer;
+    transition: border-color var(--dur-ui) ease, background-color var(--dur-ui) ease;
   }
-  .cross-card:has(input:checked) { border-color: var(--accent); }
-  .cross-card input { width: 20px; height: 20px; accent-color: var(--accent); margin: 0; }
+  .cross-card:has(input:checked) { border-color: var(--obsidian); background: var(--bg); }
+  .cross-card input { width: 20px; height: 20px; accent-color: var(--obsidian); margin: 0; }
   .cross-card img { width: 64px; height: 80px; object-fit: contain; background: var(--bg); padding: 4px; }
   .cross-card__meta { display: grid; gap: 4px; min-width: 0; }
   .cross-card__brand { font-size: 0.76rem; color: var(--muted); }

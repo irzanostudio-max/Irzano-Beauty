@@ -1,12 +1,12 @@
 ---
 import { CATEGORY_LABELS, localePath, t } from '../i18n/ui';
-import { coverImage, images } from '../lib/catalog';
+import { coverImage, hoverImage } from '../lib/catalog';
+import { conciseCardTitle, isStudioPresentation } from '../lib/presentation';
 import { extractProductActives, extractProductGoals, productDeliverySpeed } from '../lib/facets';
 import { imageSrc } from '../lib/media';
 import { formatRange, priceRange } from '../lib/price';
 import { extractShortSpec, getCardAction, hasSingleConfirmedVariant } from '../lib/product-meta';
 import { buildSearchHaystack } from '../lib/search';
-import { shortName } from '../lib/text';
 import type { Lang, Product } from '../lib/types';
 import Stars from './Stars.astro';
 import { requestRatings } from '../lib/verified-rating';
@@ -28,8 +28,9 @@ const s = t(lang);
 const cover = coverImage(product);
 const range = priceRange(product);
 const price = formatRange(range);
-const name = shortName(product.name, product.brand);
-const second = images(product)[1];
+const { headline: name } = conciseCardTitle(product.name, product.brand);
+const studio = isStudioPresentation(product.id);
+const second = hoverImage(product);
 const shortSpec = extractShortSpec(product, lang);
 const action = getCardAction(product);
 const singleVariant = hasSingleConfirmedVariant(product);
@@ -72,6 +73,8 @@ const deliveryAttr = productDeliverySpeed(product);
   data-goals={goalsAttr}
   data-actives={activesAttr}
   data-delivery={deliveryAttr}
+  data-studio={studio ? '1' : '0'}
+  data-title={name}
   data-rating={rating && rating.n > 0 ? String(rating.mean) : ''}
   data-rating-count={rating && rating.n > 0 ? String(rating.n) : ''}
   data-date={product.postedAt}
@@ -81,7 +84,17 @@ const deliveryAttr = productDeliverySpeed(product);
   <div class="pic card__pic">
     {cover && <Img image={cover} alt={`${product.brand}: ${name}`} sizes={sizes} eager={eager} placeholder={false} />}
     {second && (
-      <img class="card__alt" alt="" aria-hidden="true" data-src={imageSrc(second, 640)} width={second.w} height={second.h} loading="lazy" decoding="async" />
+      <img
+        class="card__alt"
+        src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+        alt=""
+        aria-hidden="true"
+        data-src={imageSrc(second, 640)}
+        width={second.w}
+        height={second.h}
+        loading="lazy"
+        decoding="async"
+      />
     )}
     {product.inStockBaku && <span class="card__baku">{s.product.inBaku}</span>}
   </div>
@@ -90,39 +103,41 @@ const deliveryAttr = productDeliverySpeed(product);
     <p class="card__brand">{product.brand}</p>
     <h3 class="card__name"><a href={productUrl} data-morph>{name}</a></h3>
     {shortSpec && <p class="card__spec">{shortSpec}</p>}
-    <div class="card__meta">
-      {price ? <p class="card__price num">{price}</p> : <p class="card__price card__price--ask">{s.product.priceOnRequest}</p>}
-    </div>
-    <p class="card__origin">{etaLabel}</p>
+    <p class:list={['card__origin', { 'card__origin--baku': product.inStockBaku }]}>
+      <span>{etaLabel}</span>
+    </p>
     {rating && rating.n > 0 && (
       <p class="card__rating num"><Stars value={1} single /> {rating.mean.toFixed(1)} ({rating.n})</p>
     )}
   </div>
 
   <div class="card__foot">
+    <div class="card__price-col">
+      {price ? <p class="card__price num">{price}</p> : <p class="card__price card__price--ask">{s.product.priceOnRequest}</p>}
+    </div>
     {action === 'add_to_basket' && (
       <button
         type="button"
-        class="card__cta card__cta--primary"
+        class="card__cta card__cta--inline card__cta--primary"
         data-add-to-basket={product.id}
         data-variant={singleVariant && shortSpec ? shortSpec : ''}
         aria-label={`${s.product.add}: ${product.brand} ${name}`}
       >
-        <span data-flash>{s.product.add}</span>
+        <span data-flash>{s.product.addCompact}</span>
       </button>
     )}
     {action === 'select_variant' && (
-      <a class="card__cta card__cta--outline" href={productUrl} data-morph>
-        {s.product.selectVariant}
+      <a class="card__cta card__cta--inline card__cta--outline" href={productUrl} data-morph aria-label={`${s.product.selectVariant}: ${product.brand} ${name}`}>
+        {s.product.variantCompact}
       </a>
     )}
     {action === 'ask_price' && (
-      <a class="card__cta card__cta--outline" href={`${productUrl}#inquiry`}>
-        {s.product.askPrice}
+      <a class="card__cta card__cta--inline card__cta--outline" href={`${productUrl}#inquiry`} aria-label={`${s.product.askPrice}: ${product.brand} ${name}`}>
+        {s.product.askCompact}
       </a>
     )}
     {action === 'out_of_stock' && (
-      <button type="button" class="card__cta card__cta--disabled" disabled>
+      <button type="button" class="card__cta card__cta--inline card__cta--disabled" disabled>
         {s.product.outOfStock}
       </button>
     )}

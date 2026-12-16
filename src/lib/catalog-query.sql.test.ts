@@ -71,6 +71,7 @@ const fixtures: readonly Fixture[] = [
   { id: 'f5', brandKey: 'The_Ordinary', name: 'Niacinamide Serum', category: 'skincare', priceMin: 28, inBaku: false, postedAt: '2026-09-01', idx: 4, summary: 'Serum' },
   { id: 'f6', brandKey: 'Lancome', name: 'Absolue Rich Cream', category: 'skincare', priceMin: null, inBaku: false, postedAt: '2026-08-01', idx: 5, summary: 'Lüks krem' },
   { id: 'f7', brandKey: 'ZOEVA', name: 'Brush Set', category: 'makeup', priceMin: 65, inBaku: false, postedAt: '2026-07-01', idx: 6, summary: 'Fırça dəsti' },
+  { id: 'DeVHIS-jZHp', brandKey: 'Shiseido', name: 'Eudermine Essence', category: 'skincare', priceMin: 130, inBaku: false, postedAt: '2026-12-05', idx: 7, summary: 'Essensiya' },
 ];
 
 beforeAll(async () => {
@@ -256,5 +257,15 @@ describe('SQL strategy', () => {
     const page = await viaSql({ brandSlug: 'not-a-real-brand', limit: 50 });
     expect(page.items).toHaveLength(0);
     expect(page.total).toBe(0);
+  });
+
+  it('orders clean studio covers ahead of promo graphics in featured sort identically across SQL and memory', async () => {
+    const sqlPage = await viaSql({ sort: 'featured', limit: 50 });
+    const memPage = await viaMemory({ sort: 'featured', limit: 50 });
+    expect(sqlPage.items.map((p) => p.id)).toEqual(memPage.items.map((p) => p.id));
+    const idxClean = memPage.items.findIndex((p) => p.id === 'f1');
+    const idxPromo = memPage.items.findIndex((p) => p.id === 'DeVHIS-jZHp');
+    expect(idxClean).toBeGreaterThanOrEqual(0);
+    expect(idxPromo).toBeGreaterThan(idxClean);
   });
 });

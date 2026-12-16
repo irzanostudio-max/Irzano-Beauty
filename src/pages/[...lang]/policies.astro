@@ -1,6 +1,7 @@
 ---
 import '../../styles/pages.css';
 import Base from '../../layouts/Base.astro';
+import { discovery } from '../../i18n/discovery';
 import { trust } from '../../i18n/trust';
 import { localePath, t } from '../../i18n/ui';
 import { resolveLang } from '../../lib/routes';
@@ -14,32 +15,40 @@ if (!lang) return new Response('Not found', { status: 404 });
 Astro.response.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
 
 const s = t(lang);
+const d = discovery(lang);
 const faqLd = faqPageJsonLd(s.policies.faq.map((f) => ({ question: f.q, answer: f.a })));
 ---
 <Base lang={lang} title={s.policies.title} description={s.policies.lead} jsonLd={[faqLd]}>
-  <section class="policies wrap" aria-labelledby="policies-title">
-    <header class="page-head" data-reveal-group>
-      <h1 id="policies-title" data-reveal>{s.policies.title}</h1>
-      <p data-reveal style="--i:1">{s.policies.lead}</p>
-    </header>
+  <section class="catalog-mast catalog-mast--compact" aria-labelledby="policies-title">
+    <div class="wrap catalog-mast__inner">
+      <div class="catalog-mast__copy">
+        <p class="catalog-mast__eyebrow">{d.editorial.policiesMastEyebrow}</p>
+        <h1 class="catalog-mast__title" id="policies-title">{s.policies.title}</h1>
+        <p class="catalog-mast__lead">{s.policies.lead}</p>
+      </div>
+      <div class="brand-mast__stats">
+        <a class="atelier-btn atelier-btn--ghost" href={localePath(lang, '/about')}>{trust(lang).about}</a>
+        <a class="atelier-btn atelier-btn--ivory" href={localePath(lang, '/contact')}>{trust(lang).contact}</a>
+      </div>
+    </div>
+  </section>
 
-    <nav class="trust-links">
-      <a href={localePath(lang,'/about')}>{trust(lang).about} →</a>
-      <a href={localePath(lang,'/contact')}>{trust(lang).contact} →</a>
-    </nav>
+  <section class="policies wrap" aria-label={s.policies.title}>
     {s.policies.cards.map((card, i) => (
-      <article class="policy-card" id={i===2 ? 'smart-customs' : undefined}>
+      <article class="policy-card" id={i === 2 ? 'smart-customs' : undefined}>
+        <span class="policy-card__num num">0{i + 1}</span>
         <h2>{card.title}</h2>
         <p>{card.body}</p>
       </article>
     ))}
 
     <article class="policy-card" id="returns">
+      <span class="policy-card__num num">05</span>
       <h2>{trust(lang).returns}</h2>
       <p>{trust(lang).inspect}</p>
     </article>
     <section aria-labelledby="faq-title">
-      <h2 id="faq-title" style="margin-bottom:16px">{s.policies.faqTitle}</h2>
+      <h2 id="faq-title" style="margin-bottom:16px;font-family:var(--font-display);font-weight:400">{s.policies.faqTitle}</h2>
       <div class="faq-list">
         {s.policies.faq.map((item) => (
           <details class="faq-item">

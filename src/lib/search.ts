@@ -48,7 +48,125 @@ const SYNONYMS: Readonly<Record<string, readonly string[]>> = {
   enlik: ['enlik', 'blush', 'cheek', 'румян'],
   tusi: ['tus', 'mascara', 'lash', 'тушь'],
   tus: ['tus', 'mascara', 'lash', 'тушь'],
+  pilinq: ['pilinq', 'peeling', 'exfoliat', 'scrub', 'skrab', 'aha', 'bha', 'пилинг', 'скраб'],
+  peeling: ['peeling', 'pilinq', 'exfoliat', 'scrub', 'aha', 'bha'],
+  retinol: ['retinol', 'retinal', 'retinoid', 'bakuchiol', 'ретинол'],
+  ritinol: ['retinol', 'retinal', 'retinoid'],
+  retynol: ['retinol', 'retinal', 'retinoid'],
+  niasinamid: ['niacinamide', 'niasinamid', 'nicotinamide', 'vitamin b3', 'ниацинамид'],
+  nyasinamid: ['niacinamide', 'niasinamid', 'nicotinamide'],
+  niacinamide: ['niacinamide', 'niasinamid', 'nicotinamide', 'vitamin b3', 'ниацинамид'],
+  hialuron: ['hyaluron', 'hyaluronic', 'sodium hyaluronate', 'гиалурон'],
+  hyalron: ['hyaluron', 'hyaluronic', 'sodium hyaluronate'],
+  seramid: ['ceramide', 'seramid', 'церамид'],
+  kielhs: ['kiehls'],
+  shisedo: ['shiseido'],
+  kerastaz: ['kerastase'],
+  olapleks: ['olaplex'],
+  lankom: ['lancome'],
+  kiko: ['kiko', 'kiko milano'],
+  armani: ['armani', 'giorgio armani'],
+  sampun: ['sampun', 'shampoo', 'шампунь'],
+  serum: ['serum', 'essence', 'ampoule', 'elixir', 'сыворотка'],
+  nemlendirici: ['nemlendirici', 'hydrat', 'moistur', 'hyaluron', 'ceramide', 'увлажн'],
+  leke: ['leke', 'pigment', 'bright', 'dark spot', 'vitamin c', 'niacinamide', 'пигментац'],
+  qiris: ['qiris', 'anti-ag', 'wrinkle', 'retinol', 'peptide', 'collagen', 'морщин'],
 };
+
+/** Bounded Damerau-Levenshtein distance supporting adjacent transpositions cleanly. */
+export function damerauLevenshtein(a: string, b: string, maxDist = 2): number {
+  const la = a.length;
+  const lb = b.length;
+  if (Math.abs(la - lb) > maxDist) return maxDist + 1;
+  if (a === b) return 0;
+
+  const dp: number[][] = Array.from({ length: la + 1 }, (_, i) =>
+    Array.from({ length: lb + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)),
+  );
+
+  for (let i = 1; i <= la; i++) {
+    let rowMin = maxDist + 1;
+    for (let j = 1; j <= lb; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let val = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        val = Math.min(val, dp[i - 2][j - 2] + 1);
+      }
+      dp[i][j] = val;
+      if (val < rowMin) rowMin = val;
+    }
+    if (rowMin > maxDist) return maxDist + 1;
+  }
+  return dp[la][lb];
+}
+
+/** Suggests closest catalog vocabulary terms ("Did you mean?") for typo recovery. */
+export function suggestSearchTerms(query: string, vocabulary: readonly string[], limit = 3): string[] {
+  const clean = foldSearch(query).trim();
+  if (clean.length < 3) return [];
+  const qTokens = clean.split(/\s+/).filter((t) => t.length >= 3);
+  if (qTokens.length === 0) return [];
+
+  const scored = new Map<string, { label: string; score: number }>();
+  for (const term of vocabulary) {
+    const foldedTerm = foldSearch(term).trim();
+    if (!foldedTerm || foldedTerm === clean) continue;
+    const termWords = foldedTerm.split(/\s+/);
+    let bestTokenScore = 0;
+
+    for (const qt of qTokens) {
+      const maxDist = qt.length >= 5 ? 2 : 1;
+      for (const w of termWords) {
+        if (w.length < 3) continue;
+        if (w.startsWith(qt) || qt.startsWith(w)) {
+          bestTokenScore = Math.max(bestTokenScore, 10 - Math.abs(w.length - qt.length));
+        } else {
+          const d = damerauLevenshtein(qt, w, maxDist);
+          if (d <= maxDist) {
+            bestTokenScore = Math.max(bestTokenScore, (maxDist + 2 - d) * 4);
+          }
+        }
+      }
+    }
+    if (bestTokenScore > 0) {
+      const prev = scored.get(foldedTerm);
+      if (!prev || bestTokenScore > prev.score) scored.set(foldedTerm, { label: term, score: bestTokenScore });
+    }
+  }
+
+  return [...scored.values()]
+    .sort((a, b) => b.score - a.score || a.label.length - b.label.length)
+    .slice(0, limit)
+    .map((x) => x.label);
+}
+
+/** Weighted search relevance score for active user queries. */
+export function scoreSearchMatch(
+  fields: { brand: string; name: string; actives?: string; studio?: boolean; baku?: boolean },
+  query: string,
+): number {
+  const q = foldSearch(query).trim();
+  if (!q) return 0;
+  const tokens = q.split(/\s+/).filter(Boolean);
+  const b = foldSearch(fields.brand);
+  const n = foldSearch(fields.name);
+  const act = foldSearch(fields.actives ?? '');
+
+  let score = 0;
+  if (b === q) score += 80;
+  else if (b.includes(q)) score += 45;
+  if (n.startsWith(q)) score += 55;
+  else if (n.includes(q)) score += 32;
+
+  for (const tk of tokens) {
+    if (b.startsWith(tk)) score += 26;
+    if (n.includes(tk)) score += 20;
+    if (act.includes(tk)) score += 14;
+  }
+  if (fields.studio) score += 8;
+  if (fields.baku) score += 6;
+  return score;
+}
 
 /** Builds a compact, folded search string covering brand, aliases, name, category, actives, and summaries. */
 export function buildSearchHaystack(
