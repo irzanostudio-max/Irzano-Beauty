@@ -70,6 +70,9 @@ const showHubAddress = Boolean(hubAddress) && (lang === 'az' || hubAddress !== D
         <p class="contact-desk__text">{c.ordersLineText}</p>
         <nav class="contact-desk__actions">
           <a class="btn" href={`https://wa.me/${ordersDigits}`} target="_blank" rel="noopener noreferrer">{c.ordersLineCta} →</a>
+          {ordersPhone && (
+            <button type="button" class="text-link contact-desk__copy" data-copy-code={ordersPhone} data-copied-msg={d.editorial.contactCopiedPhone}>{d.editorial.contactCopyPhone}</button>
+          )}
           <a class="text-link contact-desk__ig" href={`https://www.instagram.com/${SITE.instagram}/`} target="_blank" rel="noopener noreferrer">@{SITE.instagram}</a>
         </nav>
       </article>
@@ -92,6 +95,9 @@ const showHubAddress = Boolean(hubAddress) && (lang === 'az' || hubAddress !== D
           >
             {c.consultLineCta} →
           </a>
+          {consultPhone && (
+            <button type="button" class="text-link contact-desk__copy" data-copy-code={consultPhone} data-copied-msg={d.editorial.contactCopiedPhone}>{d.editorial.contactCopyPhone}</button>
+          )}
         </nav>
       </article>
     </div>

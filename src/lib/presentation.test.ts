@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { coverImage, hoverImage, productById } from './catalog';
-import { conciseCardTitle, isStudioPresentation } from './presentation';
+import { BRANDS, GUIDES, coverImage, hoverImage, productById } from './catalog';
+import { guideExcerpt } from './guides';
+import { conciseCardTitle, isStudioPresentation, sortBrandProducts } from './presentation';
 
 describe('presentation & clean cover selection', () => {
   test('prefers verified unobstructed studio cover slide over text banner', () => {
@@ -17,6 +18,20 @@ describe('presentation & clean cover selection', () => {
     expect(isStudioPresentation('DfQPN-3jZCm')).toBe(true);
     expect(isStudioPresentation('DeVHIS-jZHp')).toBe(false);
     expect(isStudioPresentation('DfS4xoSDYEh')).toBe(false);
+  });
+
+  test('sorts brand showcase with Baku-ready and priced studio items first', () => {
+    const dior = BRANDS.find((b) => b.slug === 'dior')!;
+    const ordered = sortBrandProducts(dior.products);
+    expect(ordered[0].priceMin).not.toBeNull();
+    expect(isStudioPresentation(ordered[0].id)).toBe(true);
+  });
+
+  test('provides distinct factual guide excerpts across AZ, RU, and EN', () => {
+    for (const lang of ['az', 'ru', 'en'] as const) {
+      const excerpts = new Set(GUIDES.map((g) => guideExcerpt(g, lang)));
+      expect(excerpts.size).toBe(GUIDES.length);
+    }
   });
 
   test('trims long multi-product showcase lists while keeping shade names intact', () => {

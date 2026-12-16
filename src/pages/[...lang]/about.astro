@@ -28,16 +28,24 @@ const d = discovery(lang);
     </div>
   </section>
 
-  <section class="policies wrap" aria-label={c.origin}>
-    <article class="policy-card">
-      <span class="policy-card__num num">01 · {d.catalogHud.eyebrow}</span>
-      <h2>{c.origin}</h2>
-      <p>{c.route}</p><p>{c.passport}</p><p>{c.pickup}</p>
-      <nav class="trust-links">
-        <a href={localePath(lang, '/contact')}>{c.contact} →</a>
-        <a href={localePath(lang, '/policies')}>{t(lang).nav.policies} →</a>
-      </nav>
-    </article>
+  <section class="about-page wrap" aria-label={c.origin}>
+    <div class="about-dossier">
+      <article class="policy-card">
+        <span class="policy-card__num num">{d.editorial.aboutChainEyebrow}</span>
+        <h2>{c.origin}</h2>
+        <p>{c.route}</p>
+      </article>
+      <article class="policy-card about-dossier__passport">
+        <span class="policy-card__num num">{d.editorial.aboutPassportEyebrow}</span>
+        <h2>{d.editorial.aboutPassportTitle}</h2>
+        <p>{c.passport}</p>
+        <p>{c.pickup}</p>
+        <nav class="trust-links">
+          <a href={localePath(lang, '/contact')}>{c.contact} →</a>
+          <a href={localePath(lang, '/policies')}>{t(lang).nav.policies} →</a>
+        </nav>
+      </article>
+    </div>
   </section>
   <CustomerProof lang={lang} />
 </Base>

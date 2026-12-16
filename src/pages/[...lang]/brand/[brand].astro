@@ -1,5 +1,6 @@
 ---
 import '../../../styles/pages.css';
+import '../../../styles/cards.css';
 import ProductCard from '../../../components/ProductCard.astro';
 import Base from '../../../layouts/Base.astro';
 import { discovery } from '../../../i18n/discovery';
@@ -8,6 +9,7 @@ import { categoryLabel } from '../../../lib/catalog';
 import { getLiveCatalog } from '../../../lib/live-catalog';
 import { formatRange } from '../../../lib/price';
 import { resolveLang } from '../../../lib/routes';
+import { sortBrandProducts } from '../../../lib/presentation';
 
 export const prerender = false;
 
@@ -26,6 +28,12 @@ const d = discovery(lang);
 const price = formatRange(brand.price);
 const cats = brand.categories.map((c) => categoryLabel(c, lang)).join(' · ');
 const inBakuCount = brand.products.filter((p) => p.inStockBaku).length;
+const orderedProducts = sortBrandProducts(brand.products);
+const categoryGroups = brand.categories.map((cat) => ({
+  key: cat,
+  label: categoryLabel(cat, lang),
+  count: orderedProducts.filter((p) => p.category === cat).length,
+}));
 ---
 <Base lang={lang} title={brand.name} description={`${brand.name}: ${s.brandPage.lead(brand.products.length)}. ${cats}.`}>
   <section class="catalog-mast catalog-mast--compact" aria-labelledby="brand-title">
@@ -41,13 +49,33 @@ const inBakuCount = brand.products.filter((p) => p.inStockBaku).length;
           <strong class="brand-mast__val num">{price ?? s.brands.onRequest}</strong>
           {inBakuCount > 0 && <span class="brand-mast__baku">{d.editorial.brandDetailInBaku(inBakuCount)}</span>}
         </div>
-        <a class="atelier-btn atelier-btn--ghost" href={localePath(lang, '/brands')}>{s.brands.all}</a>
+        <a class="atelier-btn atelier-btn--ghost" href={localePath(lang, `/catalog?brand=${encodeURIComponent(brand.slug)}`)}>
+          {d.editorial.brandDetailCatalogCta}
+        </a>
+        <a class="atelier-btn atelier-btn--ivory" href={localePath(lang, '/brands')}>{s.brands.all}</a>
       </div>
     </div>
   </section>
-  <section class="brand-page wrap" aria-label={brand.name}>
+  <section class="brand-page wrap" data-house-section aria-label={brand.name}>
+    {categoryGroups.length > 1 && (
+      <div class="catfilter house-filter" role="group" aria-label={s.catalog.category} data-house-filter>
+        <button type="button" data-house-cat="" aria-pressed="true">
+          <span>{s.brandsPage.filterAll}</span>
+          <span class="num catfilter__n">{orderedProducts.length}</span>
+        </button>
+        {categoryGroups.map((g) => (
+          <button type="button" data-house-cat={g.key} aria-pressed="false">
+            <span>{g.label}</span>
+            <span class="num catfilter__n">{g.count}</span>
+          </button>
+        ))}
+      </div>
+    )}
     <div class="grid-products">
-      {brand.products.map((p) => <ProductCard product={p} lang={lang} />)}
+      {orderedProducts.map((p, i) => <ProductCard product={p} lang={lang} eager={i < 8} />)}
     </div>
+    <script>
+      import '../../../scripts/brand-filter';
+    </script>
   </section>
 </Base>

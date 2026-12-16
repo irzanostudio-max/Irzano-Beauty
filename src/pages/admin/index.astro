@@ -9,6 +9,7 @@ const user = Astro.locals.user;
 if (!user) return Astro.redirect('/admin/login');
 
 const sections = [
+  { key: 'business_logic', href: '/admin/business-logic', title: 'Biznes Planı & Sxema', desc: '10 slaydlı canlı proses sxeması, karqo/gömrük məntiqi və simulyator', ready: true },
   { key: 'products', href: '/admin/products', title: 'Məhsullar', desc: 'Məhsul əlavə et, foto yüklə, mətni redaktə et', ready: true },
   { key: 'orders', href: '/admin/orders', title: 'Sifarişlər', desc: 'Mənbə növbəsi, tracking, cargo manifest', ready: true },
   { key: 'reviews', href: '/admin/reviews', title: 'Rəylər', desc: 'Məhsul rəylərini və fotoları idarə et', ready: true },

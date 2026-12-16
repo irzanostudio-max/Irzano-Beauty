@@ -1,0 +1,23 @@
+---
+import AdminShell from '../../components/admin/AdminShell.astro';
+import BusinessLogicDeck from '../../components/admin/BusinessLogicDeck.astro';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { canAccess } from '../../lib/auth';
+import { buildBusinessBlueprint } from '../../lib/business-blueprint';
+import { getLiveCatalog } from '../../lib/live-catalog';
+import { getSiteSettings } from '../../lib/settings-repo';
+
+export const prerender = false;
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/admin/login');
+if (!canAccess(user.role, 'business_logic')) return new Response('Forbidden', { status: 403 });
+
+const [catalog, settings] = await Promise.all([getLiveCatalog(), getSiteSettings()]);
+const blueprint = buildBusinessBlueprint(catalog, settings);
+---
+<AdminLayout title="Biznes Planı & Sxema">
+  <AdminShell user={user} active="business_logic" back={{ href: '/admin', label: 'İdarə paneli' }}>
+    <BusinessLogicDeck bp={blueprint} isOwner={user.role === 'owner'} />
+  </AdminShell>
+</AdminLayout>

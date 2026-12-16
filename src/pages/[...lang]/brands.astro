@@ -20,7 +20,11 @@ const live = await getLiveCatalog();
 const s = t(lang);
 const d = discovery(lang);
 const brands = [...live.brands].sort((a, b) => b.products.length - a.products.length || a.name.localeCompare(b.name, 'en'));
-const categories = live.brandsByCategory().map((g) => g.category);
+const categories = live.brandsByCategory().map((g) => ({
+  key: g.category,
+  label: categoryLabel(g.category, lang),
+  count: brands.filter((b) => b.categories.includes(g.category)).length,
+}));
 const bakuHouses = brands.filter((b) => b.products.some((p) => p.inStockBaku)).length;
 ---
 <Base lang={lang} title={s.brands.heading} description={s.brandsPage.lead(live.brands.length, live.products.length)}>
@@ -57,25 +61,56 @@ const bakuHouses = brands.filter((b) => b.products.some((p) => p.inStockBaku)).l
             autocomplete="off"
             data-brand-dir-search
           />
+          <button type="button" class="brands-search__clear" data-brand-search-clear aria-label={d.editorial.brandsClearSearch} hidden>
+            <span aria-hidden="true">×</span>
+          </button>
         </label>
-        <p class="brands-toolbar__meta num" data-brands-count data-tpl={d.editorial.brandsShowingCount(999, 888).replace('999', '{n}').replace('888', '{total}')}>
-          {d.editorial.brandsShowingCount(brands.length, brands.length)}
-        </p>
+        <div class="brands-toolbar__right">
+          <p class="brands-toolbar__meta num" data-brands-count data-tpl={d.editorial.brandsShowingCount(999, 888).replace('999', '{n}').replace('888', '{total}')}>
+            {d.editorial.brandsShowingCount(brands.length, brands.length)}
+          </p>
+          <label class="catalog__sort-wrap brands-sort-wrap">
+            <span class="sr-only">{d.editorial.brandsSortLabel}</span>
+            <select aria-label={d.editorial.brandsSortLabel} data-brand-sort>
+              <option value="featured" selected>{d.editorial.brandsSortFeatured}</option>
+              <option value="az">{d.editorial.brandsSortAz}</option>
+              <option value="price">{d.editorial.brandsSortPrice}</option>
+            </select>
+          </label>
+        </div>
       </div>
 
       <div class="catfilter" role="group" aria-label={s.catalog.category} data-brand-filter>
-        <button type="button" data-filter="" aria-pressed="true">{s.brandsPage.filterAll}</button>
-        {categories.map((c) => <button type="button" data-filter={c} aria-pressed="false">{categoryLabel(c, lang)}</button>)}
+        <button type="button" data-filter="" aria-pressed="true">
+          <span>{s.brandsPage.filterAll}</span>
+          <span class="num catfilter__n">{brands.length}</span>
+        </button>
+        {categories.map((c) => (
+          <button type="button" data-filter={c.key} aria-pressed="false">
+            <span>{c.label}</span>
+            <span class="num catfilter__n">{c.count}</span>
+          </button>
+        ))}
+        {bakuHouses > 0 && (
+          <>
+            <span class="catfilter__sep" aria-hidden="true"></span>
+            <button type="button" class="catfilter__baku" data-brand-baku aria-pressed="false">
+              <span class="catfilter__dot" aria-hidden="true"></span>
+              <span>{d.editorial.brandsInBakuToggle}</span>
+              <span class="num catfilter__n">{bakuHouses}</span>
+            </button>
+          </>
+        )}
       </div>
     </div>
 
     <div class="grid-brands" data-brand-grid>
-      {brands.map((brand) => <BrandCard brand={brand} lang={lang} />)}
+      {brands.map((brand, i) => <BrandCard brand={brand} lang={lang} eager={i < 8} index={i} />)}
     </div>
 
     <div class="brands-empty" data-brands-empty hidden>
       <p>{d.editorial.brandsEmpty}</p>
-      <button type="button" class="atelier-btn atelier-btn--ghost" style="background:var(--obsidian);color:var(--obsidian-ink);border-color:var(--obsidian)" data-brands-reset>
+      <button type="button" class="atelier-btn atelier-btn--ivory" style="background:var(--obsidian);color:var(--obsidian-ink);border-color:var(--obsidian)" data-brands-reset>
         {d.editorial.brandsReset}
       </button>
     </div>

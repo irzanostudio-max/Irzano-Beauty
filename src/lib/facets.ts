@@ -124,7 +124,8 @@ export function extractProductActives(
 export function productDeliverySpeed(
   p: Pick<Product, 'inStockBaku' | 'fulfillmentMode' | 'sourceCountry' | 'cargoClass'>,
 ): DeliverySpeed {
-  if (p.inStockBaku || p.fulfillmentMode === 'baku_stock') return 'baku';
+  const isBakuReady = typeof p.inStockBaku === 'boolean' ? p.inStockBaku : p.fulfillmentMode === 'baku_stock';
+  if (isBakuReady) return 'baku';
   if (p.sourceCountry === 'GB') return 'uk';
   if (p.cargoClass === 'perfume_aerosol_liquid') return 'eu_liquid';
   return 'eu_standard';

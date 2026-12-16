@@ -79,6 +79,7 @@ describe('clinical facets', () => {
 
   it('classifies delivery speed tier accurately', () => {
     expect(productDeliverySpeed(makeProduct({ inStockBaku: true, fulfillmentMode: 'baku_stock' }))).toBe('baku');
+    expect(productDeliverySpeed(makeProduct({ inStockBaku: false, fulfillmentMode: 'baku_stock' }))).toBe('eu_standard');
     expect(productDeliverySpeed(makeProduct({ sourceCountry: 'GB' }))).toBe('uk');
     expect(productDeliverySpeed(makeProduct({ cargoClass: 'perfume_aerosol_liquid' }))).toBe('eu_liquid');
     expect(productDeliverySpeed(makeProduct())).toBe('eu_standard');

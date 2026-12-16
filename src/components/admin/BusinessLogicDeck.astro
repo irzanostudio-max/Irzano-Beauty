@@ -1,0 +1,1123 @@
+---
+import '../../styles/business-logic.css';
+import type { BusinessBlueprint } from '../../lib/business-blueprint';
+import { safeJsonScript } from '../../lib/seo';
+
+interface Props {
+  bp: BusinessBlueprint;
+  isOwner: boolean;
+}
+
+const { bp, isOwner } = Astro.props;
+const clientPayload = {
+  usdAzn: bp.settings.usdAzn,
+  customsFreeLimitUsd: bp.settings.customsFreeLimitUsd,
+  customsDutyRate: bp.settings.customsDutyRate,
+  simulatorItems: bp.simulatorItems,
+  shipmentStages: bp.shipmentStages.map((s) => ({
+    stepNo: s.stepNo,
+    title: s.title,
+    desc: s.desc,
+    notify: s.notify,
+  })),
+};
+
+const bakuRule = bp.parcelRules.find((r) => r.type === 'baku_stock');
+const euDryRule = bp.parcelRules.find((r) => r.type === 'eu_dry');
+const euLiqRule = bp.parcelRules.find((r) => r.type === 'eu_liquid');
+const ukDryRule = bp.parcelRules.find((r) => r.type === 'uk_dry');
+---
+
+<div id="bl-deck-root" class="bl-deck" data-theme="pearl">
+  <script type="application/json" id="bl-data" set:html={safeJsonScript(clientPayload)}></script>
+
+  <!-- TOP EXECUTIVE BAR -->
+  <div class="bl-topbar">
+    <div class="bl-topbar__row">
+      <div class="bl-brand">
+        <div class="bl-monogram">IB</div>
+        <div>
+          <div class="bl-brand__title">Irzano Beauty · Canlı Biznes Sxeması</div>
+          <div class="bl-brand__sub">
+            Canlı sinxron: <strong class="num">{bp.stats.totalProducts}</strong> məhsul ·
+            <strong class="num">${bp.settings.customsFreeLimitUsd} USD</strong> limit ·
+            <strong class="num">{bp.settings.usdAzn} ₼/$</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="bl-controls">
+        <span id="bl-counter" class="bl-counter">01 / 10</span>
+        <button id="bl-overview-open" type="button" class="bl-btn">Bütün Slaydlar</button>
+        <button id="bl-theme" type="button" class="bl-btn">Gecə · Zümrüd</button>
+        <button id="bl-print" type="button" class="bl-btn">PDF Çap</button>
+        <button id="bl-fullscreen" type="button" class="bl-btn bl-btn--primary">Tam Ekran</button>
+        {isOwner && (
+          <a class="bl-btn" href="/admin/settings" title="Limit və valyutanı dəyişdikdə bu sxema avtomatik yenilənir">
+            Parametrlər →
+          </a>
+        )}
+      </div>
+    </div>
+
+    <nav class="bl-pills" aria-label="Slayd keçidləri">
+      <button type="button" data-goto="0" class="bl-pill is-active">01 · Başlıca Sxema</button>
+      <button type="button" data-goto="1" class="bl-pill">02 · Sifariş Qərar Ağacı</button>
+      <button type="button" data-goto="2" class="bl-pill">03 · 4-Zolaqlı Proses</button>
+      <button type="button" data-goto="3" class="bl-pill">04 · Bağlama &amp; Zoll</button>
+      <button type="button" data-goto="4" class="bl-pill">05 · Danimarka Partnyoru</button>
+      <button type="button" data-goto="5" class="bl-pill">06 · Karqo &amp; 7 Məlumat</button>
+      <button type="button" data-goto="6" class="bl-pill">07 · Gömrük (${bp.settings.customsFreeLimitUsd})</button>
+      <button type="button" data-goto="7" class="bl-pill">08 · Canlı Axın Simulyatoru</button>
+      <button type="button" data-goto="8" class="bl-pill">09 · Pul Axını &amp; İzləmə</button>
+      <button type="button" data-goto="9" class="bl-pill">10 · Qrafiklər &amp; Plan</button>
+    </nav>
+  </div>
+
+  <!-- OVERVIEW MODAL -->
+  <div id="bl-overview" class="bl-overview" hidden>
+    <div class="bl-overview__card">
+      <div class="bl-topbar__row">
+        <div>
+          <div class="bl-eyebrow">Sxema Navigatoru</div>
+          <h2 class="bl-heading">Bütün Slaydlar (10 Vizual Sxema)</h2>
+        </div>
+        <button id="bl-overview-close" type="button" class="bl-btn bl-btn--primary">Bağla (Esc)</button>
+      </div>
+      <div id="bl-overview-grid" class="bl-overview__grid"></div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- SLIDE 01: MASTER VALUE CHAIN FLOWCHART                    -->
+  <!-- ========================================================= -->
+  <section class="bl-slide is-active" data-slide="0" data-title="01 · Başlıca Biznes Sxeması (Avropadan Bakıya)">
+    <div class="bl-slide__head">
+      <div>
+        <div class="bl-eyebrow">SLAYD 01 · BAŞLICA BİZNES PROSESİ SXEMASI</div>
+        <h2 class="bl-heading">“Avropada Alırıq, Bakıya Gətiririk” — Tam Məntiqi Zəncir</h2>
+      </div>
+      <div class="bl-controls">
+        <span class="bl-badge num">{bp.stats.totalProducts} Məhsul</span>
+        <span class="bl-badge bl-badge--gold num">${bp.settings.customsFreeLimitUsd} Limit</span>
+      </div>
+    </div>
+
+    <div class="bl-canvas-wrap">
+      <svg viewBox="0 0 1180 470" class="bl-svg" role="img" aria-label="İrzano başdan-başa biznes prosesi sxeması">
+        <defs>
+          <marker id="mEm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#1a6642" /></marker>
+          <marker id="mGold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b5862e" /></marker>
+          <marker id="mDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0e4229" /></marker>
+          <linearGradient id="gJewel" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#0d3d26" />
+            <stop offset="100%" stop-color="#1a6642" />
+          </linearGradient>
+        </defs>
+
+        <rect x="18" y="165" width="168" height="118" rx="14" fill="var(--l-surface)" stroke="#1a6642" stroke-width="2" />
+        <rect x="18" y="165" width="168" height="28" rx="14" fill="#0e4229" />
+        <rect x="18" y="180" width="168" height="13" fill="#0e4229" />
+        <text x="102" y="184" text-anchor="middle" fill="#f8e8c1" font-size="12" font-weight="700">1. GİRİŞ KANALI</text>
+        <text x="102" y="216" text-anchor="middle" fill="var(--l-ink)" font-size="13" font-weight="700">Instagram / Sayt</text>
+        <text x="102" y="236" text-anchor="middle" fill="var(--l-muted)" font-size="12">və ya WhatsApp</text>
+        <text x="102" y="264" text-anchor="middle" fill="var(--l-emerald-mid)" font-size="12" font-weight="600">Qeydiyyat yoxdur</text>
+
+        <line x1="186" y1="224" x2="226" y2="224" stroke="#1a6642" stroke-width="2.2" marker-end="url(#mEm)" />
+
+        <rect x="230" y="165" width="174" height="118" rx="14" fill="var(--l-mint)" stroke="#1a6642" stroke-width="2" />
+        <text x="317" y="192" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">2. SİFARİŞ VERİLİR</text>
+        <text x="317" y="214" text-anchor="middle" fill="var(--l-ink)" font-size="13" font-weight="700">Ad, +994, Filial</text>
+        <text x="317" y="234" text-anchor="middle" fill="var(--l-ink)" font-size="13" font-weight="700">+ 7 Simvollu FİN</text>
+        <rect x="255" y="248" width="124" height="24" rx="12" fill="#0e4229" />
+        <text x="317" y="264" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700">Kod: IRZ-XXXXXX</text>
+
+        <line x1="404" y1="224" x2="442" y2="224" stroke="#1a6642" stroke-width="2.2" marker-end="url(#mEm)" />
+
+        <polygon points="512,158 584,224 512,290 440,224" fill="var(--l-gold-soft)" stroke="#b5862e" stroke-width="2.2" />
+        <text x="512" y="218" text-anchor="middle" fill="var(--l-ink)" font-size="12" font-weight="700">Məhsul</text>
+        <text x="512" y="236" text-anchor="middle" fill="var(--l-gold)" font-size="12" font-weight="700">Haradadır?</text>
+
+        <path d="M 512 158 L 512 68 L 620 68" fill="none" stroke="#248255" stroke-width="2.4" marker-end="url(#mEm)" />
+        <rect x="444" y="92" width="136" height="24" rx="12" fill="var(--l-mint)" stroke="#248255" />
+        <text x="512" y="108" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">Bakıda ({bp.stats.bakuStockCount} aktiv)</text>
+
+        <rect x="624" y="24" width="332" height="86" rx="14" fill="var(--l-mint)" stroke="#248255" stroke-width="2" />
+        <text x="790" y="50" text-anchor="middle" fill="var(--l-emerald)" font-size="13" font-weight="700">BAKI ANBARI · Dərhal Ayrılır</text>
+        <text x="790" y="72" text-anchor="middle" fill="var(--l-ink)" font-size="12">{bakuRule?.eta ?? '1–2 iş günü'} · Karqo: 0 ₼ · Gömrük: $0</text>
+        <text x="790" y="94" text-anchor="middle" fill="var(--l-emerald-mid)" font-size="12" font-weight="600">${bp.settings.customsFreeLimitUsd} aylıq gömrük limitinə sayılmır</text>
+
+        <path d="M 956 68 L 1074 68 L 1074 160" fill="none" stroke="#248255" stroke-width="2.4" marker-end="url(#mEm)" />
+
+        <path d="M 584 224 L 622 224" fill="none" stroke="#b5862e" stroke-width="2.4" marker-end="url(#mGold)" />
+        <rect x="572" y="190" width="60" height="22" rx="10" fill="var(--l-gold-soft)" stroke="#b5862e" />
+        <text x="602" y="205" text-anchor="middle" fill="var(--l-gold)" font-size="12" font-weight="700">EU/UK</text>
+
+        <rect x="626" y="162" width="182" height="124" rx="14" fill="var(--l-surface)" stroke="#b5862e" stroke-width="2" />
+        <rect x="626" y="162" width="182" height="28" rx="14" fill="#b5862e" />
+        <rect x="626" y="177" width="182" height="13" fill="#b5862e" />
+        <text x="717" y="181" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700">3. AVROPA TANIŞ (DK)</text>
+        <text x="717" y="212" text-anchor="middle" fill="var(--l-ink)" font-size="13" font-weight="700">Alır + Qəbz Yükləyir</text>
+        <text x="717" y="234" text-anchor="middle" fill="var(--l-muted)" font-size="12">• Aİ malı → DE Anbarı</text>
+        <text x="717" y="253" text-anchor="middle" fill="var(--l-muted)" font-size="12">• UK malı → UK Anbarı</text>
+        <text x="717" y="272" text-anchor="middle" fill="var(--l-warn)" font-size="12" font-weight="600">• Maye və quru ayrı</text>
+
+        <line x1="808" y1="224" x2="836" y2="224" stroke="#b5862e" stroke-width="2.2" marker-end="url(#mGold)" />
+
+        <rect x="840" y="162" width="182" height="124" rx="14" fill="var(--l-surface)" stroke="#1a6642" stroke-width="2" />
+        <rect x="840" y="162" width="182" height="28" rx="14" fill="#1a6642" />
+        <rect x="840" y="177" width="182" height="13" fill="#1a6642" />
+        <text x="931" y="181" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700">4. KARQO &amp; GÖMRÜK</text>
+        <text x="931" y="212" text-anchor="middle" fill="var(--l-ink)" font-size="13" font-weight="700">Bakı Reysi + Bəyan</text>
+        <text x="931" y="234" text-anchor="middle" fill="var(--l-muted)" font-size="12">Karqoya 7 məlumat gedir</text>
+        <text x="931" y="253" text-anchor="middle" fill="var(--l-muted)" font-size="12">Smart Customs: SİMA</text>
+        <text x="931" y="272" text-anchor="middle" fill="var(--l-emerald-mid)" font-size="12" font-weight="600">Quru: 5–10g · Maye: 15–30g</text>
+
+        <line x1="1022" y1="224" x2="1044" y2="224" stroke="#0e4229" stroke-width="2.2" marker-end="url(#mDark)" />
+
+        <rect x="1046" y="162" width="120" height="124" rx="14" fill="url(#gJewel)" stroke="#cf9e42" stroke-width="2" />
+        <text x="1106" y="190" text-anchor="middle" fill="#f2d28c" font-size="12" font-weight="700">5. TƏHVİL</text>
+        <text x="1106" y="216" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">Bakı Filialı</text>
+        <text x="1106" y="236" text-anchor="middle" fill="#d6f0e1" font-size="12">və ya Kuryer</text>
+        <line x1="1062" y1="248" x2="1150" y2="248" stroke="rgba(255,255,255,0.25)" />
+        <text x="1106" y="268" text-anchor="middle" fill="#f2d28c" font-size="12" font-weight="700">Karqonu</text>
+        <text x="1106" y="282" text-anchor="middle" fill="#ffffff" font-size="12">müştəri ödəyir</text>
+
+        <path d="M 1106 286 L 1106 365 Q 1106 385 1086 385 L 122 385 Q 102 385 102 365 L 102 288"
+          fill="none" stroke="#b5862e" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#mGold)" />
+        <rect x="355" y="368" width="470" height="32" rx="16" fill="var(--l-surface)" stroke="#b5862e" stroke-width="1.5" />
+        <text x="590" y="389" text-anchor="middle" fill="var(--l-ink)" font-size="12" font-weight="600">
+          Hər mərhələdə canlı izləmə (/track) → Təhvil sonrası Fotolu Rəy &amp; 1-Klik Təkrar Sifariş ↺
+        </text>
+
+        <rect x="18" y="422" width="1148" height="36" rx="10" fill="var(--l-surface)" stroke="var(--l-border)" />
+        <circle cx="42" cy="440" r="6" fill="#248255" />
+        <text x="56" y="444" fill="var(--l-ink)" font-size="12" font-weight="600">Bakı Stoku: Sürətli &amp; Gömrüksüz</text>
+        <circle cx="320" cy="440" r="6" fill="#b5862e" />
+        <text x="334" y="444" fill="var(--l-ink)" font-size="12" font-weight="600">Avropa/UK: Ağıllı Bölgü &amp; Qəbz Sübutu</text>
+        <circle cx="655" cy="440" r="6" fill="#0e4229" />
+        <text x="669" y="444" fill="var(--l-ink)" font-size="12" font-weight="600">Maliyyə: Məhsul İrzano-ya · Karqo Haqqı Filialda Karqoya</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- SLIDE 02: ORDER DECISION TREE                             -->
+  <!-- ========================================================= -->
+  <section class="bl-slide" data-slide="1" data-title="02 · Müştəri Hardan və Necə Sifariş Edir?">
+    <div class="bl-slide__head">
+      <div>
+        <div class="bl-eyebrow">SLAYD 02 · MÜŞTƏRİNİN SİFARİŞ QƏRAR AĞACI</div>
+        <h2 class="bl-heading">Müştəri Hardan Gəlir və Hansı Yolla Sifarişi Tamamlayır?</h2>
+      </div>
+      <span class="bl-badge">4 Fərqli Vəziyyət · Sıfır Çaşqınlıq</span>
+    </div>
+
+    <div class="bl-canvas-wrap">
+      <svg viewBox="0 0 1180 490" class="bl-svg" role="img" aria-label="Müştəri sifariş qərar ağacı">
+        <defs>
+          <marker id="mEm2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#1a6642" /></marker>
+          <marker id="mGold2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b5862e" /></marker>
+          <marker id="mRed2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b53424" /></marker>
+        </defs>
+
+        <rect x="16" y="42" width="178" height="62" rx="12" fill="var(--l-surface)" stroke="#1a6642" stroke-width="1.8" />
+        <text x="105" y="68" text-anchor="middle" fill="var(--l-emerald)" font-size="13" font-weight="700">Instagram (@irzano_beauty)</text>
+        <text x="105" y="88" text-anchor="middle" fill="var(--l-muted)" font-size="12">Reels, Story &amp; Reklamlar</text>
+
+        <rect x="16" y="138" width="178" height="62" rx="12" fill="#0e4229" stroke="#cf9e42" stroke-width="1.8" />
+        <text x="105" y="164" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">Irzano Veb Saytı</text>
+        <text x="105" y="184" text-anchor="middle" fill="#d6f0e1" font-size="12">AZ / RU / EN · Tam Kataloq</text>
+
+        <rect x="16" y="234" width="178" height="62" rx="12" fill="var(--l-surface)" stroke="#b5862e" stroke-width="1.8" />
+        <text x="105" y="260" text-anchor="middle" fill="var(--l-gold)" font-size="13" font-weight="700">WhatsApp Xətti</text>
+        <text x="105" y="280" text-anchor="middle" fill="var(--l-muted)" font-size="12">Canlı Dəri/Vitamin Dəstəyi</text>
+
+        <path d="M 194 73 L 228 73 L 228 169 L 254 169" fill="none" stroke="#1a6642" stroke-width="2" marker-end="url(#mEm2)" />
+        <line x1="194" y1="169" x2="254" y2="169" stroke="#1a6642" stroke-width="2.2" marker-end="url(#mEm2)" />
+        <path d="M 194 265 L 228 265 L 228 169" fill="none" stroke="#b5862e" stroke-width="2" />
+
+        <rect x="258" y="114" width="184" height="110" rx="14" fill="var(--l-mint)" stroke="#1a6642" stroke-width="2" />
+        <text x="350" y="140" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">MƏHSUL TAPMA</text>
+        <text x="350" y="164" text-anchor="middle" fill="var(--l-ink)" font-size="13" font-weight="700">Axtarış / Filtr</text>
+        <text x="350" y="184" text-anchor="middle" fill="var(--l-muted)" font-size="12">və ya 3-Addımlı</text>
+        <text x="350" y="202" text-anchor="middle" fill="var(--l-emerald-mid)" font-size="12" font-weight="600">Rutin Qurucu (/routine)</text>
+
+        <line x1="442" y1="169" x2="484" y2="169" stroke="#1a6642" stroke-width="2.2" marker-end="url(#mEm2)" />
+
+        <polygon points="560,104 636,169 560,234 484,169" fill="var(--l-gold-soft)" stroke="#b5862e" stroke-width="2.2" />
+        <text x="560" y="163" text-anchor="middle" fill="var(--l-ink)" font-size="12" font-weight="700">Qiyməti</text>
+        <text x="560" y="181" text-anchor="middle" fill="var(--l-gold)" font-size="12" font-weight="700">Bəllidirmi?</text>
+
+        <path d="M 560 234 L 560 355 L 614 355" fill="none" stroke="#b5862e" stroke-width="2.2" marker-end="url(#mGold2)" />
+        <rect x="492" y="268" width="136" height="24" rx="12" fill="var(--l-warn-soft)" stroke="#b5862e" />
+        <text x="560" y="284" text-anchor="middle" fill="var(--l-warn)" font-size="12" font-weight="700">XEYR ({bp.stats.unpricedCount} məhsul)</text>
+
+        <rect x="618" y="314" width="238" height="82" rx="14" fill="var(--l-gold-soft)" stroke="#b5862e" stroke-width="2" />
+        <text x="737" y="340" text-anchor="middle" fill="var(--l-gold)" font-size="13" font-weight="700">“Qiyməti Soruş” Düyməsi</text>
+        <text x="737" y="361" text-anchor="middle" fill="var(--l-ink)" font-size="12">Ad + Telefon → Kod: IRZ-Q-XXXX</text>
+        <text x="737" y="381" text-anchor="middle" fill="var(--l-muted)" font-size="12">Admin qiyməti təsdiqləyib cavab verir</text>
+
+        <line x1="636" y1="169" x2="684" y2="169" stroke="#1a6642" stroke-width="2.2" marker-end="url(#mEm2)" />
+        <rect x="632" y="136" width="60" height="22" rx="10" fill="var(--l-mint)" stroke="#1a6642" />
+        <text x="662" y="151" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">BƏLİ ({bp.stats.pricedCount})</text>
+
+        <polygon points="758,104 832,169 758,234 684,169" fill="var(--l-surface)" stroke="#1a6642" stroke-width="2.2" />
+        <text x="758" y="163" text-anchor="middle" fill="var(--l-ink)" font-size="12" font-weight="700">Stok / Variant</text>
+        <text x="758" y="181" text-anchor="middle" fill="var(--l-emerald-mid)" font-size="12" font-weight="700">Hazırdırmı?</text>
+
+        <path d="M 758 104 L 758 58 L 892 58" fill="none" stroke="#b53424" stroke-width="2" marker-end="url(#mRed2)" />
+        <rect x="782" y="34" width="84" height="22" rx="10" fill="var(--l-danger-soft)" stroke="#b53424" />
+        <text x="824" y="49" text-anchor="middle" fill="var(--l-danger)" font-size="12" font-weight="700">Bitibsə (0)</text>
+
+        <rect x="896" y="20" width="264" height="76" rx="14" fill="var(--l-danger-soft)" stroke="#b53424" stroke-width="1.8" />
+        <text x="1028" y="46" text-anchor="middle" fill="var(--l-danger)" font-size="13" font-weight="700">“Təklif Bitib” + Xəbərdarlıq</text>
+        <text x="1028" y="68" text-anchor="middle" fill="var(--l-ink)" font-size="12">Müştəri WA/E-poçt qoyur → Stok</text>
+        <text x="1028" y="84" text-anchor="middle" fill="var(--l-muted)" font-size="12">gələndə dərhal xəbər göndərilir</text>
+
+        <line x1="832" y1="169" x2="892" y2="169" stroke="#1a6642" stroke-width="2.4" marker-end="url(#mEm2)" />
+        <rect x="836" y="136" width="52" height="22" rx="10" fill="var(--l-mint)" stroke="#1a6642" />
+        <text x="862" y="151" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">HƏ</text>
+
+        <rect x="896" y="114" width="264" height="114" rx="14" fill="var(--l-mint)" stroke="#1a6642" stroke-width="2" />
+        <text x="1028" y="140" text-anchor="middle" fill="var(--l-emerald)" font-size="13" font-weight="700">Səbət &amp; Çatdırılma Planı</text>
+        <text x="1028" y="162" text-anchor="middle" fill="var(--l-ink)" font-size="12">• Çalar / həcm seçimi</text>
+        <text x="1028" y="182" text-anchor="middle" fill="var(--l-ink)" font-size="12">• Canlı ${bp.settings.customsFreeLimitUsd} gömrük sayğacı</text>
+        <text x="1028" y="202" text-anchor="middle" fill="var(--l-emerald-mid)" font-size="12" font-weight="600">• 1 kliklə limit daxilinə sığdırma</text>
+
+        <line x1="1028" y1="228" x2="1028" y2="274" stroke="#0e4229" stroke-width="2.4" marker-end="url(#mEm2)" />
+
+        <rect x="896" y="278" width="264" height="130" rx="16" fill="#0e4229" stroke="#cf9e42" stroke-width="2" />
+        <text x="1028" y="304" text-anchor="middle" fill="#f2d28c" font-size="13" font-weight="700">SİFARİŞ TƏSDİQİ (/checkout)</text>
+        <text x="1028" y="328" text-anchor="middle" fill="#ffffff" font-size="12">1. Ad &amp; Soyad (latınla)</text>
+        <text x="1028" y="348" text-anchor="middle" fill="#ffffff" font-size="12">2. Mobil (+994) &amp; Filial / Ünvan</text>
+        <text x="1028" y="368" text-anchor="middle" fill="#8ee5b8" font-size="12" font-weight="700">3. 7 Simvollu FİN Kodu</text>
+        <text x="1028" y="392" text-anchor="middle" fill="#f2d28c" font-size="12" font-weight="700">Nəticə → İzləmə Kodu: IRZ-XXXXXX</text>
+
+        <rect x="16" y="432" width="1144" height="40" rx="10" fill="var(--l-surface)" stroke="var(--l-border)" />
+        <text x="34" y="457" fill="var(--l-emerald)" font-size="12" font-weight="700">QORUYUCU MƏNTİQ:</text>
+        <text x="195" y="457" fill="var(--l-ink)" font-size="12">Hesab yaratmaq məcburi deyil · Qiymətsiz məhsulda saxta cəmi yazılmır · Son 1 ədəd Bakı malını 2 nəfər eyni anda ala bilməz</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- SLIDE 03: 4-LANE SWIMLANE PROCESS                         -->
+  <!-- ========================================================= -->
+  <section class="bl-slide" data-slide="2" data-title="03 · Kim Nə İş Görür? (4-Zolaqlı Proses)">
+    <div class="bl-slide__head">
+      <div>
+        <div class="bl-eyebrow">SLAYD 03 · 4 İŞTİRAKÇILI PROSES XƏRİTƏSİ</div>
+        <h2 class="bl-heading">Sifarişdən Təhvilə Qədər Bütün İştirakçıların Ardıcıl Axını</h2>
+      </div>
+      <span class="bl-badge bl-badge--gold">Qutulara klikləyin — detallar aşağıda açılır</span>
+    </div>
+
+    <div class="bl-canvas-wrap">
+      <svg viewBox="0 0 1180 415" class="bl-svg" role="img" aria-label="4 zolaqlı biznes prosesi sxeması">
+        <defs>
+          <marker id="mSwEm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#1a6642" /></marker>
+          <marker id="mSwGo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b5862e" /></marker>
+        </defs>
+
+        <rect x="8" y="8" width="1164" height="90" rx="12" fill="var(--l-surface)" stroke="var(--l-border)" />
+        <rect x="8" y="8" width="150" height="90" rx="12" fill="#0e4229" />
+        <text x="83" y="48" text-anchor="middle" fill="#f2d28c" font-size="12" font-weight="700">ZOLAQ 1</text>
+        <text x="83" y="68" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">MÜŞTƏRİ</text>
+
+        <rect x="8" y="108" width="1164" height="90" rx="12" fill="var(--l-mint)" stroke="var(--l-border)" />
+        <rect x="8" y="108" width="150" height="90" rx="12" fill="#1a6642" />
+        <text x="83" y="148" text-anchor="middle" fill="#d6f0e1" font-size="12" font-weight="700">ZOLAQ 2</text>
+        <text x="83" y="168" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">İRZANO (BAKI)</text>
+
+        <rect x="8" y="208" width="1164" height="90" rx="12" fill="var(--l-gold-soft)" stroke="var(--l-gold-line)" />
+        <rect x="8" y="208" width="150" height="90" rx="12" fill="#b5862e" />
+        <text x="83" y="248" text-anchor="middle" fill="#fcf7eb" font-size="12" font-weight="700">ZOLAQ 3</text>
+        <text x="83" y="268" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">AVROPA TANIŞ</text>
+
+        <rect x="8" y="308" width="1164" height="96" rx="12" fill="var(--l-surface)" stroke="var(--l-border)" />
+        <rect x="8" y="308" width="150" height="96" rx="12" fill="#248255" />
+        <text x="83" y="350" text-anchor="middle" fill="#d6f0e1" font-size="12" font-weight="700">ZOLAQ 4</text>
+        <text x="83" y="370" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">KARQO &amp; GÖMRÜK</text>
+
+        <g class="bl-click-node bl-sw-node" data-stage="0">
+          <rect x="178" y="22" width="170" height="62" rx="10" fill="var(--l-mint)" stroke="#0e4229" stroke-width="2" />
+          <text x="263" y="45" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">① Sifariş + FİN + Filial</text>
+          <text x="263" y="67" text-anchor="middle" fill="var(--l-ink)" font-size="12">Məhsulu İrzano-ya ödəyir</text>
+        </g>
+        <line x1="263" y1="84" x2="263" y2="120" stroke="#1a6642" stroke-width="2.2" marker-end="url(#mSwEm)" />
+
+        <g class="bl-click-node bl-sw-node" data-stage="1">
+          <rect x="178" y="124" width="215" height="58" rx="10" fill="var(--l-surface)" stroke="#1a6642" stroke-width="2" />
+          <text x="285" y="147" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">② Təsdiq &amp; Bağlama Bölgüsü</text>
+          <text x="285" y="168" text-anchor="middle" fill="var(--l-ink)" font-size="12">Bakı / DE Quru / DE Maye / UK</text>
+        </g>
+        <path d="M 393 153 L 430 153 L 430 253 L 456 253" fill="none" stroke="#b5862e" stroke-width="2.2" marker-end="url(#mSwGo)" />
+
+        <g class="bl-click-node bl-sw-node" data-stage="2">
+          <rect x="460" y="222" width="236" height="62" rx="10" fill="var(--l-surface)" stroke="#b5862e" stroke-width="2" />
+          <text x="578" y="246" text-anchor="middle" fill="var(--l-gold)" font-size="12" font-weight="700">③ Avropada Alış &amp; Çek Yükləmə</text>
+          <text x="578" y="268" text-anchor="middle" fill="var(--l-ink)" font-size="12">Aİ → DE Anbar · UK → UK Anbar</text>
+        </g>
+        <line x1="578" y1="284" x2="578" y2="320" stroke="#b5862e" stroke-width="2.2" marker-end="url(#mSwGo)" />
+
+        <g class="bl-click-node bl-sw-node" data-stage="3">
+          <rect x="610" y="124" width="210" height="58" rx="10" fill="var(--l-surface)" stroke="#1a6642" stroke-width="1.8" />
+          <text x="715" y="147" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">④ Karqoya 7 Məlumat</text>
+          <text x="715" y="168" text-anchor="middle" fill="var(--l-ink)" font-size="12">FİN, Ad, Tel, Filial, İnvoys</text>
+        </g>
+        <line x1="715" y1="182" x2="715" y2="320" stroke="#1a6642" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#mSwEm)" />
+
+        <g class="bl-click-node bl-sw-node" data-stage="3">
+          <rect x="480" y="324" width="265" height="64" rx="10" fill="var(--l-mint)" stroke="#248255" stroke-width="2" />
+          <text x="612" y="349" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">⑤ Anbar Qəbulu &amp; Bakıya Uçuş</text>
+          <text x="612" y="371" text-anchor="middle" fill="var(--l-ink)" font-size="12">Çəki ölçülür · Quru/Maye ayrı reys</text>
+        </g>
+        <line x1="745" y1="356" x2="788" y2="356" stroke="#1a6642" stroke-width="2.2" marker-end="url(#mSwEm)" />
+
+        <g class="bl-click-node bl-sw-node" data-stage="4">
+          <rect x="792" y="324" width="186" height="64" rx="10" fill="var(--l-gold-soft)" stroke="#b5862e" stroke-width="2" />
+          <text x="885" y="349" text-anchor="middle" fill="var(--l-gold)" font-size="12" font-weight="700">⑥ Gömrük Bəyanı</text>
+          <text x="885" y="371" text-anchor="middle" fill="var(--l-ink)" font-size="12">FİN + İnvoys Gömrüyə</text>
+        </g>
+        <line x1="885" y1="324" x2="885" y2="88" stroke="#b5862e" stroke-width="2.2" marker-end="url(#mSwGo)" />
+
+        <g class="bl-click-node bl-sw-node" data-stage="4">
+          <rect x="790" y="22" width="190" height="62" rx="10" fill="var(--l-gold-soft)" stroke="#b5862e" stroke-width="2" />
+          <text x="885" y="45" text-anchor="middle" fill="var(--l-gold)" font-size="12" font-weight="700">⑦ Smart Customs Təsdiqi</text>
+          <text x="885" y="67" text-anchor="middle" fill="var(--l-ink)" font-size="12">SİMA / ASAN (${bp.settings.customsFreeLimitUsd}$)</text>
+        </g>
+        <line x1="980" y1="53" x2="1006" y2="53" stroke="#1a6642" stroke-width="2.2" marker-end="url(#mSwEm)" />
+
+        <path d="M 978 356 L 1082 356 L 1082 88" fill="none" stroke="#1a6642" stroke-width="2.2" marker-end="url(#mSwEm)" />
+        <g class="bl-click-node bl-sw-node" data-stage="5">
+          <rect x="1010" y="22" width="150" height="62" rx="10" fill="#0e4229" stroke="#cf9e42" stroke-width="2" />
+          <text x="1085" y="45" text-anchor="middle" fill="#f2d28c" font-size="12" font-weight="700">⑧ Bakı Təhvili</text>
+          <text x="1085" y="67" text-anchor="middle" fill="#ffffff" font-size="12">Karqo ödəyib alır</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="bl-inspector">
+      <div>
+        <div>
+          <span id="bl-stage-badge" class="bl-step-pill is-active">MƏRHƏLƏ ①</span>
+          <strong id="bl-stage-title" style="margin-left:8px"></strong>
+        </div>
+        <div id="bl-stage-desc" style="margin-top:6px;color:var(--l-muted)"></div>
+      </div>
+      <div class="bl-inspector__pills">
+        <button type="button" data-stage="0" class="bl-step-pill bl-stage-pill is-active">①</button>
+        <button type="button" data-stage="1" class="bl-step-pill bl-stage-pill">②</button>
+        <button type="button" data-stage="2" class="bl-step-pill bl-stage-pill">③</button>
+        <button type="button" data-stage="3" class="bl-step-pill bl-stage-pill">④–⑤</button>
+        <button type="button" data-stage="4" class="bl-step-pill bl-stage-pill">⑥–⑦</button>
+        <button type="button" data-stage="5" class="bl-step-pill bl-stage-pill">⑧</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- SLIDE 04: PARCEL SPLITTING & ZOLL SHIELD                  -->
+  <!-- ========================================================= -->
+  <section class="bl-slide" data-slide="3" data-title="04 · Bağlama Bölgüsü & Zoll Qoruyucusu">
+    <div class="bl-slide__head">
+      <div>
+        <div class="bl-eyebrow">SLAYD 04 · BAĞLAMA BÖLGÜSÜ &amp; GÖMRÜK QORUYUCUSU</div>
+        <h2 class="bl-heading">Sifariş Necə Bölünür və 19% Avropa Vergisi Necə Bloklanır?</h2>
+      </div>
+      <span class="bl-badge bl-badge--danger">UK / Norveç → Almaniya Qadağandır</span>
+    </div>
+
+    <div class="bl-canvas-wrap">
+      <svg viewBox="0 0 1180 460" class="bl-svg" role="img" aria-label="Bağlama bölgüsü və Zoll qoruyucusu">
+        <defs>
+          <marker id="mR4Em" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#1a6642" /></marker>
+          <marker id="mR4Go" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b5862e" /></marker>
+          <marker id="mR4Rd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b53424" /></marker>
+        </defs>
+
+        <rect x="16" y="176" width="136" height="84" rx="14" fill="#0e4229" stroke="#cf9e42" stroke-width="2" />
+        <text x="84" y="212" text-anchor="middle" fill="#f2d28c" font-size="12" font-weight="700">SİFARİŞ</text>
+        <text x="84" y="232" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">Məhsulları</text>
+
+        <path d="M 152 218 L 194 218 L 194 52 L 236 52" fill="none" stroke="#248255" stroke-width="2.2" marker-end="url(#mR4Em)" />
+        <path d="M 194 148 L 236 148" fill="none" stroke="#b5862e" stroke-width="2.2" marker-end="url(#mR4Go)" />
+        <path d="M 194 218 L 194 246 L 236 246" fill="none" stroke="#a4640f" stroke-width="2.2" marker-end="url(#mR4Go)" />
+        <path d="M 194 246 L 194 342 L 236 342" fill="none" stroke="#1a6642" stroke-width="2.2" marker-end="url(#mR4Em)" />
+
+        <rect x="240" y="16" width="230" height="72" rx="12" fill="var(--l-mint)" stroke="#248255" stroke-width="2" />
+        <text x="355" y="42" text-anchor="middle" fill="var(--l-emerald)" font-size="13" font-weight="700">1. {bakuRule?.title ?? 'Bakı Hazır Stok'}</text>
+        <text x="355" y="62" text-anchor="middle" fill="var(--l-ink)" font-size="12">Karqo: 0 ₼ · Gömrük: $0</text>
+        <line x1="470" y1="52" x2="520" y2="52" stroke="#248255" stroke-width="2" marker-end="url(#mR4Em)" />
+        <rect x="524" y="26" width="166" height="52" rx="10" fill="var(--l-surface)" stroke="#248255" />
+        <text x="607" y="48" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">{bakuRule?.warehouseLabel}</text>
+        <text x="607" y="66" text-anchor="middle" fill="var(--l-ink)" font-size="12">{bakuRule?.eta}</text>
+
+        <rect x="240" y="112" width="230" height="72" rx="12" fill="var(--l-surface)" stroke="#b5862e" stroke-width="2" />
+        <text x="355" y="138" text-anchor="middle" fill="var(--l-gold)" font-size="13" font-weight="700">2. {euDryRule?.title}</text>
+        <text x="355" y="158" text-anchor="middle" fill="var(--l-muted)" font-size="12">Krem, serum, vitamin (0% Aİ vergi)</text>
+        <line x1="470" y1="148" x2="520" y2="148" stroke="#b5862e" stroke-width="2" marker-end="url(#mR4Go)" />
+        <rect x="524" y="122" width="166" height="52" rx="10" fill="var(--l-gold-soft)" stroke="#b5862e" />
+        <text x="607" y="144" text-anchor="middle" fill="var(--l-gold)" font-size="12" font-weight="700">{euDryRule?.warehouseLabel}</text>
+        <text x="607" y="162" text-anchor="middle" fill="var(--l-ink)" font-size="12">{euDryRule?.eta}</text>
+
+        <rect x="240" y="210" width="230" height="72" rx="12" fill="var(--l-warn-soft)" stroke="#a4640f" stroke-width="2" />
+        <text x="355" y="236" text-anchor="middle" fill="var(--l-warn)" font-size="13" font-weight="700">3. {euLiqRule?.title}</text>
+        <text x="355" y="256" text-anchor="middle" fill="var(--l-ink)" font-size="12">Parfüm, sprey (quru malı gözlətmir!)</text>
+        <line x1="470" y1="246" x2="520" y2="246" stroke="#a4640f" stroke-width="2" marker-end="url(#mR4Go)" />
+        <rect x="524" y="220" width="166" height="52" rx="10" fill="var(--l-surface)" stroke="#a4640f" />
+        <text x="607" y="242" text-anchor="middle" fill="var(--l-warn)" font-size="12" font-weight="700">{euLiqRule?.warehouseLabel}</text>
+        <text x="607" y="260" text-anchor="middle" fill="var(--l-ink)" font-size="12">15–30 gün (ayda 1×)</text>
+
+        <rect x="240" y="306" width="230" height="72" rx="12" fill="var(--l-surface)" stroke="#1a6642" stroke-width="2" />
+        <text x="355" y="332" text-anchor="middle" fill="var(--l-emerald)" font-size="13" font-weight="700">4. Böyük Britaniya (UK)</text>
+        <text x="355" y="352" text-anchor="middle" fill="var(--l-muted)" font-size="12">Brexit · Almaniyaya getmir!</text>
+        <line x1="470" y1="342" x2="520" y2="342" stroke="#1a6642" stroke-width="2" marker-end="url(#mR4Em)" />
+        <rect x="524" y="316" width="166" height="52" rx="10" fill="var(--l-mint)" stroke="#1a6642" />
+        <text x="607" y="338" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">{ukDryRule?.warehouseLabel}</text>
+        <text x="607" y="356" text-anchor="middle" fill="var(--l-ink)" font-size="12">{ukDryRule?.eta}</text>
+
+        <path d="M 355 378 L 355 416 L 520 416" fill="none" stroke="#b53424" stroke-width="2.2" stroke-dasharray="5,4" marker-end="url(#mR4Rd)" />
+        <rect x="16" y="394" width="674" height="52" rx="12" fill="var(--l-danger-soft)" stroke="#b53424" stroke-width="1.8" />
+        <text x="36" y="416" fill="var(--l-danger)" font-size="13" font-weight="700">✕ QIRMIZI QADAĞA: UK, Norveç və İsveçrə → Almaniya Anbarına GÖNDƏRİLMİR!</text>
+        <text x="36" y="436" fill="var(--l-ink)" font-size="12">Almaniya gömrüyü 19% ƏDV + €6–15 rüsum tutur (Norveç → Danimarkada da 25% vergi + 255 DKK haqq var)</text>
+
+        <rect x="720" y="16" width="444" height="226" rx="14" fill="var(--l-surface)" stroke="var(--l-border)" stroke-width="1.5" />
+        <text x="742" y="44" fill="var(--l-emerald)" font-size="13" font-weight="700">Çatdırılma Gün Zolaqları (Qrafik)</text>
+        <line x1="840" y1="204" x2="1136" y2="204" stroke="var(--l-border-strong)" />
+        <text x="840" y="224" fill="var(--l-dim)" font-size="12">0g</text>
+        <text x="935" y="224" fill="var(--l-dim)" font-size="12">10g</text>
+        <text x="1030" y="224" fill="var(--l-dim)" font-size="12">20g</text>
+        <text x="1125" y="224" fill="var(--l-dim)" font-size="12">30g</text>
+
+        <text x="742" y="76" fill="var(--l-emerald)" font-size="12" font-weight="700">Bakı Stoku</text>
+        <rect x="849" y="64" width="16" height="14" rx="4" fill="#248255" />
+        <text x="873" y="76" fill="var(--l-ink)" font-size="12">{bakuRule?.eta}</text>
+
+        <text x="742" y="108" fill="var(--l-ink)" font-size="12" font-weight="600">Avropa Quru</text>
+        <rect x="888" y="96" width="48" height="14" rx="4" fill="#b5862e" />
+        <text x="944" y="108" fill="var(--l-ink)" font-size="12">{euDryRule?.eta}</text>
+
+        <text x="742" y="140" fill="var(--l-ink)" font-size="12" font-weight="600">UK Quru</text>
+        <rect x="907" y="128" width="29" height="14" rx="4" fill="#1a6642" />
+        <text x="944" y="140" fill="var(--l-ink)" font-size="12">{ukDryRule?.eta}</text>
+
+        <text x="742" y="172" fill="var(--l-warn)" font-size="12" font-weight="600">Maye (DE/UK)</text>
+        <rect x="983" y="160" width="142" height="14" rx="4" fill="#a4640f" />
+        <text x="983" y="192" fill="var(--l-warn)" font-size="12" font-weight="600">15–30 gün (aylıq reys)</text>
+
+        <rect x="720" y="258" width="444" height="188" rx="14" fill="var(--l-surface)" stroke="var(--l-border)" stroke-width="1.5" />
+        <text x="742" y="286" fill="var(--l-emerald)" font-size="13" font-weight="700">Karqo Çəki Tarifi &amp; 250q Boş Yer İpucu</text>
+
+        <rect x="742" y="360" width="84" height="34" rx="6" fill="var(--l-mint)" stroke="#248255" />
+        <text x="784" y="346" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">{bp.weightTiers.upTo250}</text>
+        <text x="784" y="381" text-anchor="middle" fill="var(--l-ink)" font-size="12">≤250 q</text>
+
+        <rect x="838" y="342" width="92" height="52" rx="6" fill="var(--l-gold-soft)" stroke="#b5862e" />
+        <text x="884" y="330" text-anchor="middle" fill="var(--l-gold)" font-size="12" font-weight="700">{bp.weightTiers.upTo500}</text>
+        <text x="884" y="372" text-anchor="middle" fill="var(--l-ink)" font-size="12">251–500q</text>
+
+        <rect x="942" y="320" width="96" height="74" rx="6" fill="var(--l-surface-2)" stroke="#1a6642" />
+        <text x="990" y="309" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">{bp.weightTiers.upTo1000}</text>
+        <text x="990" y="362" text-anchor="middle" fill="var(--l-ink)" font-size="12">≤1000 q</text>
+
+        <rect x="1050" y="302" width="94" height="92" rx="6" fill="#0e4229" />
+        <text x="1097" y="336" text-anchor="middle" fill="#f2d28c" font-size="12" font-weight="700">+6–9 ₼</text>
+        <text x="1097" y="358" text-anchor="middle" fill="#ffffff" font-size="12">Hər +500q</text>
+
+        <text x="742" y="426" fill="var(--l-emerald-mid)" font-size="12" font-weight="600">✦ Bağlama &lt;250q olduqda eyni {bp.weightTiers.upTo250} tariflə əlavə məhsul təklif olunur</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- SLIDE 05: EUROPEAN PARTNER WORKFLOW                       -->
+  <!-- ========================================================= -->
+  <section class="bl-slide" data-slide="4" data-title="05 · Avropadakı Tanışım (Danimarka) Neynəyəcək?">
+    <div class="bl-slide__head">
+      <div>
+        <div class="bl-eyebrow">SLAYD 05 · AVROPA PARTNYORUNUN İŞ SXEMASI</div>
+        <h2 class="bl-heading">Avropadakı Tanışım (Danimarka) Addım-Addım Neynəyəcək?</h2>
+      </div>
+      <span class="bl-badge bl-badge--gold">Bakı Maliyyəsi Gizlidir · Yalnız Alış &amp; Göndəriş</span>
+    </div>
+
+    <div class="bl-canvas-wrap">
+      <svg viewBox="0 0 1180 465" class="bl-svg" role="img" aria-label="Danimarkadakı partnyorun iş axını sxeması">
+        <defs>
+          <marker id="mP5Em" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#1a6642" /></marker>
+          <marker id="mP5Go" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b5862e" /></marker>
+        </defs>
+
+        <rect x="16" y="160" width="186" height="122" rx="14" fill="#0e4229" stroke="#cf9e42" stroke-width="2" />
+        <text x="109" y="190" text-anchor="middle" fill="#f2d28c" font-size="12" font-weight="700">1. PARTNYOR PANELİ</text>
+        <text x="109" y="216" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">Alış Siyahısını Görür</text>
+        <text x="109" y="238" text-anchor="middle" fill="#d6f0e1" font-size="12">Məhsul, say, çalar, həcm</text>
+        <text x="109" y="262" text-anchor="middle" fill="#f2d28c" font-size="12">Marja / müştəri PII gizlidir</text>
+
+        <line x1="202" y1="221" x2="240" y2="221" stroke="#1a6642" stroke-width="2.2" marker-end="url(#mP5Em)" />
+
+        <polygon points="316,154 392,221 316,288 240,221" fill="var(--l-gold-soft)" stroke="#b5862e" stroke-width="2.2" />
+        <text x="316" y="216" text-anchor="middle" fill="var(--l-ink)" font-size="12" font-weight="700">Haradan</text>
+        <text x="316" y="234" text-anchor="middle" fill="var(--l-gold)" font-size="12" font-weight="700">Alınır?</text>
+
+        <path d="M 316 154 L 316 62 L 430 62" fill="none" stroke="#1a6642" stroke-width="2.2" marker-end="url(#mP5Em)" />
+        <rect x="434" y="18" width="268" height="88" rx="14" fill="var(--l-mint)" stroke="#1a6642" stroke-width="2" />
+        <text x="568" y="44" text-anchor="middle" fill="var(--l-emerald)" font-size="13" font-weight="700">A · Onlayn Aİ Mağazası (DE/FR/DK)</text>
+        <text x="568" y="66" text-anchor="middle" fill="var(--l-ink)" font-size="12">Mağaza birbaşa Almaniya karqo</text>
+        <text x="568" y="84" text-anchor="middle" fill="var(--l-emerald-mid)" font-size="12" font-weight="600">anbarına göndərir (tanış poçta getmir)</text>
+
+        <line x1="392" y1="221" x2="430" y2="221" stroke="#b5862e" stroke-width="2.2" marker-end="url(#mP5Go)" />
+        <rect x="434" y="172" width="268" height="98" rx="14" fill="var(--l-surface)" stroke="#b5862e" stroke-width="2" />
+        <text x="568" y="198" text-anchor="middle" fill="var(--l-gold)" font-size="13" font-weight="700">B · Danimarka Mağazası (Matas/Apotek)</text>
+        <text x="568" y="218" text-anchor="middle" fill="var(--l-ink)" font-size="12">Toplu alış dalğası yığılır → GLS /</text>
+        <text x="568" y="236" text-anchor="middle" fill="var(--l-ink)" font-size="12">Pakke.dk ilə DE anbarına (~125 DKK)</text>
+        <text x="568" y="256" text-anchor="middle" fill="var(--l-warn)" font-size="12" font-weight="600">1 kiçik qutu tək göndərilmir!</text>
+
+        <path d="M 316 288 L 316 346 L 430 346" fill="none" stroke="#1a6642" stroke-width="2.2" marker-end="url(#mP5Em)" />
+        <rect x="434" y="302" width="268" height="86" rx="14" fill="var(--l-surface)" stroke="#1a6642" stroke-width="2" />
+        <text x="568" y="328" text-anchor="middle" fill="var(--l-emerald)" font-size="13" font-weight="700">C · Böyük Britaniya (UK) Alışı</text>
+        <text x="568" y="350" text-anchor="middle" fill="var(--l-ink)" font-size="12">Royal Mail / DPD UK ilə birbaşa</text>
+        <text x="568" y="368" text-anchor="middle" fill="var(--l-emerald-mid)" font-size="12" font-weight="600">UK Karqo Anbarına (DE-yə yox!)</text>
+
+        <path d="M 702 62 L 736 62 L 736 221 L 764 221" fill="none" stroke="#1a6642" stroke-width="2.2" marker-end="url(#mP5Em)" />
+        <line x1="702" y1="221" x2="764" y2="221" stroke="#b5862e" stroke-width="2.2" marker-end="url(#mP5Go)" />
+        <path d="M 702 346 L 736 346 L 736 221" fill="none" stroke="#1a6642" stroke-width="2.2" />
+
+        <rect x="768" y="138" width="194" height="166" rx="14" fill="var(--l-surface)" stroke="#1a6642" stroke-width="2" />
+        <text x="865" y="164" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">2. ANBARA BÖLGÜ</text>
+        <rect x="782" y="178" width="166" height="32" rx="8" fill="var(--l-mint)" />
+        <text x="865" y="198" text-anchor="middle" fill="var(--l-ink)" font-size="12" font-weight="600">✓ Quru və maye ayrı qutu</text>
+        <rect x="782" y="218" width="166" height="32" rx="8" fill="var(--l-gold-soft)" />
+        <text x="865" y="238" text-anchor="middle" fill="var(--l-ink)" font-size="12" font-weight="600">✓ Şüşəyə bubble wrap</text>
+        <rect x="782" y="258" width="166" height="32" rx="8" fill="var(--l-surface-2)" stroke="var(--l-border)" />
+        <text x="865" y="278" text-anchor="middle" fill="var(--l-emerald-mid)" font-size="12" font-weight="600">✓ Səhv malda EU Return</text>
+
+        <line x1="962" y1="221" x2="994" y2="221" stroke="#b5862e" stroke-width="2.2" marker-end="url(#mP5Go)" />
+
+        <rect x="998" y="138" width="166" height="166" rx="14" fill="#0e4229" stroke="#cf9e42" stroke-width="2" />
+        <text x="1081" y="166" text-anchor="middle" fill="#f2d28c" font-size="12" font-weight="700">3. SÜBUT &amp; DALĞA</text>
+        <text x="1081" y="194" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">Qəbz Yüklənir</text>
+        <text x="1081" y="216" text-anchor="middle" fill="#d6f0e1" font-size="12">Partiya kodu + Tracking</text>
+        <line x1="1014" y1="230" x2="1148" y2="230" stroke="rgba(255,255,255,0.2)" />
+        <text x="1081" y="252" text-anchor="middle" fill="#8ee5b8" font-size="12" font-weight="600">Müştəri /track-da</text>
+        <text x="1081" y="270" text-anchor="middle" fill="#ffffff" font-size="12">Orijinallıq Pasportu</text>
+        <text x="1081" y="288" text-anchor="middle" fill="#f2d28c" font-size="12">olaraq görür</text>
+
+        <rect x="16" y="410" width="1148" height="40" rx="10" fill="var(--l-mint)" stroke="var(--l-border)" />
+        <text x="36" y="435" fill="var(--l-emerald)" font-size="12" font-weight="700">TOPLU İDARƏ:</text>
+        <text x="148" y="435" fill="var(--l-ink)" font-size="12">{bp.settings.nextEuDispatchLabel}</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- SLIDE 06: CARGO OPERATIONS & 7 DATA FIELDS                -->
+  <!-- ========================================================= -->
+  <section class="bl-slide" data-slide="5" data-title="06 · Karqo & Karqoya Göndərilən 7 Məlumat">
+    <div class="bl-slide__head">
+      <div>
+        <div class="bl-eyebrow">SLAYD 06 · KARQO MƏLUMAT AXINI &amp; PARTNYOR MATRİSİ</div>
+        <h2 class="bl-heading">Almaniya/UK Karqosuna Hansı Məlumatlar Gedir və Karqo Neynir?</h2>
+      </div>
+      <span class="bl-badge">Fiziki Şəxs VÖEN Korporativ Müqaviləsi</span>
+    </div>
+
+    <div class="bl-canvas-wrap">
+      <svg viewBox="0 0 1180 465" class="bl-svg" role="img" aria-label="Karqoya göndərilən 7 məlumat və karqo partnyorları">
+        <defs>
+          <marker id="mC6Em" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#1a6642" /></marker>
+          <marker id="mC6Go" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b5862e" /></marker>
+        </defs>
+
+        <rect x="14" y="138" width="152" height="176" rx="14" fill="#0e4229" stroke="#cf9e42" stroke-width="2" />
+        <text x="90" y="180" text-anchor="middle" fill="#f2d28c" font-size="12" font-weight="700">İRZANO</text>
+        <text x="90" y="202" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">Sifariş</text>
+        <text x="90" y="220" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">Mərkəzi</text>
+        <line x1="30" y1="238" x2="150" y2="238" stroke="rgba(255,255,255,0.22)" />
+        <text x="90" y="262" text-anchor="middle" fill="#8ee5b8" font-size="12">7 Məlumat</text>
+        <text x="90" y="280" text-anchor="middle" fill="#d6f0e1" font-size="12">Paketi çıxarır</text>
+
+        <line x1="166" y1="226" x2="206" y2="48" stroke="#1a6642" stroke-width="1.5" marker-end="url(#mC6Em)" />
+        <line x1="166" y1="226" x2="206" y2="94" stroke="#b5862e" stroke-width="2.2" marker-end="url(#mC6Go)" />
+        <line x1="166" y1="226" x2="206" y2="140" stroke="#1a6642" stroke-width="1.5" marker-end="url(#mC6Em)" />
+        <line x1="166" y1="226" x2="206" y2="186" stroke="#1a6642" stroke-width="1.5" marker-end="url(#mC6Em)" />
+        <line x1="166" y1="226" x2="206" y2="232" stroke="#1a6642" stroke-width="1.5" marker-end="url(#mC6Em)" />
+        <line x1="166" y1="226" x2="206" y2="278" stroke="#1a6642" stroke-width="1.5" marker-end="url(#mC6Em)" />
+        <line x1="166" y1="226" x2="206" y2="324" stroke="#1a6642" stroke-width="1.5" marker-end="url(#mC6Em)" />
+
+        <rect x="210" y="30" width="234" height="36" rx="8" fill="var(--l-surface)" stroke="var(--l-border-strong)" />
+        <text x="224" y="53" fill="var(--l-ink)" font-size="12" font-weight="600">1. Ad &amp; Soyad (latın hərfləri ilə)</text>
+
+        <rect x="210" y="76" width="234" height="36" rx="8" fill="var(--l-gold-soft)" stroke="#b5862e" stroke-width="1.8" />
+        <text x="224" y="99" fill="var(--l-gold)" font-size="12" font-weight="700">2. 7 Simvollu FİN Kod (Gömrük Açarı)</text>
+
+        <rect x="210" y="122" width="234" height="36" rx="8" fill="var(--l-surface)" stroke="var(--l-border-strong)" />
+        <text x="224" y="145" fill="var(--l-ink)" font-size="12" font-weight="600">3. Mobil (+994) &amp; E-poçt ünvanı</text>
+
+        <rect x="210" y="168" width="234" height="36" rx="8" fill="var(--l-surface)" stroke="var(--l-border-strong)" />
+        <text x="224" y="191" fill="var(--l-ink)" font-size="12" font-weight="600">4. Seçilmiş Bakı Filialı / Kuryer</text>
+
+        <rect x="210" y="214" width="234" height="36" rx="8" fill="var(--l-surface)" stroke="var(--l-border-strong)" />
+        <text x="224" y="237" fill="var(--l-ink)" font-size="12" font-weight="600">5. Avropa Anbar Tracking Kodu</text>
+
+        <rect x="210" y="260" width="234" height="36" rx="8" fill="var(--l-surface)" stroke="var(--l-border-strong)" />
+        <text x="224" y="283" fill="var(--l-ink)" font-size="12" font-weight="600">6. Məhsul Adı, Sayı &amp; Quru/Maye</text>
+
+        <rect x="210" y="306" width="234" height="36" rx="8" fill="var(--l-surface)" stroke="var(--l-border-strong)" />
+        <text x="224" y="329" fill="var(--l-ink)" font-size="12" font-weight="600">7. İnvoys Dəyəri (USD / AZN)</text>
+
+        <path d="M 444 94 L 478 94 L 478 186 L 502 186" fill="none" stroke="#1a6642" stroke-width="2" marker-end="url(#mC6Em)" />
+        <path d="M 444 186 L 502 186" fill="none" stroke="#1a6642" stroke-width="2" marker-end="url(#mC6Em)" />
+        <path d="M 444 278 L 478 278 L 478 186" fill="none" stroke="#1a6642" stroke-width="2" />
+
+        <rect x="506" y="42" width="184" height="290" rx="14" fill="var(--l-mint)" stroke="#1a6642" stroke-width="2" />
+        <text x="598" y="68" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">ÖTÜRMƏ (3 PİLLƏ)</text>
+        <rect x="520" y="84" width="156" height="68" rx="10" fill="var(--l-surface)" stroke="#1a6642" />
+        <text x="598" y="106" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">Pillə 1 · API (İdeal)</text>
+        <text x="598" y="126" text-anchor="middle" fill="var(--l-muted)" font-size="12">Saytdan avtomatik</text>
+        <text x="598" y="142" text-anchor="middle" fill="var(--l-muted)" font-size="12">karqo sisteminə axır</text>
+
+        <rect x="520" y="164" width="156" height="76" rx="10" fill="#0e4229" stroke="#cf9e42" />
+        <text x="598" y="186" text-anchor="middle" fill="#f2d28c" font-size="12" font-weight="700">Pillə 2 · Excel / CSV</text>
+        <text x="598" y="206" text-anchor="middle" fill="#ffffff" font-size="12">Hazırda 1-klik ixrac</text>
+        <text x="598" y="224" text-anchor="middle" fill="#8ee5b8" font-size="12">Manifest faylı</text>
+
+        <rect x="520" y="252" width="156" height="64" rx="10" fill="var(--l-surface)" stroke="var(--l-border)" />
+        <text x="598" y="274" text-anchor="middle" fill="var(--l-ink)" font-size="12" font-weight="700">Pillə 3 · Müştəri ID</text>
+        <text x="598" y="294" text-anchor="middle" fill="var(--l-muted)" font-size="12">Müştəri ID-si ilə</text>
+
+        <line x1="690" y1="186" x2="722" y2="186" stroke="#b5862e" stroke-width="2.2" marker-end="url(#mC6Go)" />
+
+        <rect x="726" y="30" width="438" height="312" rx="14" fill="var(--l-surface)" stroke="var(--l-border-strong)" stroke-width="1.8" />
+        <text x="746" y="58" fill="var(--l-emerald)" font-size="13" font-weight="700">{bp.carriers.length} Təsdiqli Karqo Partnyorunun İmkan Qrafiki</text>
+
+        <text x="862" y="88" text-anchor="middle" fill="var(--l-dim)" font-size="12" font-weight="600">DE</text>
+        <text x="922" y="88" text-anchor="middle" fill="var(--l-dim)" font-size="12" font-weight="600">UK</text>
+        <text x="990" y="88" text-anchor="middle" fill="var(--l-dim)" font-size="12" font-weight="600">Maye</text>
+        <text x="1088" y="88" text-anchor="middle" fill="var(--l-dim)" font-size="12" font-weight="600">Xüsusiyyət</text>
+        <line x1="744" y1="98" x2="1146" y2="98" stroke="var(--l-border)" />
+
+        {bp.carriers.slice(0, 5).map((c, idx) => {
+          const y = 126 + idx * 44;
+          return (
+            <g>
+              <text x="746" y={y} fill="var(--l-ink)" font-size="12" font-weight="700">{c.displayName}</text>
+              <circle cx="862" cy={y - 4} r="7" fill={c.hasDe ? '#248255' : 'var(--l-surface-2)'} stroke={c.hasDe ? 'none' : 'var(--l-border-strong)'} />
+              <circle cx="922" cy={y - 4} r={c.hasUk ? '7' : '6'} fill={c.hasUk ? '#248255' : 'var(--l-surface-2)'} stroke={c.hasUk ? 'none' : 'var(--l-border-strong)'} />
+              <circle cx="990" cy={y - 4} r="7" fill={c.supportsLiquid ? '#b5862e' : 'var(--l-surface-2)'} />
+              <text x="1088" y={y} text-anchor="middle" fill="var(--l-muted)" font-size="12">{c.note}</text>
+            </g>
+          );
+        })}
+
+        <text x="746" y="332" fill="var(--l-danger)" font-size="12" font-weight="600">✕ Dynamex / Camex: Parfüm &amp; spirtli maye qadağan olduğu üçün seçilmədi</text>
+
+        <rect x="14" y="366" width="1150" height="84" rx="14" fill="var(--l-surface)" stroke="var(--l-border)" />
+        <text x="34" y="392" fill="var(--l-emerald)" font-size="12" font-weight="700">KARQO ŞİRKƏTİ ANBARDAN BAKIYA NƏ İŞ GÖRÜR?</text>
+
+        <rect x="34" y="404" width="248" height="34" rx="8" fill="var(--l-mint)" />
+        <text x="158" y="425" text-anchor="middle" fill="var(--l-ink)" font-size="12" font-weight="600">1. Anbarda qəbul + çəki ölçümü</text>
+        <line x1="282" y1="421" x2="314" y2="421" stroke="#1a6642" stroke-width="2" marker-end="url(#mC6Em)" />
+
+        <rect x="318" y="404" width="268" height="34" rx="8" fill="var(--l-gold-soft)" />
+        <text x="452" y="425" text-anchor="middle" fill="var(--l-ink)" font-size="12" font-weight="600">2. Quru &amp; maye ayrı reyslə uçuş</text>
+        <line x1="586" y1="421" x2="618" y2="421" stroke="#1a6642" stroke-width="2" marker-end="url(#mC6Em)" />
+
+        <rect x="622" y="404" width="248" height="34" rx="8" fill="var(--l-mint)" />
+        <text x="746" y="425" text-anchor="middle" fill="var(--l-ink)" font-size="12" font-weight="600">3. FİN ilə gömrüyə bəyan ötürmə</text>
+        <line x1="870" y1="421" x2="902" y2="421" stroke="#1a6642" stroke-width="2" marker-end="url(#mC6Em)" />
+
+        <rect x="906" y="404" width="238" height="34" rx="8" fill="#0e4229" />
+        <text x="1025" y="425" text-anchor="middle" fill="#f2d28c" font-size="12" font-weight="700">4. Bakıda çəki haqqı + təhvil</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- SLIDE 07: SMART CUSTOMS & LIMIT FLOWCHART                 -->
+  <!-- ========================================================= -->
+  <section class="bl-slide" data-slide="6" data-title={`07 · Gömrük (Smart Customs) & $${bp.settings.customsFreeLimitUsd} Limiti`}>
+    <div class="bl-slide__head">
+      <div>
+        <div class="bl-eyebrow">SLAYD 07 · GÖMRÜK &amp; SMART CUSTOMS SXEMASI</div>
+        <h2 class="bl-heading">Gömrüyə Nə Göndərilir və Aylıq ${bp.settings.customsFreeLimitUsd} Limiti Necə İşləyir?</h2>
+      </div>
+      <span class="bl-badge bl-badge--gold">Müştərinin Öz FİN Kodu ilə Şəxsi Bəyanat</span>
+    </div>
+
+    <div class="bl-canvas-wrap">
+      <svg viewBox="0 0 1180 460" class="bl-svg" role="img" aria-label="Smart Customs bəyanetmə sxeması">
+        <defs>
+          <marker id="mG7Em" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#1a6642" /></marker>
+          <marker id="mG7Go" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b5862e" /></marker>
+          <marker id="mG7Rd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b53424" /></marker>
+        </defs>
+
+        <rect x="18" y="34" width="212" height="86" rx="14" fill="var(--l-surface)" stroke="#1a6642" stroke-width="2" />
+        <text x="124" y="62" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">1. KARQO ANBARI</text>
+        <text x="124" y="84" text-anchor="middle" fill="var(--l-ink)" font-size="13" font-weight="700">FİN + İnvoys + Tracking</text>
+        <text x="124" y="104" text-anchor="middle" fill="var(--l-muted)" font-size="12">Gömrük sisteminə ötürülür</text>
+
+        <line x1="230" y1="77" x2="274" y2="77" stroke="#1a6642" stroke-width="2.2" marker-end="url(#mG7Em)" />
+
+        <rect x="278" y="34" width="248" height="86" rx="14" fill="var(--l-mint)" stroke="#1a6642" stroke-width="2" />
+        <text x="402" y="62" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">2. MÜŞTƏRİ TƏSDİQİ</text>
+        <text x="402" y="84" text-anchor="middle" fill="var(--l-ink)" font-size="13" font-weight="700">Smart Customs Tətbiqi</text>
+        <text x="402" y="104" text-anchor="middle" fill="var(--l-emerald-mid)" font-size="12" font-weight="600">SİMA / ASAN İmza / myGov (10 san)</text>
+
+        <line x1="526" y1="77" x2="574" y2="77" stroke="#b5862e" stroke-width="2.2" marker-end="url(#mG7Go)" />
+
+        <polygon points="656,12 738,77 656,142 574,77" fill="var(--l-gold-soft)" stroke="#b5862e" stroke-width="2.2" />
+        <text x="656" y="72" text-anchor="middle" fill="var(--l-ink)" font-size="12" font-weight="700">Aylıq Cəm</text>
+        <text x="656" y="90" text-anchor="middle" fill="var(--l-gold)" font-size="12" font-weight="700">≤ ${bp.settings.customsFreeLimitUsd} USD?</text>
+
+        <line x1="738" y1="77" x2="808" y2="77" stroke="#248255" stroke-width="2.4" marker-end="url(#mG7Em)" />
+        <rect x="742" y="45" width="60" height="22" rx="10" fill="var(--l-mint)" stroke="#248255" />
+        <text x="772" y="60" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">BƏLİ</text>
+
+        <rect x="812" y="34" width="350" height="86" rx="14" fill="#0e4229" stroke="#cf9e42" stroke-width="2" />
+        <text x="987" y="64" text-anchor="middle" fill="#8ee5b8" font-size="14" font-weight="700">0 ₼ GÖMRÜK RÜSUMU</text>
+        <text x="987" y="88" text-anchor="middle" fill="#ffffff" font-size="12">Bağlama birbaşa Bakı filialına buraxılır</text>
+        <text x="987" y="106" text-anchor="middle" fill="#f2d28c" font-size="12">Müştəri yalnız karqo çəki haqqını ödəyir</text>
+
+        <path d="M 656 142 L 656 198 L 808 198" fill="none" stroke="#b53424" stroke-width="2.2" marker-end="url(#mG7Rd)" />
+        <rect x="598" y="160" width="116" height="22" rx="10" fill="var(--l-danger-soft)" stroke="#b53424" />
+        <text x="656" y="175" text-anchor="middle" fill="var(--l-danger)" font-size="12" font-weight="700">XEYR (&gt;${bp.settings.customsFreeLimitUsd})</text>
+
+        <rect x="812" y="156" width="350" height="82" rx="14" fill="var(--l-danger-soft)" stroke="#b53424" stroke-width="1.8" />
+        <text x="987" y="182" text-anchor="middle" fill="var(--l-danger)" font-size="13" font-weight="700">Yalnız Artıq Qalan Hissəyə ~{bp.settings.customsDutyPct}% Rüsum</text>
+        <text x="987" y="204" text-anchor="middle" fill="var(--l-ink)" font-size="12">Yalnız ${bp.settings.customsFreeLimitUsd} USD-dən yuxarı fərqə hesablanır</text>
+        <text x="987" y="224" text-anchor="middle" fill="var(--l-muted)" font-size="12">Sayt əvvəlcədən xəbərdar edir &amp; bölmə təklif edir</text>
+
+        <rect x="18" y="156" width="560" height="200" rx="14" fill="var(--l-surface)" stroke="var(--l-border-strong)" stroke-width="1.8" />
+        <text x="40" y="186" fill="var(--l-emerald)" font-size="13" font-weight="700">${bp.settings.customsFreeLimitUsd} USD Limitinə Nə Daxildir / Nə Daxil Deyil?</text>
+
+        <rect x="40" y="204" width="340" height="44" rx="8" fill="#0e4229" />
+        <text x="210" y="231" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700">Avropa / UK Məhsul Qiyməti</text>
+        <text x="394" y="231" fill="var(--l-ink)" font-size="16" font-weight="700">+</text>
+        <rect x="414" y="204" width="142" height="44" rx="8" fill="#b5862e" />
+        <text x="485" y="231" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700">Karqo Haqqı</text>
+        <text x="40" y="268" fill="var(--l-gold)" font-size="12" font-weight="700">▲ İkisi birlikdə aylıq ${bp.settings.customsFreeLimitUsd} USD (~{bp.settings.customsLimitAzn} ₼) limitə sayılır</text>
+
+        <rect x="40" y="288" width="516" height="46" rx="8" fill="var(--l-mint)" stroke="#248255" stroke-width="1.5" />
+        <text x="298" y="316" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">✓ BAKI STOKU: Yerli anbardan verildiyi üçün ${bp.settings.customsFreeLimitUsd}$ limitinə DAXİL DEYİL</text>
+
+        <rect x="18" y="376" width="368" height="68" rx="12" fill="var(--l-gold-soft)" stroke="#b5862e" />
+        <text x="36" y="402" fill="var(--l-gold)" font-size="12" font-weight="700">SAY MƏHDUDİYYƏTİ (Şəxsi İstifadə)</text>
+        <text x="36" y="424" fill="var(--l-ink)" font-size="12">Eyni məhsuldan max 2–5 ədəd (Colibri: max 2)</text>
+
+        <rect x="406" y="376" width="368" height="68" rx="12" fill="var(--l-mint)" stroke="#1a6642" />
+        <text x="424" y="402" fill="var(--l-emerald)" font-size="12" font-weight="700">FİN GECİKDİRMƏ İMKANI</text>
+        <text x="424" y="424" fill="var(--l-ink)" font-size="12">Sifarişdə FİN yoxdursa, təsdiq zəngində yazılır</text>
+
+        <rect x="794" y="376" width="368" height="68" rx="12" fill="var(--l-danger-soft)" stroke="#b53424" />
+        <text x="812" y="402" fill="var(--l-danger)" font-size="12" font-weight="700">QADAĞAN YÜKLƏR</text>
+        <text x="812" y="424" fill="var(--l-ink)" font-size="12">Reseptli dərman, sibutramin, tez xarab olan qida</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- SLIDE 08: LIVE ANIMATED SVG SIMULATOR                     -->
+  <!-- ========================================================= -->
+  <section class="bl-slide" data-slide="7" data-title="08 · Canlı Axın & Gömrük Simulyatoru">
+    <div class="bl-slide__head">
+      <div>
+        <div class="bl-eyebrow">SLAYD 08 · CANLI OX İŞARƏLİ MARŞRUT SİMULYATORU</div>
+        <h2 class="bl-heading">Məhsulları Seçin — Bağlamaların Necə Bölündüyünü Canlı Görün</h2>
+      </div>
+      <div class="bl-controls">
+        <button type="button" id="bl-sim-normal" class="bl-btn">Qarışıq Səbət</button>
+        <button type="button" id="bl-sim-over" class="bl-btn bl-btn--danger">Limit Aşımı (&gt;${bp.settings.customsFreeLimitUsd})</button>
+        <button type="button" id="bl-sim-autofit" class="bl-btn bl-btn--primary">${bp.settings.customsFreeLimitUsd}$ Daxilində Avto-Seç</button>
+      </div>
+    </div>
+
+    <div class="bl-sim-grid">
+      <div style="display:grid;gap:10px">
+        <div class="bl-eyebrow">Canlı Kataloq Nümunələrini Seçin</div>
+        <div id="bl-sim-list" class="bl-sim-list"></div>
+        <div id="bl-sim-tip" class="bl-sim-tip" hidden></div>
+      </div>
+
+      <div class="bl-canvas-wrap">
+        <svg viewBox="0 0 820 410" class="bl-svg bl-svg--compact" role="img" aria-label="Canlı bağlama bölgüsü diaqramı">
+          <defs>
+            <marker id="mSimEm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#1a6642" /></marker>
+            <marker id="mSimGo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b5862e" /></marker>
+          </defs>
+
+          <rect x="14" y="136" width="160" height="128" rx="14" fill="#0e4229" stroke="#cf9e42" stroke-width="2" />
+          <text x="94" y="168" text-anchor="middle" fill="#f2d28c" font-size="12" font-weight="700">CANLI SƏBƏT</text>
+          <text id="bl-sim-total" x="94" y="200" text-anchor="middle" fill="#ffffff" font-size="22" font-weight="700">0 ₼</text>
+          <text id="bl-sim-parcels" x="94" y="226" text-anchor="middle" fill="#8ee5b8" font-size="12" font-weight="600">0 bağlama</text>
+          <text id="bl-sim-fin" x="94" y="248" text-anchor="middle" fill="#d6f0e1" font-size="12">FİN: Xeyr</text>
+
+          <path id="bl-edge-baku" d="M 174 172 C 215 172, 215 52, 260 52" fill="none" stroke="#1a6642" stroke-width="2.4" marker-end="url(#mSimEm)" />
+          <path id="bl-edge-eudry" d="M 174 192 C 215 192, 215 144, 260 144" fill="none" stroke="#b5862e" stroke-width="2.4" marker-end="url(#mSimGo)" />
+          <path id="bl-edge-euliq" d="M 174 212 C 215 212, 215 236, 260 236" fill="none" stroke="#b5862e" stroke-width="2.4" marker-end="url(#mSimGo)" />
+          <path id="bl-edge-ukdry" d="M 174 232 C 215 232, 215 328, 260 328" fill="none" stroke="#1a6642" stroke-width="2.4" marker-end="url(#mSimEm)" />
+
+          <g id="bl-node-baku">
+            <rect x="264" y="16" width="276" height="72" rx="12" fill="var(--l-mint)" stroke="#248255" stroke-width="2" />
+            <text x="282" y="42" fill="var(--l-emerald)" font-size="13" font-weight="700">1. Bakı Anbarı (1–2 gün)</text>
+            <text id="bl-txt-baku-items" x="282" y="62" fill="var(--l-ink)" font-size="12">Boş</text>
+            <text id="bl-txt-baku-fee" x="524" y="42" text-anchor="end" fill="var(--l-emerald)" font-size="12" font-weight="700">$0 Gömrük</text>
+          </g>
+
+          <g id="bl-node-eudry">
+            <rect x="264" y="108" width="276" height="72" rx="12" fill="var(--l-surface)" stroke="#b5862e" stroke-width="2" />
+            <text x="282" y="134" fill="var(--l-gold)" font-size="13" font-weight="700">2. Almaniya Quru (5–10 gün)</text>
+            <text id="bl-txt-eudry-items" x="282" y="154" fill="var(--l-ink)" font-size="12">Boş</text>
+            <text id="bl-txt-eudry-fee" x="524" y="134" text-anchor="end" fill="var(--l-gold)" font-size="12" font-weight="700">0 ₼</text>
+          </g>
+
+          <g id="bl-node-euliq">
+            <rect x="264" y="200" width="276" height="72" rx="12" fill="var(--l-warn-soft)" stroke="#a4640f" stroke-width="2" />
+            <text x="282" y="226" fill="var(--l-warn)" font-size="13" font-weight="700">3. Almaniya Maye (15–30 gün)</text>
+            <text id="bl-txt-euliq-items" x="282" y="246" fill="var(--l-ink)" font-size="12">Boş</text>
+            <text id="bl-txt-euliq-fee" x="524" y="226" text-anchor="end" fill="var(--l-warn)" font-size="12" font-weight="700">0 ₼</text>
+          </g>
+
+          <g id="bl-node-ukdry">
+            <rect x="264" y="292" width="276" height="72" rx="12" fill="var(--l-surface)" stroke="#1a6642" stroke-width="2" />
+            <text x="282" y="318" fill="var(--l-emerald)" font-size="13" font-weight="700">4. İngiltərə UK (7–10 gün)</text>
+            <text id="bl-txt-ukdry-items" x="282" y="338" fill="var(--l-ink)" font-size="12">Boş</text>
+            <text id="bl-txt-ukdry-fee" x="524" y="318" text-anchor="end" fill="var(--l-emerald)" font-size="12" font-weight="700">0 ₼</text>
+          </g>
+
+          <path id="bl-out-baku" d="M 540 52 L 574 52 L 574 118 L 604 118" fill="none" stroke="#248255" stroke-width="1.8" stroke-dasharray="4,3" marker-end="url(#mSimEm)" />
+          <path id="bl-out-eudry" d="M 540 144 L 574 144 L 574 176 L 604 176" fill="none" stroke="#b5862e" stroke-width="2.2" marker-end="url(#mSimGo)" />
+          <path id="bl-out-euliq" d="M 540 236 L 574 236 L 574 196 L 604 196" fill="none" stroke="#b5862e" stroke-width="2.2" marker-end="url(#mSimGo)" />
+          <path id="bl-out-ukdry" d="M 540 328 L 574 328 L 574 216 L 604 216" fill="none" stroke="#1a6642" stroke-width="2.2" marker-end="url(#mSimEm)" />
+
+          <rect x="608" y="68" width="198" height="248" rx="14" fill="var(--l-surface)" stroke="var(--l-border-strong)" stroke-width="2" />
+          <text x="707" y="96" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">SMART CUSTOMS (${bp.settings.customsFreeLimitUsd})</text>
+
+          <path d="M 642 182 A 65 65 0 0 1 772 182" fill="none" stroke="var(--l-mint)" stroke-width="14" stroke-linecap="round" />
+          <path id="bl-gauge-arc" d="M 642 182 A 65 65 0 0 1 772 182" fill="none" stroke="#1a6642" stroke-width="14" stroke-linecap="round" stroke-dasharray="204.2" stroke-dashoffset="204.2" />
+          <text id="bl-sim-usd" x="707" y="176" text-anchor="middle" fill="var(--l-ink)" font-size="18" font-weight="700">$0.00</text>
+          <text x="707" y="196" text-anchor="middle" fill="var(--l-dim)" font-size="12">/ ${bp.settings.customsFreeLimitUsd} limit</text>
+
+          <rect id="bl-sim-status-pill" x="624" y="214" width="166" height="28" rx="14" fill="var(--l-mint)" />
+          <text id="bl-sim-status-txt" x="707" y="232" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">Güzəşt daxilində</text>
+
+          <line x1="624" y1="254" x2="790" y2="254" stroke="var(--l-border)" />
+          <text x="626" y="276" fill="var(--l-muted)" font-size="12">Bakı (azad):</text>
+          <text id="bl-sim-baku" x="788" y="276" text-anchor="end" fill="var(--l-emerald)" font-size="12" font-weight="700">0 ₼</text>
+          <text x="626" y="298" fill="var(--l-muted)" font-size="12">Rüsum ({bp.settings.customsDutyPct}%):</text>
+          <text id="bl-sim-duty" x="788" y="298" text-anchor="end" fill="var(--l-ink)" font-size="12" font-weight="700">0 ₼</text>
+
+          <text x="410" y="394" text-anchor="middle" fill="var(--l-muted)" font-size="12">Canlı kurs: {bp.settings.usdAzn} ₼/$ · Bakı məhsulları gömrük limitini doldurmur</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- SLIDE 09: MONEY FLOW & 8-STEP TRACKING CHAIN              -->
+  <!-- ========================================================= -->
+  <section class="bl-slide" data-slide="8" data-title="09 · Kim Nəyi Ödəyir & 8-Addımlı İzləmə">
+    <div class="bl-slide__head">
+      <div>
+        <div class="bl-eyebrow">SLAYD 09 · PUL AXINI &amp; MÜŞTƏRİ İZLƏMƏ SXEMASI</div>
+        <h2 class="bl-heading">Kim Nəyi Ödəyir və Müştəri Bağlamasını Necə İzləyir?</h2>
+      </div>
+      <span class="bl-badge">IRZ-XXXXXX + Telefonun Son 4 Rəqəmi</span>
+    </div>
+
+    <div class="bl-canvas-wrap">
+      <svg viewBox="0 0 1180 218" class="bl-svg" role="img" aria-label="Müştəri ödəniş kanalları sxeması">
+        <defs>
+          <marker id="mM9Em" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#1a6642" /></marker>
+          <marker id="mM9Go" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b5862e" /></marker>
+        </defs>
+
+        <rect x="18" y="64" width="166" height="90" rx="14" fill="#0e4229" stroke="#cf9e42" stroke-width="2" />
+        <text x="101" y="96" text-anchor="middle" fill="#f2d28c" font-size="12" font-weight="700">MÜŞTƏRİ</text>
+        <text x="101" y="118" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">3 Ayrı Ödəniş</text>
+        <text x="101" y="138" text-anchor="middle" fill="#d6f0e1" font-size="12">Tam Şəffaflıq</text>
+
+        <path d="M 184 86 L 374 42" fill="none" stroke="#1a6642" stroke-width="2.4" marker-end="url(#mM9Em)" />
+        <rect x="216" y="34" width="142" height="24" rx="10" fill="var(--l-mint)" stroke="#1a6642" />
+        <text x="287" y="50" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="700">1. Məhsul Qiyməti</text>
+
+        <line x1="184" y1="109" x2="374" y2="109" stroke="#b5862e" stroke-width="2.4" marker-end="url(#mM9Go)" />
+        <rect x="216" y="96" width="142" height="24" rx="10" fill="var(--l-gold-soft)" stroke="#b5862e" />
+        <text x="287" y="112" text-anchor="middle" fill="var(--l-gold)" font-size="12" font-weight="700">2. Karqo Haqqı</text>
+
+        <path d="M 184 132 L 374 174" fill="none" stroke="#1a6642" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#mM9Em)" />
+        <rect x="216" y="156" width="142" height="24" rx="10" fill="var(--l-surface)" stroke="var(--l-border-strong)" />
+        <text x="287" y="172" text-anchor="middle" fill="var(--l-muted)" font-size="12" font-weight="600">3. Rüsum (&gt;${bp.settings.customsFreeLimitUsd})</text>
+
+        <rect x="378" y="14" width="380" height="54" rx="12" fill="var(--l-mint)" stroke="#1a6642" stroke-width="1.8" />
+        <text x="396" y="38" fill="var(--l-emerald)" font-size="13" font-weight="700">İrzano Hesabı</text>
+        <text x="396" y="56" fill="var(--l-ink)" font-size="12">{bp.settings.paymentPhaseText}</text>
+        <line x1="758" y1="41" x2="808" y2="41" stroke="#1a6642" stroke-width="2" marker-end="url(#mM9Em)" />
+        <rect x="812" y="14" width="348" height="54" rx="12" fill="var(--l-surface)" stroke="var(--l-border)" />
+        <text x="986" y="38" text-anchor="middle" fill="var(--l-ink)" font-size="12" font-weight="700">Avropadan Məhsul Alınır &amp; Stok Rezerv Olur</text>
+        <text x="986" y="56" text-anchor="middle" fill="var(--l-muted)" font-size="12">Bakı stoku eyni anda azalır (oversell = 0)</text>
+
+        <rect x="378" y="82" width="380" height="54" rx="12" fill="var(--l-gold-soft)" stroke="#b5862e" stroke-width="1.8" />
+        <text x="396" y="106" fill="var(--l-gold)" font-size="13" font-weight="700">Karqo Şirkəti (Filialda Təhvil Zamanı)</text>
+        <text x="396" y="124" fill="var(--l-ink)" font-size="12">Müştəri çəkiyə görə ödəyir · İrzano-da çəki riski 0!</text>
+        <line x1="758" y1="109" x2="808" y2="109" stroke="#b5862e" stroke-width="2" marker-end="url(#mM9Go)" />
+        <rect x="812" y="82" width="348" height="54" rx="12" fill="var(--l-surface)" stroke="var(--l-border)" />
+        <text x="986" y="106" text-anchor="middle" fill="var(--l-ink)" font-size="12" font-weight="700">Şüşə &amp; Qutu Yerində Yoxlanıb Təhvil Alınır</text>
+        <text x="986" y="124" text-anchor="middle" fill="var(--l-muted)" font-size="12">Bakı stoku məhsulunda karqo haqqı 0 ₼</text>
+
+        <rect x="378" y="150" width="782" height="52" rx="12" fill="var(--l-surface)" stroke="var(--l-border)" />
+        <text x="396" y="180" fill="var(--l-emerald)" font-size="12" font-weight="700">Dövlət Gömrük / Smart Customs:</text>
+        <text x="616" y="180" fill="var(--l-ink)" font-size="12">Aylıq ${bp.settings.customsFreeLimitUsd}-ə qədər 0 ₼ · Limit aşıldıqda müştəri rəsmi tətbiqdə fərqi ödəyir</text>
+      </svg>
+    </div>
+
+    <div class="bl-canvas-wrap">
+      <svg viewBox="0 0 1180 120" class="bl-svg" role="img" aria-label="8 mərhələli izləmə zənciri">
+        <defs>
+          <marker id="mT9" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#1a6642" /></marker>
+        </defs>
+        <text x="16" y="22" fill="var(--l-emerald)" font-size="12" font-weight="700">MÜŞTƏRİ İZLƏMƏ ZƏNCİRİ ({bp.shipmentStages.length} mərhələ — klikləyin):</text>
+
+        {bp.shipmentStages.map((s, i) => {
+          const x = 16 + i * 146;
+          const isLast = i === bp.shipmentStages.length - 1;
+          const isFirst = i === 0;
+          return (
+            <g>
+              <g class="bl-click-node bl-st-node" data-st={i}>
+                <rect
+                  x={x}
+                  y="38"
+                  width="122"
+                  height="62"
+                  rx="10"
+                  fill={isLast ? '#0e4229' : isFirst ? 'var(--l-mint)' : 'var(--l-surface)'}
+                  stroke={isLast ? '#cf9e42' : '#1a6642'}
+                  stroke-width={isFirst || isLast ? '2' : '1.8'}
+                />
+                <text x={x + 61} y="64" text-anchor="middle" fill={isLast ? '#f2d28c' : 'var(--l-emerald)'} font-size="12" font-weight="700">
+                  {s.stepNo} · {s.shortLabel}
+                </text>
+                <text x={x + 61} y="84" text-anchor="middle" fill={isLast ? '#ffffff' : 'var(--l-muted)'} font-size="12">
+                  {s.subLabel}
+                </text>
+              </g>
+              {!isLast && <line x1={x + 122} y1="69" x2={x + 142} y2="69" stroke="#1a6642" stroke-width="2" marker-end="url(#mT9)" />}
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+
+    <div class="bl-inspector">
+      <div>
+        <strong id="bl-st-name" style="color:var(--l-emerald)"></strong>
+        <span id="bl-st-desc" style="margin-left:8px;color:var(--l-ink)"></span>
+      </div>
+      <span id="bl-st-notify" class="bl-badge"></span>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- SLIDE 10: PORTFOLIO CHARTS & LAUNCH TIMELINE              -->
+  <!-- ========================================================= -->
+  <section class="bl-slide" data-slide="9" data-title="10 · Məhsul Qrafikləri & Başlanğıc Planı">
+    <div class="bl-slide__head">
+      <div>
+        <div class="bl-eyebrow">SLAYD 10 · CANLI KATALOQ QRAFİKLƏRİ &amp; İCRA PLANI</div>
+        <h2 class="bl-heading">Hazır Kataloq Gücü və Tam Açılış Üçün 3 Ardıcıl Addım</h2>
+      </div>
+      <span class="bl-badge num">{bp.stats.totalProducts} Məhsul · {bp.stats.guidesCount} Bələdçi · {bp.stats.brandsCount} Brend</span>
+    </div>
+
+    <div class="bl-canvas-wrap">
+      <svg viewBox="0 0 1180 460" class="bl-svg" role="img" aria-label="Kataloq qrafikləri və başlanğıc yol xəritəsi">
+        <defs>
+          <marker id="mL10" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#b5862e" /></marker>
+        </defs>
+
+        <rect x="16" y="16" width="554" height="278" rx="14" fill="var(--l-surface)" stroke="var(--l-border-strong)" stroke-width="1.5" />
+        <text x="38" y="46" fill="var(--l-emerald)" font-size="13" font-weight="700">1. Kateqoriyalar üzrə Məhsul Payı ({bp.stats.totalProducts} Məhsul)</text>
+
+        {bp.categories.map((cat, idx) => {
+          const y = 76 + idx * 36;
+          return (
+            <g>
+              <text x="38" y={y} fill="var(--l-ink)" font-size="12" font-weight="600">{cat.label}</text>
+              <text x="548" y={y} text-anchor="end" fill="var(--l-emerald)" font-size="12" font-weight="700">{cat.count} ({cat.pct})</text>
+              <rect x="38" y={y + 7} width="510" height="9" rx="4.5" fill="var(--l-mint)" />
+              <rect x="38" y={y + 7} width={cat.barWidth} height="9" rx="4.5" fill={cat.color} />
+            </g>
+          );
+        })}
+
+        <rect x="594" y="16" width="570" height="278" rx="14" fill="var(--l-surface)" stroke="var(--l-border-strong)" stroke-width="1.5" />
+        <text x="616" y="46" fill="var(--l-emerald)" font-size="13" font-weight="700">2. Qiymət Şəffaflığı ({bp.stats.minPriceAzn}–{bp.stats.maxPriceAzn} ₼ · Median {bp.stats.medianPriceAzn} ₼)</text>
+
+        <circle cx="702" cy="158" r="64" fill="none" stroke="var(--l-mint)" stroke-width="20" />
+        <circle cx="702" cy="158" r="64" fill="none" stroke="#0e4229" stroke-width="20" stroke-dasharray={`${bp.stats.donutPricedDash} 402.1`} transform="rotate(-90 702 158)" />
+        <circle cx="702" cy="158" r="64" fill="none" stroke="#b5862e" stroke-width="20" stroke-dasharray={`${bp.stats.donutUnpricedDash} 402.1`} stroke-dashoffset={`-${bp.stats.donutPricedDash}`} transform="rotate(-90 702 158)" />
+        <text x="702" y="153" text-anchor="middle" fill="var(--l-ink)" font-size="20" font-weight="700">{bp.stats.pricedCount} / {bp.stats.unpricedCount}</text>
+        <text x="702" y="174" text-anchor="middle" fill="var(--l-muted)" font-size="12">Qiymət · Sorğu</text>
+
+        {bp.priceBrackets.map((b, idx) => {
+          const y = 76 + idx * 48;
+          const fill = b.tone === 'emerald' ? 'var(--l-mint)' : b.tone === 'gold' ? 'var(--l-gold-soft)' : 'var(--l-surface-2)';
+          const stroke = b.tone === 'gold' ? 'var(--l-gold-line)' : 'var(--l-border)';
+          return (
+            <g>
+              <rect x="810" y={y} width="330" height="38" rx="8" fill={fill} stroke={stroke} />
+              <text x="826" y={y + 24} fill="var(--l-ink)" font-size="12" font-weight="600">{b.label}</text>
+              <text x="1124" y={y + 24} text-anchor="end" fill={b.tone === 'gold' ? 'var(--l-gold)' : 'var(--l-emerald)'} font-size="13" font-weight="700">{b.count} məhsul</text>
+            </g>
+          );
+        })}
+
+        <text x="616" y="280" fill="var(--l-emerald-mid)" font-size="12" font-weight="600">✓ Qiymətli məhsulların {bp.stats.midRangePct}%-i 50–200 ₼ zolağındadır (${bp.settings.customsFreeLimitUsd} limitinə uyğun)</text>
+
+        <rect x="16" y="314" width="1148" height="130" rx="16" fill="var(--l-mint)" stroke="#1a6642" stroke-width="1.8" />
+        <text x="38" y="342" fill="var(--l-emerald)" font-size="12" font-weight="700">TAM CANLI AÇILIŞ ÜÇÜN NÖVBƏTİ 3 ARDICIL ADDIM:</text>
+
+        <rect x="38" y="356" width="330" height="72" rx="12" fill="var(--l-surface)" stroke="#0e4229" stroke-width="1.8" />
+        <text x="56" y="382" fill="var(--l-emerald)" font-size="13" font-weight="700">1. VÖEN &amp; Karqo Müqaviləsi</text>
+        <text x="56" y="404" fill="var(--l-muted)" font-size="12">Aser / Colibri müqaviləsi +</text>
+        <text x="56" y="420" fill="var(--l-muted)" font-size="12">Epoint / Payriff kart ödənişi</text>
+
+        <line x1="368" y1="392" x2="416" y2="392" stroke="#b5862e" stroke-width="2.6" marker-end="url(#mL10)" />
+
+        <rect x="422" y="356" width="330" height="72" rx="12" fill="var(--l-surface)" stroke="#b5862e" stroke-width="1.8" />
+        <text x="440" y="382" fill="var(--l-gold)" font-size="13" font-weight="700">2. {bp.stats.unpricedCount} Qiymət &amp; IG Reklamları</text>
+        <text x="440" y="404" fill="var(--l-muted)" font-size="12">Sorğulu {bp.stats.unpricedCount} məhsulun qiyməti +</text>
+        <text x="440" y="420" fill="var(--l-muted)" font-size="12">@irzano_beauty 7 günlük kampaniya</text>
+
+        <line x1="752" y1="392" x2="800" y2="392" stroke="#b5862e" stroke-width="2.6" marker-end="url(#mL10)" />
+
+        <rect x="806" y="356" width="336" height="72" rx="12" fill="#0e4229" stroke="#cf9e42" stroke-width="1.8" />
+        <text x="824" y="382" fill="#f2d28c" font-size="13" font-weight="700">3. Avtomatik WhatsApp Bildirişi</text>
+        <text x="824" y="404" fill="#ffffff" font-size="12">Hər status keçidində müştəriyə</text>
+        <text x="824" y="420" fill="#8ee5b8" font-size="12">avtomatik bildiriş göndərilməsi</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- FOOTER CONTROLS -->
+  <div class="bl-footer">
+    <div class="bl-footer__live">
+      <span>İdarəetmə: <strong>← / →</strong> Slayd · <strong>G</strong> İcmal · <strong>F</strong> Tam Ekran</span>
+      <span>·</span>
+      <span>Son oxunuş: <strong>{bp.generatedAtIso}</strong></span>
+    </div>
+    <div class="bl-controls">
+      <button id="bl-prev" type="button" class="bl-btn">← Əvvəlki</button>
+      <button id="bl-next" type="button" class="bl-btn bl-btn--primary">Növbəti →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { initBusinessLogicDeck } from '../../scripts/business-logic-deck';
+  initBusinessLogicDeck();
+</script>

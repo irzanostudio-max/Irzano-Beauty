@@ -5,6 +5,7 @@ import Base from '../../layouts/Base.astro';
 import { discovery } from '../../i18n/discovery';
 import { localePath, t } from '../../i18n/ui';
 import { categoryLabel, coverImage, guideTitle } from '../../lib/catalog';
+import { guideExcerpt } from '../../lib/guides';
 import { getLiveCatalog } from '../../lib/live-catalog';
 import { resolveLang } from '../../lib/routes';
 
@@ -42,24 +43,24 @@ const monthYear = (date: string) =>
 
   <section class="guides wrap" aria-label={s.guides.title}>
     <ul class="guides__list">
-      {guides.map((g) => {
+      {guides.map((g, i) => {
         const cover = coverImage(g);
-        const summary = g.summary[lang] || g.summary.az;
+        const summary = guideExcerpt(g, lang);
         const href = localePath(lang, `/guide/${g.slug}`);
         const dateTag = monthYear(g.postedAt);
         const catTag = categoryLabel(g.category, lang);
         return (
-          <li class="guide-row" data-reveal-group>
+          <li class="guide-row">
             <a class="guide-row__pic pic" href={href} tabindex="-1" aria-hidden="true">
-              {cover && <Img image={cover} alt="" sizes="(max-width: 760px) 60vw, 400px" />}
+              {cover && <Img image={cover} alt="" eager={i < 4} sizes="(max-width: 760px) 60vw, 400px" />}
             </a>
             <div class="guide-row__text">
               <div class="guide-row__meta">
                 <span>{catTag}</span>
                 {dateTag && <span class="num">· {dateTag}</span>}
               </div>
-              <h2 data-reveal><a href={href}>{guideTitle(g, lang)}</a></h2>
-              <p class="guide-row__summary" data-reveal style="--i:1">{summary}</p>
+              <h2><a href={href}>{guideTitle(g, lang)}</a></h2>
+              <p class="guide-row__summary">{summary}</p>
               <a class="text-link guide-row__read" href={href}>{d.editorial.guidesReadCta}</a>
             </div>
           </li>

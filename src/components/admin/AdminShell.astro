@@ -1,13 +1,33 @@
 ---
+import { canAccess } from '../../lib/auth';
 import type { AdminUser } from '../../lib/admin-auth';
 
 interface Props {
   user: AdminUser;
   back?: { href: string; label: string };
+  active?: string;
 }
 
-const { user, back } = Astro.props;
+const { user, back, active } = Astro.props;
 const roleLabel = user.role === 'owner' ? 'Sahib' : 'Partnyor';
+const currentPath = Astro.url.pathname.replace(/\/$/, '') || '/admin';
+
+const navItems = [
+  { key: 'dashboard', href: '/admin', label: 'İdarə paneli', always: true },
+  { key: 'business_logic', href: '/admin/business-logic', label: 'Biznes Planı & Sxema', badge: '10 Slayd' },
+  { key: 'products', href: '/admin/products', label: 'Məhsullar' },
+  { key: 'orders', href: '/admin/orders', label: 'Sifarişlər' },
+  { key: 'questions', href: '/admin/questions', label: 'Sual-Cavab' },
+  { key: 'reviews', href: '/admin/reviews', label: 'Rəylər' },
+  { key: 'analytics', href: '/admin/analytics', label: 'Analitika' },
+  { key: 'settings', href: '/admin/settings', label: 'Tənzimləmələr' },
+].filter((item) => item.always || canAccess(user.role, item.key));
+
+const isItemActive = (item: (typeof navItems)[number]) => {
+  if (active) return active === item.key;
+  if (item.href === '/admin') return currentPath === '/admin';
+  return currentPath === item.href || currentPath.startsWith(`${item.href}/`);
+};
 ---
 <div class="admin">
   <header class="admin__bar">
@@ -21,8 +41,24 @@ const roleLabel = user.role === 'owner' ? 'Sahib' : 'Partnyor';
       </form>
     </div>
   </header>
-  <main class="admin__main">
-    {back && <a class="admin__back" href={back.href}>← {back.label}</a>}
-    <slot />
-  </main>
+  <div class="admin__layout">
+    <aside class="admin__aside" aria-label="Admin bölmələri">
+      <nav class="admin__nav">
+        {navItems.map((item) => (
+          <a
+            class={`admin__navlink ${item.key === 'business_logic' ? 'admin__navlink--featured' : ''} ${isItemActive(item) ? 'is-active' : ''}`}
+            href={item.href}
+            aria-current={isItemActive(item) ? 'page' : undefined}
+          >
+            <span>{item.label}</span>
+            {item.badge && <span class="admin__navbadge">{item.badge}</span>}
+          </a>
+        ))}
+      </nav>
+    </aside>
+    <main class="admin__main">
+      {back && <a class="admin__back" href={back.href}>← {back.label}</a>}
+      <slot />
+    </main>
+  </div>
 </div>

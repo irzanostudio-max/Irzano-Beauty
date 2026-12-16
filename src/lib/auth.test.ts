@@ -58,17 +58,18 @@ describe('login lockout', () => {
 });
 
 describe('role access', () => {
-  test('the partner reaches sourcing work but not money or settings', () => {
+  test('the partner reaches sourcing work and business logic blueprint but not money or settings', () => {
     expect(canAccess('denmark_partner', 'products')).toBe(true);
     expect(canAccess('denmark_partner', 'orders')).toBe(true);
     expect(canAccess('denmark_partner', 'media')).toBe(true);
+    expect(canAccess('denmark_partner', 'business_logic')).toBe(true);
     expect(canAccess('denmark_partner', 'analytics')).toBe(false);
     expect(canAccess('denmark_partner', 'costs')).toBe(false);
     expect(canAccess('denmark_partner', 'settings')).toBe(false);
   });
 
   test('the owner reaches everything', () => {
-    for (const s of ['products', 'orders', 'analytics', 'costs', 'settings', 'users', 'export']) {
+    for (const s of ['products', 'orders', 'business_logic', 'analytics', 'costs', 'settings', 'users', 'export']) {
       expect(canAccess('owner', s)).toBe(true);
     }
   });

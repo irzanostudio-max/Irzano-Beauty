@@ -113,7 +113,7 @@ document.addEventListener('click', async event => {
   const copy = (event.target as Element).closest<HTMLButtonElement>('[data-copy-code]');
   if (copy?.dataset.copyCode) {
     const ok = await copyText(copy.dataset.copyCode);
-    if (ok) toast(copy.hasAttribute('data-tracking') ? feedback.tracking : feedback.copied, { type: 'success' });
+    if (ok) toast(copy.dataset.copiedMsg || (copy.hasAttribute('data-tracking') ? feedback.tracking : feedback.copied), { type: 'success' });
     else toast(feedback.copyFailed, { type: 'error' });
     return;
   }
