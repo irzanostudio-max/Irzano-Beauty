@@ -64,13 +64,15 @@ test('checkout and tracking fields render without creating an order', async () =
   assert.ok(track.includes('name="code"') && track.includes('name="phone4"'), 'tracking fields missing');
 });
 
-test('admin login is public but orders and the manifest require a session', async () => {
+test('admin login is public but orders, business-logic and manifest require a session', async () => {
   const login = await page('/admin/login');
   assert.ok(login.includes('action="/api/admin/auth"') && login.includes('type="password"'), 'login form missing');
   const orders = await get('/admin/orders', 302);
   assert.equal(new URL(orders.headers.get('location'), base).href, base.origin + '/admin/login');
+  const bp = await get('/admin/business-logic', 302);
+  assert.equal(new URL(bp.headers.get('location'), base).href, base.origin + '/admin/login');
   const manifest = await get('/api/admin/manifest', 401);
-  for (const res of [orders, manifest]) {
+  for (const res of [orders, bp, manifest]) {
     assert.match(res.headers.get('cache-control') ?? '', /no-store/i);
     assert.match(res.headers.get('x-robots-tag') ?? '', /noindex/i);
     await res.body?.cancel();
