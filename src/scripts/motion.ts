@@ -194,10 +194,79 @@ function heroReel(): (() => void) | null {
   };
 }
 
+/* ------------------------------------------------------------------ disclosures */
+
+/** Smooth content fade/slide fallback on <details> toggle when CSS interpolate-size is absent. */
+function disclosures(): void {
+  if (reduced) return;
+  const nativeSupported = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('interpolate-size', 'allow-keywords');
+  if (nativeSupported) return;
+  document.addEventListener(
+    'toggle',
+    (e) => {
+      const det = e.target;
+      if (!(det instanceof HTMLDetailsElement) || !det.open) return;
+      const children = [...det.children].filter((c): c is HTMLElement => c.tagName !== 'SUMMARY');
+      for (const node of children) {
+        node.animate(
+          [
+            { opacity: 0, transform: 'translateY(-4px)' },
+            { opacity: 1, transform: 'translateY(0)' },
+          ],
+          { duration: 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+        );
+      }
+    },
+    true,
+  );
+}
+
+/** Subtle luxury top progress hairline when navigating between SSR routes. */
+function navProgress(): void {
+  if (reduced) return;
+  let bar: HTMLElement | null = null;
+  document.addEventListener('click', (e) => {
+    const a = (e.target as HTMLElement)?.closest<HTMLAnchorElement>('a[href]');
+    if (!a || a.target === '_blank' || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const href = a.getAttribute('href') ?? '';
+    if (!href || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:') || href.startsWith('https://wa.me')) return;
+    try {
+      const u = new URL(href, window.location.origin);
+      if (u.origin !== window.location.origin || u.pathname === window.location.pathname) return;
+    } catch {
+      return;
+    }
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.setAttribute('aria-hidden', 'true');
+      Object.assign(bar.style, {
+        position: 'fixed',
+        top: '0',
+        left: '0',
+        height: '2px',
+        width: '72%',
+        zIndex: '999',
+        pointerEvents: 'none',
+        background: 'linear-gradient(90deg, var(--accent, #2b3821), var(--champagne, #c9a96e))',
+        transformOrigin: 'left center',
+        transform: 'scaleX(0.08)',
+        opacity: '1',
+        transition: 'transform 680ms cubic-bezier(0.16, 1, 0.3, 1)',
+      });
+      document.body.append(bar);
+    }
+    requestAnimationFrame(() => {
+      if (bar) bar.style.transform = 'scaleX(1)';
+    });
+  });
+}
+
 /* ------------------------------------------------------------------ start */
 
 function start(): void {
   headings();
+  disclosures();
+  navProgress();
   const sweep = revealOnEnter();
   // Tells the inline guard in Base.astro that reveals will run, so it keeps hidden content hidden.
   (window as Window & { __irzanoMotion?: boolean }).__irzanoMotion = true;

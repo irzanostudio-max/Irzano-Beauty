@@ -166,25 +166,63 @@ function fmtDate(ms: number): string {
   });
 }
 
-function parseAddress(json: string): { address?: string; customerNote?: string } {
+interface ParsedOrderAddress {
+  address?: string;
+  city?: string;
+  rayon?: string;
+  addressTitle?: string;
+  pickupPointId?: string;
+  pickupPointLabel?: string;
+  pickupCity?: string;
+  phoneVerified?: boolean;
+  promoCode?: string;
+  discountPct?: number;
+  discountAzn?: number;
+  shippingFeeAzn?: number;
+  customerNote?: string;
+}
+
+function parseAddress(json: string): ParsedOrderAddress {
   try {
-    return JSON.parse(json) as { address?: string; customerNote?: string };
+    return JSON.parse(json) as ParsedOrderAddress;
   } catch {
     return {};
   }
 }
 ---
 <AdminLayout title="Sifarişlər">
-  <AdminShell user={user} back={{ href: '/admin', label: 'İdarə paneli' }}>
-    <div class="phead">
-      <div>
-        <h1 class="admin__title">Sifarişlər və Karqo Növbəsi</h1>
-        <p class="admin__lead">Avropa/UK alış növbəsi, bağlama bölgüsü, karqo təyinatı və manifest ixracı.</p>
+  <AdminShell user={user} active="orders" back={{ href: '/admin', label: 'İdarə paneli' }}>
+    <section class="admin-mast">
+      <div class="admin-mast__inner">
+        <div class="admin-mast__copy">
+          <p class="admin-mast__eyebrow">{user.name.toUpperCase()} · LOGİSTİKA &amp; KARQO NÖVBƏSİ</p>
+          <h1 class="admin__title">Sifarişlər və Karqo Növbəsi</h1>
+          <p class="admin__lead">Avropa/UK alış növbəsi, bağlama bölgüsü, karqo təyinatı və manifest ixracı.</p>
+        </div>
+        <div class="admin-mast__actions">
+          <a class="atelier-btn atelier-btn--ivory" href="/api/admin/manifest" download>Cargo Manifest (CSV)</a>
+        </div>
       </div>
-      <div class="phead__actions">
-        <a class="btn" href="/api/admin/manifest" download>Cargo Manifest (CSV)</a>
+
+      <div class="admin-mast__ledger">
+        <div class="admin-mast__stat">
+          <span class="admin-mast__stat-lbl">Ümumi sifariş</span>
+          <strong class="admin-mast__stat-val num">{counts.all}</strong>
+        </div>
+        <div class="admin-mast__stat">
+          <span class="admin-mast__stat-lbl">Açıq / İcrada</span>
+          <strong class="admin-mast__stat-val num">{counts.open}</strong>
+        </div>
+        <div class="admin-mast__stat">
+          <span class="admin-mast__stat-lbl">Çatdırılıb</span>
+          <strong class="admin-mast__stat-val num">{counts.delivered}</strong>
+        </div>
+        <div class="admin-mast__stat">
+          <span class="admin-mast__stat-lbl">Qiymət sorğuları</span>
+          <strong class="admin-mast__stat-val num">{inquiryPage.total}</strong>
+        </div>
       </div>
-    </div>
+    </section>
 
     <div class="notice notice--rule">
       <strong>Gömrük və Anbar Qaydası:</strong> UK (<code>GB</code>) məhsullarını heç vaxt Almaniya anbarına göndərməyin — birbaşa UK anbarına yönləndirin (19% DE Zoll riski). Maye/ətir məhsulları ayrı bağlama kimi göndərilir.
@@ -280,13 +318,26 @@ function parseAddress(json: string): { address?: string; customerNote?: string }
                   <h2 class="order-card__code num">{order.code}</h2>
                   <p class="order-card__meta">
                     {fmtDate(order.createdAt)} · <strong>{order.customerName}</strong> · <span class="num">{order.phone}</span>
+                    {addr.phoneVerified && <> <span class="badge">✓ OTP</span></>}
                     {order.finCode && <> · FIN: <code class="num">{order.finCode}</code></>}
                   </p>
                   <p class="order-card__meta">
-                    Çatdırılma: <strong>{order.deliveryMethod === 'courier' ? 'Kuryer' : 'Bakı təhvil məntəqəsi'}</strong>
+                    Çatdırılma: <strong>
+                      {order.deliveryMethod === 'courier'
+                        ? `Kuryer${addr.addressTitle ? ` (${addr.addressTitle})` : ''}`
+                        : `Gəl-Al${addr.pickupCity ? ` · ${addr.pickupCity}` : ''}`}
+                    </strong>
+                    {order.deliveryMethod !== 'courier' && addr.pickupPointLabel && <> · {addr.pickupPointLabel}</>}
+                    {order.deliveryMethod === 'courier' && (addr.city || addr.rayon) && <> · {[addr.city, addr.rayon].filter(Boolean).join(', ')}</>}
                     {addr.address && <> — {addr.address}</>}
                     {order.contact && <> · Əlaqə: {order.contact}</>}
                   </p>
+                  {addr.promoCode && (
+                    <p class="order-card__meta">
+                      Promo: <code class="num">{addr.promoCode}</code>
+                      {isOwner && (addr.discountAzn ?? 0) > 0 && <> (−<span class="num">{addr.discountAzn} ₼</span>)</>}
+                    </p>
+                  )}
                   {addr.customerNote && <p class="order-card__note">Müştəri qeydi: {addr.customerNote}</p>}
                 </div>
 

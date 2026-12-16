@@ -69,8 +69,8 @@ async function seed(client) {
 
   // Admin accounts.
   const accounts = [
-    { role: 'owner', name: 'Irzano (Bakı)', env: 'ADMIN_OWNER_PASSWORD' },
-    { role: 'denmark_partner', name: 'Partnyor (Danimarka)', env: 'ADMIN_PARTNER_PASSWORD' },
+    { role: 'owner', name: 'Cavid', env: 'ADMIN_OWNER_PASSWORD' },
+    { role: 'denmark_partner', name: 'Samira', env: 'ADMIN_PARTNER_PASSWORD' },
   ];
   const { rows: existing } = await client.execute('SELECT DISTINCT role FROM users');
   const missing = accounts.filter(a => !existing.some(row => row.role === a.role));

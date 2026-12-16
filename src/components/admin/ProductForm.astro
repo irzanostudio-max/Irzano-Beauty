@@ -1,6 +1,6 @@
 ---
-import { CARGO_CLASSES, FULFILLMENT_MODES, PRODUCT_CATEGORIES, SOURCE_COUNTRIES } from '../../lib/product-input';
-import { categoryLabel } from '../../lib/catalog';
+import { CARGO_CLASSES, FULFILLMENT_MODES, PRODUCT_CATEGORIES, SOURCE_COUNTRIES, SUPPLEMENT_SAFETY } from '../../lib/product-input';
+import { BRANDS, categoryLabel } from '../../lib/catalog';
 
 /** Form values as strings, numbers or nulls — from the DB row or the re-rendered submission. */
 type Values = Record<string, string | number | null | undefined>;
@@ -10,11 +10,24 @@ interface Props {
   values?: Values;
   errors?: Record<string, string>;
   submitLabel?: string;
-  /** Owner only. Without it the cost fields are never rendered, so their values never leave the server. */
+  /** Cavid (owner) only. Without it the cost fields are never rendered, so their values never leave the server. */
   canEditCost: boolean;
+  /** Optional thumbnail URL for the live storefront card preview. */
+  previewThumbUrl?: string;
+  /** Default currency conversion used in the live preview card. */
+  usdAzn?: number;
 }
 
-const { action, values = {}, errors = {}, submitLabel = 'Yadda saxla', canEditCost } = Astro.props;
+const {
+  action,
+  values = {},
+  errors = {},
+  submitLabel = 'Yadda saxla',
+  canEditCost,
+  previewThumbUrl = '',
+  usdAzn = 1.7,
+} = Astro.props;
+
 const CARGO_LABEL: Record<string, string> = {
   standard_cosmetics_bags: 'Kosmetika / quru məhsullar (Aser, Colibri, Expargo, Postlink · 5–10 gün)',
   supplements_vitamins: 'Vitamin / BFMQƏ (Aser, Colibri, Expargo, Postlink · 7–14 gün)',
@@ -23,105 +36,326 @@ const CARGO_LABEL: Record<string, string> = {
 const COUNTRY_LABEL: Record<string, string> = {
   DK: 'Danimarka (Aİ → Almaniya anbarı)',
   DE: 'Almaniya (Aİ → Almaniya anbarı)',
-  GB: 'Böyük Britaniya (UK anbarı — Almaniyaya yollamayın!)',
+  GB: 'Böyük Britaniya (Birbaşa UK anbarı — DE-yə yollamayın!)',
   NO: 'Norveç (Qeyri-Aİ — MOMS/Zoll riski)',
   CH: 'İsveçrə (Qeyri-Aİ — Zoll riski)',
 };
 const v = values;
+const brandSuggestions = BRANDS.map((b) => b.name);
+const isBakuInitial = v.fulfillmentMode === 'baku_stock';
+const initialPriceLabel = String(v.priceInput ?? '').trim() ? `${String(v.priceInput ?? '').trim()} ₼` : 'Qiyməti soruşun';
 ---
-<form class="studio" method="POST" action={action}>
-  <div class="studio__grid">
-    <label class="field field--wide">
-      <span>Məhsulun adı *</span>
-      <input type="text" name="name" value={v.name ?? ''} required />
-      {errors.name && <small class="field__err">{errors.name}</small>}
-    </label>
+<div class="studio-shell" data-product-studio data-usd-azn={usdAzn} data-supplement-safety={SUPPLEMENT_SAFETY}>
+  <form class="studio" method="POST" action={action} id="product-editor">
+    <section class="studio-section">
+      <div class="studio-section__head">
+        <div>
+          <span class="studio-section__eyebrow">01 · Məhsul Kimliyi</span>
+          <h2 class="studio-section__title">Ad, Brend və Kateqoriya</h2>
+        </div>
+        <span class="studio-section__note">Saytda görünəcək rəsmi ad</span>
+      </div>
 
-    <label class="field">
-      <span>Brend *</span>
-      <input type="text" name="brandKey" value={v.brandKey ?? ''} required />
-      {errors.brandKey && <small class="field__err">{errors.brandKey}</small>}
-    </label>
-
-    <label class="field">
-      <span>Kateqoriya *</span>
-      <select name="category" required>
-        {PRODUCT_CATEGORIES.map((c) => <option value={c} selected={v.category === c}>{categoryLabel(c, 'az')}</option>)}
-      </select>
-      {errors.category && <small class="field__err">{errors.category}</small>}
-    </label>
-
-    <label class="field field--wide">
-      <span>Alt-kateqoriya</span>
-      <input type="text" name="subcategory" value={v.subcategory ?? ''} />
-    </label>
-
-    <label class="field">
-      <span>Satış qiyməti (AZN) — boş buraxsanız «Sorğu ilə»</span>
-      <input type="text" name="priceInput" value={v.priceInput ?? ''} placeholder="165 · 77-112 · Sorğu ilə" />
-      {errors.priceInput && <small class="field__err">{errors.priceInput}</small>}
-    </label>
-
-    <label class="field">
-      <span>Çatdırılma</span>
-      <select name="fulfillmentMode">
-        {FULFILLMENT_MODES.map((m) => (
-          <option value={m} selected={(v.fulfillmentMode ?? 'europe_preorder') === m}>
-            {m === 'baku_stock' ? 'Bakıda stokda' : 'Avropadan sifarişlə'}
-          </option>
-        ))}
-      </select>
-      {errors.fulfillmentMode && <small class="field__err">{errors.fulfillmentMode}</small>}
-    </label>
-
-    <label class="field">
-      <span>Bakı stoku (sayı)</span>
-      <input type="number" name="bakuStockQty" min="0" value={v.bakuStockQty ?? 0} />
-      {errors.bakuStockQty && <small class="field__err">{errors.bakuStockQty}</small>}
-    </label>
-
-    <label class="field">
-      <span>Mənşə ölkəsi</span>
-      <select name="sourceCountry">
-        {SOURCE_COUNTRIES.map((c) => <option value={c} selected={(v.sourceCountry ?? 'DK') === c}>{COUNTRY_LABEL[c]}</option>)}
-      </select>
-    </label>
-
-    <label class="field field--wide">
-      <span>Cargo sinfi</span>
-      <select name="cargoClass">
-        {CARGO_CLASSES.map((c) => <option value={c} selected={(v.cargoClass ?? 'standard_cosmetics_bags') === c}>{CARGO_LABEL[c]}</option>)}
-      </select>
-    </label>
-
-    <label class="field">
-      <span>Çəki (qram)</span>
-      <input type="number" name="weightGrams" min="0" value={v.weightGrams ?? 0} />
-    </label>
-
-    {canEditCost && (
-      <>
-        <label class="field">
-          <span>Maya — EUR (yalnız sahib)</span>
-          <input type="text" name="costEur" value={v.costEur ?? ''} inputmode="decimal" />
+      <div class="studio__grid">
+        <label class="field field--wide">
+          <span>Məhsulun rəsmi adı *</span>
+          <input
+            type="text"
+            name="name"
+            value={v.name ?? ''}
+            required
+            placeholder="Məs. Medik8 Crystal Retinal 6 Serum 30 ml"
+            data-prev-src="name"
+          />
+          {errors.name && <small class="field__err">{errors.name}</small>}
         </label>
 
         <label class="field">
-          <span>Maya — DKK (yalnız sahib)</span>
-          <input type="text" name="costDkk" value={v.costDkk ?? ''} inputmode="decimal" />
+          <span>Brend *</span>
+          <input
+            type="text"
+            name="brandKey"
+            value={v.brandKey ?? ''}
+            required
+            list="irzano-brand-suggestions"
+            placeholder="Məs. Medik8, Dior, Lancôme"
+            data-prev-src="brand"
+          />
+          <datalist id="irzano-brand-suggestions">
+            {brandSuggestions.map((b) => <option value={b} />)}
+          </datalist>
+          {errors.brandKey && <small class="field__err">{errors.brandKey}</small>}
         </label>
-      </>
-    )}
 
-    <label class="field field--wide">
-      <span>Təhlükəsizlik qeydi (qida əlavələri üçün avtomatik əlavə olunur)</span>
-      <textarea name="safety">{v.safety ?? ''}</textarea>
-    </label>
-  </div>
+        <label class="field">
+          <span>Kateqoriya *</span>
+          <select name="category" required data-prev-src="category">
+            {PRODUCT_CATEGORIES.map((c) => <option value={c} selected={v.category === c}>{categoryLabel(c, 'az')}</option>)}
+          </select>
+          {errors.category && <small class="field__err">{errors.category}</small>}
+        </label>
 
-  <div class="studio__actions">
-    <button type="submit" name="status" value="published" class="btn">{submitLabel} və dərc et</button>
-    <button type="submit" name="status" value="draft" class="btn btn--ghost">Qaralama saxla</button>
-  </div>
-  <p class="notice">Foto yükləmə və «AI ilə Təkmilləşdir» (3 dildə təsvir) növbəti addımda əlavə olunur.</p>
-</form>
+        <label class="field field--wide">
+          <span>Alt-kateqoriya / Tip</span>
+          <input type="text" name="subcategory" value={v.subcategory ?? ''} placeholder="Məs. Göz kremi, Retinal serum, SPF 50+" />
+        </label>
+      </div>
+    </section>
+
+    <section class="studio-section">
+      <div class="studio-section__head">
+        <div>
+          <span class="studio-section__eyebrow">02 · Qiymət &amp; Stok</span>
+          <h2 class="studio-section__title">Satış Qiyməti və Çatdırılma Rejimi</h2>
+        </div>
+        <span class="studio-section__note">Boş buraxsanız «Qiyməti soruşun» çıxacaq</span>
+      </div>
+
+      <div class="studio__grid">
+        <label class="field">
+          <span>Satış qiyməti (AZN)</span>
+          <input
+            type="text"
+            name="priceInput"
+            value={v.priceInput ?? ''}
+            placeholder="165 · 77-112 · Sorğu ilə"
+            data-prev-src="price"
+          />
+          {errors.priceInput && <small class="field__err">{errors.priceInput}</small>}
+          <small class="field__hint">Tam qiymət, aralıq (77-112) və ya «Sorğu ilə»</small>
+        </label>
+
+        <label class="field">
+          <span>Çatdırılma mənbəyi</span>
+          <select name="fulfillmentMode" data-prev-src="fulfillment">
+            {FULFILLMENT_MODES.map((m) => (
+              <option value={m} selected={(v.fulfillmentMode ?? 'europe_preorder') === m}>
+                {m === 'baku_stock' ? 'Bakıda stokda (1–2 gün)' : 'Avropadan sifarişlə'}
+              </option>
+            ))}
+          </select>
+          {errors.fulfillmentMode && <small class="field__err">{errors.fulfillmentMode}</small>}
+        </label>
+
+        <label class="field">
+          <span>Bakı stoku (ədəd sayı)</span>
+          <input type="number" name="bakuStockQty" min="0" value={v.bakuStockQty ?? 0} data-prev-src="bakuQty" />
+          {errors.bakuStockQty && <small class="field__err">{errors.bakuStockQty}</small>}
+          <small class="field__hint">Bakıda stokda seçildikdə ən azı 1 olmalıdır</small>
+        </label>
+
+        <label class="field">
+          <span>Çəki (qram)</span>
+          <input type="number" name="weightGrams" min="0" value={v.weightGrams ?? 0} data-prev-src="grams" />
+          <small class="field__hint">Karqo tarifinin (5–8 ₼ ≤250q) hesablanması üçün</small>
+        </label>
+
+        {canEditCost && (
+          <>
+            <label class="field">
+              <span>Maya — EUR (yalnız Cavid)</span>
+              <input type="text" name="costEur" value={v.costEur ?? ''} inputmode="decimal" placeholder="Məs. 28.50" />
+            </label>
+
+            <label class="field">
+              <span>Maya — DKK (yalnız Cavid)</span>
+              <input type="text" name="costDkk" value={v.costDkk ?? ''} inputmode="decimal" placeholder="Məs. 210" />
+            </label>
+          </>
+        )}
+      </div>
+    </section>
+
+    <section class="studio-section">
+      <div class="studio-section__head">
+        <div>
+          <span class="studio-section__eyebrow">03 · Logistika &amp; Təhlükəsizlik</span>
+          <h2 class="studio-section__title">Mənşə Ölkəsi, Karqo Sinfi və Qeyd</h2>
+        </div>
+        <span class="studio-section__note">Zoll qoruyucusu avtomatik işləyir</span>
+      </div>
+
+      <div class="studio__grid">
+        <label class="field">
+          <span>Mənşə ölkəsi</span>
+          <select name="sourceCountry" data-prev-src="country">
+            {SOURCE_COUNTRIES.map((c) => <option value={c} selected={(v.sourceCountry ?? 'DK') === c}>{COUNTRY_LABEL[c]}</option>)}
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Karqo sinfi</span>
+          <select name="cargoClass" data-prev-src="cargo">
+            {CARGO_CLASSES.map((c) => <option value={c} selected={(v.cargoClass ?? 'standard_cosmetics_bags') === c}>{CARGO_LABEL[c]}</option>)}
+          </select>
+        </label>
+
+        <label class="field field--wide">
+          <span>Təhlükəsizlik qeydi</span>
+          <textarea
+            name="safety"
+            placeholder="Qida əlavələri və ya aktiv tərkibli məhsullar üçün xüsusi xəbərdarlıq..."
+            data-prev-src="safety"
+          >{v.safety ?? ''}</textarea>
+          <button type="button" class="safety-quick" data-fill-supplement-safety>
+            + Vitamin / qida əlavəsi təhlükəsizlik mətnini əlavə et
+          </button>
+        </label>
+      </div>
+    </section>
+
+    <div class="studio__actions">
+      <button type="submit" name="status" value="published" class="btn">{submitLabel} və dərc et</button>
+      <button type="submit" name="status" value="draft" class="btn btn--ghost">Qaralama saxla</button>
+    </div>
+
+    <p class="notice">
+      Yadda saxladıqdan sonra bu səhifədə məhsul fotolarını (drag &amp; drop) yükləyə və AZ / RU / EN redaksiya təsvirlərini doldura bilərsiniz.
+    </p>
+  </form>
+
+  <aside class="studio-aside" aria-label="Canlı vitrin önizləməsi">
+    <div class="preview-panel">
+      <span class="preview-panel__label">Vitrin Önizləməsi (Canlı)</span>
+      <div class="preview-card">
+        <div class="preview-card__pic">
+          {previewThumbUrl ? (
+            <img src={previewThumbUrl} alt="" />
+          ) : (
+            <span class="preview-card__placeholder">Şəkil növbəti addımda yüklənir</span>
+          )}
+          <span class="preview-card__baku" data-prev-baku hidden={!isBakuInitial}>Bakıda var</span>
+        </div>
+        <span class="preview-card__brand" data-prev-brand>{String(v.brandKey ?? '').trim() || 'BREND ADI'}</span>
+        <strong class="preview-card__name" data-prev-name>{String(v.name ?? '').trim() || 'Yeni məhsulun adı burada görünəcək'}</strong>
+        <div class="preview-card__meta">
+          <span class="preview-card__price num" data-prev-price>{initialPriceLabel}</span>
+          <span class="preview-card__origin" data-prev-origin>{isBakuInitial ? 'Bakı · 1–2 gün' : 'Avropa · 5–10 gün'}</span>
+        </div>
+      </div>
+
+      <div class="preview-intel">
+        <div class="preview-intel__row">
+          <span>Anbar marşrutu</span>
+          <strong data-prev-warehouse>{isBakuInitial ? 'Bakı Anbarı' : (v.sourceCountry === 'GB' ? 'Birbaşa UK Anbarı' : 'Almaniya (DE) Anbarı')}</strong>
+        </div>
+        <div class="preview-intel__row">
+          <span>Gömrük hesablaması</span>
+          <strong class="num" data-prev-customs>Limitə uyğun</strong>
+        </div>
+        <div class="preview-intel__row">
+          <span>Təxmini karqo haqqı</span>
+          <strong class="num" data-prev-cargo>~5–8 ₼</strong>
+        </div>
+        <p class="preview-intel__warn" data-prev-zoll hidden>
+          Diqqət: Qeyri-Aİ ölkəsi — Almaniya anbarına yollamayın (19% Zoll riski).
+        </p>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+  const studio = document.querySelector<HTMLElement>('[data-product-studio]');
+  if (studio) {
+    const usdRate = Number(studio.dataset.usdAzn || '1.7') || 1.7;
+    const suppText = studio.dataset.supplementSafety || '';
+
+    const inpName = studio.querySelector<HTMLInputElement>('[data-prev-src="name"]');
+    const inpBrand = studio.querySelector<HTMLInputElement>('[data-prev-src="brand"]');
+    const inpPrice = studio.querySelector<HTMLInputElement>('[data-prev-src="price"]');
+    const selFulfill = studio.querySelector<HTMLSelectElement>('[data-prev-src="fulfillment"]');
+    const inpGrams = studio.querySelector<HTMLInputElement>('[data-prev-src="grams"]');
+    const selCountry = studio.querySelector<HTMLSelectElement>('[data-prev-src="country"]');
+    const selCargo = studio.querySelector<HTMLSelectElement>('[data-prev-src="cargo"]');
+    const txtSafety = studio.querySelector<HTMLTextAreaElement>('[data-prev-src="safety"]');
+    const fillSafetyBtn = studio.querySelector<HTMLButtonElement>('[data-fill-supplement-safety]');
+
+    const outBaku = studio.querySelector<HTMLElement>('[data-prev-baku]');
+    const outBrand = studio.querySelector<HTMLElement>('[data-prev-brand]');
+    const outName = studio.querySelector<HTMLElement>('[data-prev-name]');
+    const outPrice = studio.querySelector<HTMLElement>('[data-prev-price]');
+    const outOrigin = studio.querySelector<HTMLElement>('[data-prev-origin]');
+    const outWh = studio.querySelector<HTMLElement>('[data-prev-warehouse]');
+    const outCustoms = studio.querySelector<HTMLElement>('[data-prev-customs]');
+    const outCargo = studio.querySelector<HTMLElement>('[data-prev-cargo]');
+    const outZoll = studio.querySelector<HTMLElement>('[data-prev-zoll]');
+
+    const estimateCargo = (grams: number, isBaku: boolean): string => {
+      if (isBaku) return '0 ₼ (Bakı stoku)';
+      const g = grams > 0 ? grams : 200;
+      if (g <= 250) return '~5–8 ₼';
+      if (g <= 500) return '~8–13 ₼';
+      if (g <= 1000) return '~13–20 ₼';
+      const blocks = Math.ceil(g / 500);
+      return `~${blocks * 6}–${blocks * 9} ₼`;
+    };
+
+    const syncPreview = () => {
+      const name = inpName?.value.trim() || 'Yeni məhsulun adı burada görünəcək';
+      const brand = (inpBrand?.value.trim() || 'BREND ADI').toUpperCase();
+      const rawPrice = inpPrice?.value.trim() || '';
+      const isBaku = selFulfill?.value === 'baku_stock';
+      const country = selCountry?.value || 'DK';
+      const cargo = selCargo?.value || 'standard_cosmetics_bags';
+      const grams = Number(inpGrams?.value || '0') || 0;
+
+      if (outName) outName.textContent = name;
+      if (outBrand) outBrand.textContent = brand;
+      if (outBaku) outBaku.hidden = !isBaku;
+
+      if (outPrice) {
+        if (!rawPrice || /sor[ğg]u|dm|-/i.test(rawPrice)) {
+          outPrice.textContent = 'Qiyməti soruşun';
+        } else {
+          outPrice.textContent = `${rawPrice.replace(/\s*(azn|₼|man)\s*$/i, '')} ₼`;
+        }
+      }
+
+      if (outOrigin) {
+        if (isBaku) outOrigin.textContent = 'Bakı · 1–2 gün';
+        else if (cargo === 'perfume_aerosol_liquid') outOrigin.textContent = 'Avropa Maye · 15–30 gün';
+        else if (country === 'GB') outOrigin.textContent = 'UK · 7–10 gün';
+        else outOrigin.textContent = 'Avropa · 5–10 gün';
+      }
+
+      if (outWh) {
+        if (isBaku) outWh.textContent = 'Bakı Anbarı';
+        else if (country === 'GB') outWh.textContent = 'Birbaşa UK Anbarı';
+        else outWh.textContent = 'Almaniya (DE) Anbarı';
+      }
+
+      if (outCustoms) {
+        if (isBaku) {
+          outCustoms.textContent = '$0 · Limitə sayılmır';
+        } else {
+          const match = rawPrice.replace(/\s+/g, '').match(/^(\d+(?:[.,]\d+)?)/);
+          if (match) {
+            const azn = Number(match[1].replace(',', '.'));
+            const usd = azn / usdRate;
+            outCustoms.textContent = `~$${usd.toFixed(0)} USD / $300`;
+          } else {
+            outCustoms.textContent = 'Sorğu ilə (fərdi)';
+          }
+        }
+      }
+
+      if (outCargo) outCargo.textContent = estimateCargo(grams, isBaku);
+      if (outZoll) outZoll.hidden = isBaku || !['GB', 'NO', 'CH'].includes(country);
+    };
+
+    [inpName, inpBrand, inpPrice, selFulfill, inpGrams, selCountry, selCargo].forEach((el) => {
+      el?.addEventListener('input', syncPreview);
+      el?.addEventListener('change', syncPreview);
+    });
+
+    fillSafetyBtn?.addEventListener('click', () => {
+      if (txtSafety && suppText) {
+        txtSafety.value = txtSafety.value.trim() ? `${txtSafety.value.trim()}\n${suppText}` : suppText;
+        txtSafety.focus();
+      }
+    });
+
+    syncPreview();
+  }
+</script>

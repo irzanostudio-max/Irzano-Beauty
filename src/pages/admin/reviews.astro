@@ -29,24 +29,48 @@ const rows = (await client.execute({
 })).rows;
 ---
 <AdminLayout title="Rəylər">
-  <AdminShell user={user} back={{ href:'/admin',label:'İdarə paneli' }}>
-    <h1 class="admin__title">Rəylər</h1>
+  <AdminShell user={user} active="reviews" back={{ href:'/admin',label:'İdarə paneli' }}>
+    <section class="admin-mast">
+      <div class="admin-mast__inner">
+        <div class="admin-mast__copy">
+          <p class="admin-mast__eyebrow">YALNIZ CAVİD ÜÇÜN · SOSİAL SÜBUT</p>
+          <h1 class="admin__title">Müştəri Rəyləri</h1>
+          <p class="admin__lead">Təsdiqlənmiş alış rəylərini və müştəri fotolarını moderasiya edin.</p>
+        </div>
+      </div>
+    </section>
     {saved && <p class="saved" role="status">Rəy yeniləndi.</p>}
     {error && <p class="auth__error" role="alert">{error}</p>}
     <div class="orders-grid">
       {rows.slice(0,20).map(row => <article class="order-card">
-        <strong>{String(row.product_id)} · {String(row.rating)}/5 · {Number(row.verified_purchase) ? 'Təsdiqlənmiş alış' : 'İstifadəçi rəyi'}</strong>
-        <p>{String(row.author_name)} · {String(row.variant_label)}</p>
-        <p>{String(row.body)}</p>
-        {photoKeys(row).map(key => <a href={'/media/'+key} target="_blank" rel="noopener"><img width="92" height="92" src={'/media/'+key} alt="Rəy fotosu" /></a>)}
+        <header class="order-card__head">
+          <div>
+            <strong class="order-card__code" style="font-size:1.15rem">{String(row.product_id)}</strong>
+            <p class="order-card__meta">{String(row.author_name)} · {String(row.variant_label || 'Standart')}</p>
+          </div>
+          <div class="order-card__summary">
+            <span class="badge num">{String(row.rating)} / 5</span>
+            <span class={`tag tag--${Number(row.hidden) ? 'draft' : 'published'}`}>
+              {Number(row.verified_purchase) ? 'Təsdiqlənmiş alış' : 'İstifadəçi rəyi'}
+            </span>
+          </div>
+        </header>
+        <p class="order-card__note">{String(row.body)}</p>
+        {photoKeys(row).length > 0 && (
+          <div style="display:flex;flex-wrap:wrap;gap:10px;">
+            {photoKeys(row).map(key => <a href={'/media/'+key} target="_blank" rel="noopener" style="border:1px solid var(--admin-border);padding:3px;background:var(--bg);"><img width="92" height="92" src={'/media/'+key} alt="Rəy fotosu" style="object-fit:cover;" /></a>)}
+          </div>
+        )}
         <form method="POST">
           <input type="hidden" name="id" value={String(row.reference)} />
           <input type="hidden" name="time" value={String(row.created_at)} />
-          <button class="btn" name="hide" value={Number(row.hidden)?'0':'1'}>{Number(row.hidden)?'Dərc et':'Gizlət'}</button>
+          <button class="btn btn--ghost btn--small" name="hide" value={Number(row.hidden)?'0':'1'}>{Number(row.hidden)?'Dərc et':'Gizlət'}</button>
         </form>
       </article>)}
     </div>
-    {page>0 && <a class="btn" href={'?page='+(page-1)}>Geri</a>}
-    {rows.length>20 && <a class="btn" href={'?page='+(page+1)}>Növbəti</a>}
+    <div class="admin__filters" style="margin-top:20px;">
+      {page>0 && <a class="btn btn--ghost" href={'?page='+(page-1)}>← Əvvəlki</a>}
+      {rows.length>20 && <a class="btn btn--ghost" href={'?page='+(page+1)}>Növbəti →</a>}
+    </div>
   </AdminShell>
 </AdminLayout>

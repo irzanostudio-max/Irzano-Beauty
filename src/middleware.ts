@@ -10,7 +10,7 @@ const PUBLIC_ADMIN_PATHS = new Set(['/admin/login', '/api/admin/auth']);
 /** Guards /admin pages and /api/admin endpoints; public routes pass straight through (no DB at build). */
 export const onRequest = defineMiddleware(async (context, next) => {
   const path = context.url.pathname.replace(/\/$/, '') || '/';
-  const privatePage = /^\/(?:en\/|ru\/)?(?:checkout|account|track)(?:\/|$)/.test(path);
+  const privatePage = /^\/(?:en\/|ru\/)?(?:checkout|basket|account|track)(?:\/|$)/.test(path);
   if (!isSameOriginMutation(context.request, context.url)) {
     const denied = new Response(JSON.stringify({ success: false, error: 'csrf_origin_mismatch' }), {
       status: 403,
@@ -23,7 +23,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     const tracking = path.endsWith('/track');
     if (
       context.request.method === 'POST' &&
-      (tracking || /^\/api\/(?:orders|questions|alerts|inquiries|customer|events|reviews|social)(?:\/|$)/.test(path))
+      (tracking || /^\/api\/(?:orders|questions|alerts|inquiries|customer|events|reviews|social|checkout|promo)(?:\/|$)/.test(path))
     ) {
       try {
         await ensureReady();
@@ -43,7 +43,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     const response = await next();
     if (context.request.method === 'GET' && path === '/api/questions') {
       response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
-    } else if (privatePage || /^\/api\/(?:orders|customer|inquiries|questions|alerts|social|reviews)/.test(path)) {
+    } else if (privatePage || /^\/api\/(?:orders|customer|inquiries|questions|alerts|social|reviews|checkout|promo)/.test(path)) {
       response.headers.set('Cache-Control', 'private, no-store');
       if (tracking) response.headers.set('Referrer-Policy', 'no-referrer');
     }

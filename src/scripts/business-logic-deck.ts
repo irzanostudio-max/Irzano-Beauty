@@ -116,7 +116,7 @@ export function initBusinessLogicDeck(): void {
   btnTheme?.addEventListener('click', () => {
     const next = root.getAttribute('data-theme') === 'pearl' ? 'emerald-night' : 'pearl';
     root.setAttribute('data-theme', next);
-    btnTheme.textContent = next === 'pearl' ? 'Gecə · Zümrüd' : 'Gündüz · Ağ & Yaşıl';
+    btnTheme.textContent = next === 'pearl' ? 'Gecə · Obsidian' : 'Gündüz · Porcelain';
   });
 
   btnPrint?.addEventListener('click', () => window.print());
@@ -150,9 +150,9 @@ export function initBusinessLogicDeck(): void {
   /* SLIDE 03: Swimlane Stage Inspector */
   const STAGE_DATA = [
     { badge: 'MƏRHƏLƏ ①', title: 'Müştəri Sifariş Verir (1 Dəqiqə)', desc: 'Müştəri ad/soyad (latın), +994 telefon, Bakı filialı və 7 simvollu FİN kodunu daxil edir, məhsul qiymətini ödəyir və IRZ-XXXXXX kodu alır.' },
-    { badge: 'MƏRHƏLƏ ②', title: 'İrzano Təsdiqi & Avtomatik Bağlama Bölgüsü', desc: 'Sistem Bakı stokunu dərhal rezerv edir, Avropa Quru, Avropa Maye (aylıq) və UK məhsullarını ayrı bağlama qruplarına ayırır.' },
-    { badge: 'MƏRHƏLƏ ③', title: 'Avropadakı Tanış (Danimarka) Alır & Çek Yükləyir', desc: 'Partnyor öz panelində yalnız almalı olduğu malları görür; rəsmi mağaza/saytdan alır, qəbzi (“Orijinallıq Pasportu”) yükləyir və anbara göndərir.' },
-    { badge: 'MƏRHƏLƏ ④–⑤', title: 'Karqoya 7 Məlumat Ötürülür & Anbardan Uçuş', desc: 'İrzano karqoya API və ya CSV ilə FİN/ad/filial/invoys göndərir; DE/UK anbarı çəkini ölçür, quru və mayeni ayrı reyslə Bakıya göndərir.' },
+    { badge: 'MƏRHƏLƏ ②', title: 'Cavid (Bakı) Təsdiqi & Avtomatik Bağlama Bölgüsü', desc: 'Sistem Bakı stokunu dərhal rezerv edir; Avropa Quru, Avropa Maye (aylıq) və UK məhsullarını ayrı bağlama qruplarına ayırır.' },
+    { badge: 'MƏRHƏLƏ ③', title: 'Samira (Danimarka) Alır & Çek Yükləyir', desc: 'Samira öz panelində yalnız almalı olduğu malları görür; rəsmi mağaza/saytdan alır, qəbzi (“Orijinallıq Pasportu”) yükləyir və anbara göndərir.' },
+    { badge: 'MƏRHƏLƏ ④–⑤', title: 'Karqoya 7 Məlumat Ötürülür & Anbardan Uçuş', desc: 'Cavid (Bakı) karqoya API və ya CSV ilə FİN/ad/filial/invoys göndərir; DE/UK anbarı çəkini ölçür, quru və mayeni ayrı reyslə Bakıya göndərir.' },
     { badge: 'MƏRHƏLƏ ⑥–⑦', title: `Gömrük & Smart Customs Təsdiqi ($${payload.customsFreeLimitUsd})`, desc: `Karqo invoysu gömrüyə ötürür; müştəri Smart Customs tətbiqində SİMA/ASAN İmza ilə təsdiqləyir ($${payload.customsFreeLimitUsd}-ə qədər rüsum 0 ₼; Bakı stoku limitə sayılmır).` },
     { badge: 'MƏRHƏLƏ ⑧', title: 'Bakı Filialında Təhvil & Karqo Ödənişi', desc: 'Müştəri filialda çəkiyə görə karqo haqqını ödəyib bağlamanı yerində yoxlayaraq götürür — İrzano-da çəki fərqi riski qalmır.' },
   ];
@@ -305,17 +305,17 @@ export function initBusinessLogicDeck(): void {
     const pill = document.getElementById('bl-sim-status-pill');
     const pillTxt = document.getElementById('bl-sim-status-txt');
     if (pill && pillTxt) {
-      pill.setAttribute('fill', over ? '#fdf1ef' : '#ebf4ee');
-      pillTxt.setAttribute('fill', over ? '#b53424' : '#0e4229');
+      pill.setAttribute('fill', over ? '#fdf1ef' : '#edf2ec');
+      pillTxt.setAttribute('fill', over ? '#8c2d19' : '#0f1610');
       pillTxt.textContent = over
         ? `LİMİT AŞILDI (+$${(usd - limitUsd).toFixed(0)})`
         : `Güzəşt ($${Math.max(0, limitUsd - usd).toFixed(0)} qalıq)`;
     }
 
-    updateGroupNode('baku_stock', groups.get('baku_stock'), 'bl-edge-baku', 'bl-out-baku', 'bl-node-baku', 'bl-txt-baku-items', 'bl-txt-baku-fee', 'BAKU', '#248255');
-    updateGroupNode('eu_dry', groups.get('eu_dry'), 'bl-edge-eudry', 'bl-out-eudry', 'bl-node-eudry', 'bl-txt-eudry-items', 'bl-txt-eudry-fee', 'DE', '#b5862e');
+    updateGroupNode('baku_stock', groups.get('baku_stock'), 'bl-edge-baku', 'bl-out-baku', 'bl-node-baku', 'bl-txt-baku-items', 'bl-txt-baku-fee', 'BAKU', '#165335');
+    updateGroupNode('eu_dry', groups.get('eu_dry'), 'bl-edge-eudry', 'bl-out-eudry', 'bl-node-eudry', 'bl-txt-eudry-items', 'bl-txt-eudry-fee', 'DE', '#9a804f');
     updateGroupNode('eu_liquid', groups.get('eu_liquid'), 'bl-edge-euliq', 'bl-out-euliq', 'bl-node-euliq', 'bl-txt-euliq-items', 'bl-txt-euliq-fee', 'DE', '#a4640f');
-    updateGroupNode('uk_dry', groups.get('uk_dry'), 'bl-edge-ukdry', 'bl-out-ukdry', 'bl-node-ukdry', 'bl-txt-ukdry-items', 'bl-txt-ukdry-fee', 'UK', '#1a6642');
+    updateGroupNode('uk_dry', groups.get('uk_dry'), 'bl-edge-ukdry', 'bl-out-ukdry', 'bl-node-ukdry', 'bl-txt-ukdry-items', 'bl-txt-ukdry-fee', 'UK', '#2b3821');
 
     const euDry = groups.get('eu_dry');
     if (elSimTip) {

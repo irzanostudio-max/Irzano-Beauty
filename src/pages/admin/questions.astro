@@ -43,13 +43,31 @@ const filter = rawFilter === 'published' || rawFilter === 'rejected' || rawFilte
 const { rows, counts } = await listAdminQuestions(filter);
 ---
 <AdminLayout title="Sual-Cavab Moderasiyası">
-  <AdminShell user={user} back={{ href: '/admin', label: 'İdarə paneli' }}>
-    <div class="phead">
-      <div>
-        <h1 class="admin__title">Məhsul Sual-Cavabları</h1>
-        <p class="admin__lead">Müştəri suallarını cavablayın, ekspert rəyi ilə dərc edin və ya rədd edin.</p>
+  <AdminShell user={user} active="questions" back={{ href: '/admin', label: 'İdarə paneli' }}>
+    <section class="admin-mast">
+      <div class="admin-mast__inner">
+        <div class="admin-mast__copy">
+          <p class="admin-mast__eyebrow">{user.name.toUpperCase()} · EKSPERT MƏSLƏHƏTİ</p>
+          <h1 class="admin__title">Məhsul Sual-Cavabları</h1>
+          <p class="admin__lead">Müştəri suallarını cavablayın, ekspert rəyi ilə dərc edin və ya rədd edin.</p>
+        </div>
       </div>
-    </div>
+
+      <div class="admin-mast__ledger">
+        <div class="admin-mast__stat">
+          <span class="admin-mast__stat-lbl">Gözləyən</span>
+          <strong class="admin-mast__stat-val num">{counts.pending}</strong>
+        </div>
+        <div class="admin-mast__stat">
+          <span class="admin-mast__stat-lbl">Dərc olunub</span>
+          <strong class="admin-mast__stat-val num">{counts.published}</strong>
+        </div>
+        <div class="admin-mast__stat">
+          <span class="admin-mast__stat-lbl">Rədd edilmiş</span>
+          <strong class="admin-mast__stat-val num">{counts.rejected}</strong>
+        </div>
+      </div>
+    </section>
 
     {banner && <p class="saved" role="status">{banner}</p>}
     {errBanner && <p class="auth__error" role="alert">{errBanner}</p>}

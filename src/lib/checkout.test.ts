@@ -6,6 +6,7 @@ import {
   classifyParcel,
   estimateCargoFeeAzn,
   estimateDeliveryWindow,
+  isValidFinCode,
   normalizeAzPhone,
   normalizeFinCode,
   type OrderableProduct,
@@ -222,5 +223,35 @@ describe('estimateDeliveryWindow', () => {
 
   it('formats cross-month ranges for en with both month names', () => {
     expect(estimateDeliveryWindow('eu_liquid', monday, 'en').label).toBe('Dec 29 – Jan 13');
+  });
+});
+
+describe('isValidFinCode & extended checkout schema fields', () => {
+  it('enforces 7-char FİN for citizens and permits 6-char ONLY when foreign resident toggle is active', () => {
+    expect(isValidFinCode('7BGCWF0', false)).toBe(true);
+    expect(isValidFinCode('3C15N76')).toBe(true);
+    expect(isValidFinCode('A1B2C3', false)).toBe(false);
+    expect(isValidFinCode('A1B2C3', true)).toBe(true);
+    expect(isValidFinCode('AB12', true)).toBe(false);
+  });
+
+  it('defaults optional city, rayon, pickupPointId, promoCode and phoneVerified safely', () => {
+    const parsed = checkoutInputSchema.parse({
+      customerName: 'Javid Huseyn',
+      phone: '993442414',
+      city: 'ganja',
+      rayon: 'kepez',
+      pickupPointId: 'ganja_center_branch',
+      pickupCity: 'ganja',
+      promoCode: 'IRZANO10',
+      phoneVerified: true,
+      finForeignResident: true,
+      items: [{ id: 'p1', qty: 1 }],
+    });
+    expect(parsed.city).toBe('ganja');
+    expect(parsed.pickupPointId).toBe('ganja_center_branch');
+    expect(parsed.promoCode).toBe('IRZANO10');
+    expect(parsed.phoneVerified).toBe(true);
+    expect(parsed.finForeignResident).toBe(true);
   });
 });

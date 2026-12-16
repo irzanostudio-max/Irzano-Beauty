@@ -7,7 +7,9 @@ import {
   hashPassword,
   lockState,
   registerFailure,
+  resolveAdminDisplayName,
   verifyPassword,
+  ADMIN_PERSONAS,
 } from './auth';
 
 describe('password hashing', () => {
@@ -77,5 +79,14 @@ describe('role access', () => {
   test('an unknown section is denied for everyone', () => {
     expect(canAccess('owner', 'nope')).toBe(false);
     expect(canAccess('denmark_partner', 'nope')).toBe(false);
+  });
+
+  test('resolves Cavid and Samira display names from legacy defaults', () => {
+    expect(ADMIN_PERSONAS.owner.selectLabel).toBe('Cavid — Bakı');
+    expect(ADMIN_PERSONAS.denmark_partner.selectLabel).toBe('Samira — Danimarka');
+    expect(resolveAdminDisplayName('owner', 'Irzano (Bakı)')).toBe('Cavid');
+    expect(resolveAdminDisplayName('denmark_partner', 'Partnyor (Danimarka)')).toBe('Samira');
+    expect(resolveAdminDisplayName('owner', '')).toBe('Cavid');
+    expect(resolveAdminDisplayName('denmark_partner', 'Samira')).toBe('Samira');
   });
 });

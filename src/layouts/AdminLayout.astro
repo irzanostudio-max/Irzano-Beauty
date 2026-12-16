@@ -5,9 +5,10 @@ import '../styles/admin.css';
 
 interface Props {
   title: string;
+  bodyClass?: string;
 }
 
-const { title } = Astro.props;
+const { title, bodyClass } = Astro.props;
 ---
 <!doctype html>
 <html lang="az">
@@ -15,9 +16,9 @@ const { title } = Astro.props;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>{title} · Irzano Admin</title>
+    <title>{title} · Irzano Atelier</title>
   </head>
-  <body>
+  <body class={bodyClass}>
     <slot />
     <ToastHost />
   </body>

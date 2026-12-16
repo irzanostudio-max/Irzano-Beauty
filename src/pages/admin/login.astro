@@ -1,6 +1,7 @@
 ---
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { currentUser } from '../../lib/admin-auth';
+import { ADMIN_PERSONAS } from '../../lib/auth';
 
 export const prerender = false;
 
@@ -14,24 +15,145 @@ const message =
     : e === 'invalid'
       ? 'Hesab və ya parol yanlışdır.'
       : '';
+
+const cavid = ADMIN_PERSONAS.owner;
+const samira = ADMIN_PERSONAS.denmark_partner;
 ---
-<AdminLayout title="Giriş">
-  <main class="auth">
-    <form class="auth__card" method="POST" action="/api/admin/auth">
-      <h1 class="auth__brand">Irzano <span>Admin</span></h1>
-      {message && <p class="auth__error" role="alert">{message}</p>}
-      <label class="field">
-        <span>Hesab</span>
-        <select name="account" required>
-          <option value="owner">Sahib — Bakı</option>
-          <option value="denmark_partner">Partnyor — Danimarka</option>
-        </select>
-      </label>
-      <label class="field">
-        <span>Parol</span>
-        <input type="password" name="password" required autocomplete="current-password" />
-      </label>
-      <button type="submit" class="auth__submit">Daxil ol</button>
-    </form>
-  </main>
+<AdminLayout title="Atelye Girişi">
+  <div class="auth-stage">
+    <section class="auth-showcase" aria-label="Irzano Beauty Studio Atelye">
+      <div class="auth-showcase__media" aria-hidden="true">
+        <img
+          src="/media/editorial/hero-atelier-desktop.webp"
+          width="1344"
+          height="756"
+          alt=""
+          loading="eager"
+          decoding="async"
+        />
+      </div>
+
+      <div class="auth-showcase__top">
+        <a class="auth-showcase__mark" href="/">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true">
+            <rect x="1.5" y="1.5" width="21" height="21" stroke="currentColor" stroke-width="1.15" />
+            <path d="M12 5.2L13.5 10.5L18.8 12L13.5 13.5L12 18.8L10.5 13.5L5.2 12L10.5 10.5L12 5.2Z" stroke="currentColor" stroke-width="1.1" stroke-linejoin="miter" />
+          </svg>
+          <span class="auth-showcase__wordmark">
+            <strong>IRZANO</strong>
+            <span>BEAUTY STUDIO</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="auth-showcase__body">
+        <p class="auth-showcase__eyebrow">AVROPA · DANİMARKA · ALMANİYA · UK → BAKI</p>
+        <h1 class="auth-showcase__title">Atelye İdarəetmə Studiyası.</h1>
+        <p class="auth-showcase__lead">
+          Cavid və Samira üçün vahid idarəetmə məkanı — yeni məhsul əlavəsi, foto studiyası,
+          Avropa sifariş növbəsi və canlı biznes prosesi sxeması.
+        </p>
+      </div>
+
+      <ol class="auth-showcase__ledger">
+        <li>
+          <strong class="num">01</strong>
+          <span>Cavid · Bakı tam nəzarəti</span>
+        </li>
+        <li>
+          <strong class="num">02</strong>
+          <span>Samira · Danimarka məhsul studiyası</span>
+        </li>
+        <li>
+          <strong class="num">03</strong>
+          <span>Smart Customs &amp; Canlı sinxron</span>
+        </li>
+      </ol>
+    </section>
+
+    <main class="auth">
+      <form class="auth__card" method="POST" action="/api/admin/auth">
+        <div class="auth__head">
+          <span class="auth__eyebrow">Şəxsi Atelye Girişi</span>
+          <h2 class="auth__brand">Irzano Atelier</h2>
+          <p class="auth__sub">Profilinizi seçin və parolunuzu daxil edin.</p>
+        </div>
+
+        {message && <p class="auth__error" role="alert">{message}</p>}
+
+        <div class="persona-grid" role="group" aria-label="İstifadəçi profili seçimi">
+          <button type="button" class="persona-card" data-persona-btn="owner" aria-pressed="true">
+            <span class="persona-card__kicker">{cavid.location}</span>
+            <span class="persona-card__name">{cavid.displayName}</span>
+            <span class="persona-card__desc">{cavid.summary}</span>
+          </button>
+          <button type="button" class="persona-card" data-persona-btn="denmark_partner" aria-pressed="false">
+            <span class="persona-card__kicker">{samira.location}</span>
+            <span class="persona-card__name">{samira.displayName}</span>
+            <span class="persona-card__desc">{samira.summary}</span>
+          </button>
+        </div>
+
+        <label class="field">
+          <span>Hesab</span>
+          <select name="account" required data-account-select>
+            <option value="owner">{cavid.selectLabel}</option>
+            <option value="denmark_partner">{samira.selectLabel}</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Parol</span>
+          <div class="auth__pw-wrap">
+            <input type="password" name="password" required autocomplete="current-password" data-pw-input />
+            <button type="button" class="auth__pw-toggle" data-pw-toggle aria-label="Parolu göstər">Göstər</button>
+          </div>
+        </label>
+
+        <button type="submit" class="auth__submit">Atelyeyə daxil ol</button>
+
+        <div class="auth__foot">
+          <span>Şifrəli sessiya</span>
+          <a class="auth__backlink" href="/">← Mağazaya qayıt</a>
+        </div>
+      </form>
+    </main>
+  </div>
 </AdminLayout>
+
+<script>
+  const select = document.querySelector<HTMLSelectElement>('[data-account-select]');
+  const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-persona-btn]'));
+  const pwInput = document.querySelector<HTMLInputElement>('[data-pw-input]');
+  const pwToggle = document.querySelector<HTMLButtonElement>('[data-pw-toggle]');
+
+  if (select && buttons.length) {
+    const syncButtons = () => {
+      const val = select.value;
+      buttons.forEach((btn) => {
+        btn.setAttribute('aria-pressed', btn.dataset.personaBtn === val ? 'true' : 'false');
+      });
+    };
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.personaBtn;
+        if (val) {
+          select.value = val;
+          syncButtons();
+          pwInput?.focus();
+        }
+      });
+    });
+    select.addEventListener('change', syncButtons);
+    syncButtons();
+  }
+
+  if (pwInput && pwToggle) {
+    pwToggle.addEventListener('click', () => {
+      const hidden = pwInput.type === 'password';
+      pwInput.type = hidden ? 'text' : 'password';
+      pwToggle.textContent = hidden ? 'Gizlət' : 'Göstər';
+      pwToggle.setAttribute('aria-label', hidden ? 'Parolu gizlət' : 'Parolu göstər');
+    });
+  }
+</script>

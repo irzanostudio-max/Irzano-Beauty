@@ -2,6 +2,54 @@ import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 
 export type Role = 'owner' | 'denmark_partner';
 
+export interface AdminPersona {
+  readonly role: Role;
+  readonly displayName: string;
+  readonly location: string;
+  readonly selectLabel: string;
+  readonly badgeLabel: string;
+  readonly summary: string;
+}
+
+export const ADMIN_PERSONAS: Readonly<Record<Role, AdminPersona>> = {
+  owner: {
+    role: 'owner',
+    displayName: 'Cavid',
+    location: 'Bakı',
+    selectLabel: 'Cavid — Bakı',
+    badgeLabel: 'Cavid · Bakı',
+    summary: 'Tam idarəetmə, maliyyə, analitika və tənzimləmələr',
+  },
+  denmark_partner: {
+    role: 'denmark_partner',
+    displayName: 'Samira',
+    location: 'Danimarka',
+    selectLabel: 'Samira — Danimarka',
+    badgeLabel: 'Samira · Danimarka',
+    summary: 'Məhsul əlavəsi, foto studiyası və Avropa sifariş növbəsi',
+  },
+};
+
+const LEGACY_DEFAULT_NAMES = new Set([
+  '',
+  'Irzano (Bakı)',
+  'Partnyor (Danimarka)',
+  'Sahib',
+  'Partnyor',
+  'Owner',
+  'Partner',
+]);
+
+/**
+ * Resolves the admin display name, seamlessly mapping legacy placeholder DB names
+ * (`Irzano (Bakı)` / `Partnyor (Danimarka)`) to `Cavid` and `Samira` without requiring re-seeding.
+ */
+export function resolveAdminDisplayName(role: Role, storedName?: string | null): string {
+  const trimmed = (storedName ?? '').trim();
+  if (LEGACY_DEFAULT_NAMES.has(trimmed)) return ADMIN_PERSONAS[role].displayName;
+  return trimmed;
+}
+
 export const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 export const MAX_FAILED_ATTEMPTS = 5;
 export const LOCK_MS = 1000 * 60 * 15; // 15 minutes

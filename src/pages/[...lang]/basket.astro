@@ -1,0 +1,189 @@
+---
+import Base from '../../layouts/Base.astro';
+import { commerce } from '../../i18n/commerce';
+import { discovery } from '../../i18n/discovery';
+import { actions } from '../../i18n/actions';
+import { localePath, t } from '../../i18n/ui';
+import { resolveLang } from '../../lib/routes';
+import { safeJsonScript } from '../../lib/seo';
+import { getSiteSettings } from '../../lib/settings-repo';
+import '../../styles/pages.css';
+
+export const prerender = false;
+
+const lang = resolveLang(Astro.params.lang);
+if (!lang) return new Response('Not found', { status: 404 });
+
+const [s, d, cm, settings] = await Promise.all([
+  Promise.resolve(t(lang)),
+  Promise.resolve(discovery(lang)),
+  Promise.resolve(commerce(lang)),
+  getSiteSettings(),
+]);
+
+const clientConfig = {
+  lang,
+  usdAzn: settings.usdAzn,
+  customsLimitUsd: settings.customsFreeLimitUsd,
+  courierBaseFeeAzn: settings.courierBaseFeeAzn,
+  freeCourierThresholdAzn: settings.freeCourierThresholdAzn,
+  productBase: localePath(lang, '/product/'),
+  checkoutUrl: localePath(lang, '/checkout'),
+  catalogUrl: localePath(lang, '/catalog'),
+  labels: {
+    page: cm.basketPage,
+    basket: s.basket,
+    product: s.product,
+    checkout: s.checkout,
+    plus: d.basketPlus,
+    actions: actions(lang),
+    addedBtn: cm.pdp.addedBtn,
+  },
+};
+---
+<Base lang={lang} title={cm.basketPage.metaTitle} description={s.basket.title} darkHero={false}>
+  <section class="basket-page wrap" data-basket-page-root>
+    <header class="basket-page__head">
+      <div class="basket-page__title-row">
+        <h1 class="basket-page__title" data-cart-heading>{cm.basketPage.heading(0)}</h1>
+        <div class="basket-page__actions" data-cart-top-actions hidden>
+          <label class="check">
+            <input type="checkbox" data-cart-select-all checked />
+            <span data-cart-select-all-label>{cm.basketPage.selectAll}</span>
+          </label>
+          <button type="button" class="text-link basket-page__clear" data-cart-clear-selected>
+            {cm.basketPage.clearSelected}
+          </button>
+        </div>
+      </div>
+
+      <div class="basket-page__customs" data-cart-customs hidden>
+        <div class="basket-page__customs-top">
+          <span class="num" data-cart-customs-text></span>
+          <button type="button" class="btn btn--outline btn--small" data-cart-split-customs hidden>
+            {d.basketPlus.splitLimitBtn}
+          </button>
+        </div>
+        <div class="customs-bar"><span data-cart-customs-fill></span></div>
+        <p class="basket__warn" data-cart-customs-warn hidden>{s.basket.customsOver}</p>
+      </div>
+    </header>
+
+    <div class="basket-page__empty" data-cart-empty hidden>
+      <div class="basket-page__empty-card">
+        <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true">
+          <path d="M5 8h14l1.2 12H3.8L5 8Z" />
+          <path d="M8.5 8V6a3.5 3.5 0 0 1 7 0v2" />
+        </svg>
+        <h2>{cm.basketPage.emptyTitle}</h2>
+        <p>{cm.basketPage.emptyLead}</p>
+        <a class="btn" href={localePath(lang, '/catalog')}>{cm.basketPage.browseBtn}</a>
+      </div>
+    </div>
+
+    <div class="basket-page__grid" data-cart-grid>
+      <div class="basket-page__main">
+        <div class="basket-page__groups" data-cart-groups></div>
+
+        <section class="basket__headroom" data-cart-headroom hidden>
+          <p class="basket__headroom-title" data-cart-headroom-title></p>
+          <p class="basket__headroom-lead">{d.basketPlus.weightHeadroomLead}</p>
+          <div class="basket__headroom-list" data-cart-headroom-list></div>
+        </section>
+
+        <section class="cart-reco" data-cart-reco hidden aria-labelledby="cart-reco-title">
+          <div class="cart-reco__head">
+            <div>
+              <h2 id="cart-reco-title">{cm.basketPage.recommendationsTitle}</h2>
+              <p>{cm.basketPage.recommendationsSub}</p>
+            </div>
+            <div class="cart-reco__arrows">
+              <button type="button" class="cart-reco__arrow" data-reco-prev aria-label={s.slider.prev}>
+                <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="m12.5 5-5 5 5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" /></svg>
+              </button>
+              <button type="button" class="cart-reco__arrow" data-reco-next aria-label={s.slider.next}>
+                <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="m7.5 5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="cart-reco__track" data-cart-reco-track></div>
+        </section>
+      </div>
+
+      <aside class="basket-page__aside" data-cart-aside>
+        <div class="promo-card">
+          <p class="promo-card__title">{cm.basketPage.promoTitle}</p>
+          <form class="promo-card__form" data-promo-form>
+            <input
+              type="text"
+              name="promoCode"
+              maxlength="32"
+              placeholder={cm.basketPage.promoPlaceholder}
+              aria-label={cm.basketPage.promoTitle}
+              data-promo-input
+            />
+            <button type="submit" class="btn btn--outline btn--small" data-promo-submit>
+              {cm.basketPage.promoApply}
+            </button>
+          </form>
+          <p class="field__err" data-promo-err hidden></p>
+          <div class="promo-card__chip" data-promo-chip hidden>
+            <span class="promo-card__code num" data-promo-code-text></span>
+            <span class="promo-card__tag" data-promo-pct-text></span>
+            <button type="button" class="promo-card__remove" data-promo-remove aria-label={cm.basketPage.promoRemove}>×</button>
+          </div>
+        </div>
+
+        <div class="summary-card">
+          <h2 class="summary-card__title">{cm.basketPage.summaryTitle}</h2>
+          <dl class="summary-card__rows">
+            <div class="summary-card__row">
+              <dt>{cm.basketPage.subtotal}</dt>
+              <dd class="num" data-sum-subtotal>—</dd>
+            </div>
+
+            <div class="summary-card__row">
+              <dt class="summary-card__dt-info">
+                <span>{cm.basketPage.deliveryFee}</span>
+                <button type="button" class="summary-card__info-btn" data-delivery-tip-toggle aria-label="Info" aria-expanded="false">i</button>
+              </dt>
+              <dd class="num summary-card__delivery-val">
+                <s class="summary-card__strike" data-sum-delivery-strike hidden></s>
+                <span class="summary-card__free-pill" data-sum-delivery-free hidden>{cm.basketPage.deliveryFree}</span>
+                <span data-sum-delivery-paid hidden></span>
+              </dd>
+            </div>
+            <p class="summary-card__info-pop" data-delivery-tip-box hidden>
+              {cm.basketPage.deliveryInfoTip}
+            </p>
+          </dl>
+
+          <details class="summary-card__savings" data-sum-savings-box hidden>
+            <summary class="summary-card__savings-head">
+              <span>{cm.basketPage.savingsLabel}</span>
+              <strong class="num summary-card__savings-val" data-sum-savings-total>-0 ₼</strong>
+            </summary>
+            <dl class="summary-card__savings-list" data-sum-savings-list></dl>
+          </details>
+
+          <div class="summary-card__total-row">
+            <span>{cm.basketPage.totalLabel}</span>
+            <strong class="num summary-card__total-val" data-sum-total>—</strong>
+          </div>
+
+          <p class="summary-card__cargo-note" data-sum-cargo-note hidden></p>
+          <p class="basket__warn" data-sum-none-warn hidden>{d.basketPlus.noneSelectedHint}</p>
+
+          <a class="btn summary-card__cta" href={localePath(lang, '/checkout')} data-cart-confirm>
+            {cm.basketPage.confirmBasket}
+          </a>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <script type="application/json" id="basket-page-config" set:html={safeJsonScript(clientConfig)} />
+  <script>
+    import '../../scripts/basket-page';
+  </script>
+</Base>

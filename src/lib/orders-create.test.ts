@@ -307,3 +307,71 @@ it('asks for confirmation after a price appears and never reopens a paid gateway
   expect((await createOrder(fixed, lookup, settings)).gatewayPending).toBe(false);
   expect(await stockOf('quoted')).toBe(1);
 });
+
+describe('Promo discounts, 6-char resident FİN, Gəncə Gəl-Al, and courier thresholds', () => {
+  it('applies authoritative promo discount, validates 6-char resident FİN, and stores Gəl-Al/courier metadata', async () => {
+    await seedProduct({ id: 'eu-promo', priceMin: 100, priceMax: 100, fulfillmentMode: 'europe_preorder' });
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      courierBaseFeeAzn: 5,
+      freeCourierThresholdAzn: 150,
+      promoRules: [{ code: 'IRZ10', discountPct: 10, minOrderAzn: 50, active: true }],
+    };
+
+    // 6-char FİN rejected when finForeignResident=false
+    await expect(
+      createOrder(
+        checkout([{ id: 'eu-promo', qty: 1 }], { finCode: '1A2B3C', finForeignResident: false }),
+        lookupOf(['eu-promo']),
+        settings,
+      ),
+    ).rejects.toThrow('fin_required');
+
+    // 6-char FİN accepted when finForeignResident=true + Gəncə Gəl-Al + IRZ10 promo
+    const created = await createOrder(
+      checkout([{ id: 'eu-promo', qty: 1 }], {
+        finCode: '1A2B3C',
+        finForeignResident: true,
+        deliveryMethod: 'pickup',
+        pickupCity: 'ganja',
+        pickupPointId: 'ganja_center_branch',
+        promoCode: 'irz10',
+        phoneVerified: true,
+      }),
+      lookupOf(['eu-promo']),
+      settings,
+    );
+    expect(created.totalMinAzn).toBe(90);
+    expect(created.totalMaxAzn).toBe(90);
+
+    const row = await client.execute({ sql: 'SELECT cargo_fee_azn AS fee, address_json AS aj FROM orders WHERE id = ?', args: [created.id] });
+    expect(Number(row.rows[0].fee)).toBe(0);
+    const meta = JSON.parse(String(row.rows[0].aj));
+    expect(meta.promoCode).toBe('IRZ10');
+    expect(meta.discountAzn).toBe(10);
+    expect(meta.pickupPointId).toBe('ganja_center_branch');
+    expect(meta.phoneVerified).toBe(true);
+    expect(meta.finForeignResident).toBe(true);
+  });
+
+  it('charges courier base fee below threshold and waives it above free threshold', async () => {
+    await seedProduct({ id: 'cour1', priceMin: 60, priceMax: 60, bakuStockQty: 5 });
+    const settings = { ...DEFAULT_SETTINGS, courierBaseFeeAzn: 5, freeCourierThresholdAzn: 150 };
+
+    const under = await createOrder(
+      checkout([{ id: 'cour1', qty: 1 }], { deliveryMethod: 'courier', address: 'Nizami küç. 10, Bakı', city: 'baku', rayon: 'nesimi' }),
+      lookupOf(['cour1']),
+      settings,
+    );
+    const over = await createOrder(
+      checkout([{ id: 'cour1', qty: 3 }], { deliveryMethod: 'courier', address: 'Nizami küç. 10, Bakı', city: 'baku', rayon: 'nesimi' }),
+      lookupOf(['cour1']),
+      settings,
+    );
+
+    const rUnder = await client.execute({ sql: 'SELECT cargo_fee_azn AS fee FROM orders WHERE id = ?', args: [under.id] });
+    const rOver = await client.execute({ sql: 'SELECT cargo_fee_azn AS fee FROM orders WHERE id = ?', args: [over.id] });
+    expect(Number(rUnder.rows[0].fee)).toBe(5);
+    expect(Number(rOver.rows[0].fee)).toBe(0);
+  });
+});

@@ -6,6 +6,7 @@ import {
   assertValidWarehouseRouting,
   buildOrderPlan,
   classifyParcel,
+  isValidFinCode,
   normalizeAzPhone,
   normalizeFinCode,
   type CargoCompany,
@@ -15,7 +16,9 @@ import {
 } from './checkout';
 import { invalidateLiveCatalogCache } from './live-catalog';
 import { emitOrderNotification } from './notifications';
+import { findPickupPoint } from './pickup-network';
 import { parseDetailedVariants } from './product-variants';
+import { computeLocalDeliveryFee, evaluatePromoDiscount } from './promo';
 import type { SiteSettings } from './settings-repo';
 import type { Lang } from './types';
 
@@ -152,9 +155,12 @@ async function existingOrderResult(key: string, digest: string, customsFreeLimit
  * reach the order line or the payment amount.
  */
 // Keep one local writer per process. Database constraints still arbitrate between instances.
+type OrderCreateExtras = 'finForeignResident' | 'city' | 'rayon' | 'addressTitle' | 'pickupPointId' | 'pickupCity' | 'promoCode' | 'phoneVerified';
+export type CreateOrderInput = Omit<CheckoutInput, OrderCreateExtras> & Partial<Pick<CheckoutInput, OrderCreateExtras>>;
+
 let writer = Promise.resolve();
 export function createOrder(
-  input: CheckoutInput,
+  input: CreateOrderInput,
   catalogLookup: ReadonlyMap<string, OrderableProduct>,
   siteSettings: SiteSettings,
   customerId: string | null = null,
@@ -165,7 +171,7 @@ export function createOrder(
 }
 
 async function persistOrder(
-  input: CheckoutInput,
+  input: CreateOrderInput,
   catalogLookup: ReadonlyMap<string, OrderableProduct>,
   siteSettings: SiteSettings,
   customerId: string | null = null,
@@ -264,7 +270,8 @@ async function persistOrder(
       }
 
       const plan = buildOrderPlan(planLines, siteSettings.usdAzn, siteSettings.customsFreeLimitUsd, input.lang);
-      if (plan.requiresFin && !input.finDeferred && fin.length !== 7) throw new Error('fin_required');
+      const validFin = isValidFinCode(fin, Boolean(input.finForeignResident));
+      if (plan.requiresFin && !input.finDeferred && !validFin) throw new Error('fin_required');
 
       // Conditional reserve: the row that can no longer cover its quantity affects zero rows and loses.
       for (const [pid, qty] of bakuReserve) {
@@ -276,12 +283,30 @@ async function persistOrder(
         touchedBakuStock = true;
       }
 
+      const promoEval = input.promoCode
+        ? evaluatePromoDiscount(input.promoCode, plan.totalMaxAzn, siteSettings.promoRules)
+        : { valid: false, code: '', discountPct: 0, discountAzn: 0, reason: 'empty' as const };
+      const discountRatio = promoEval.valid && promoEval.discountPct > 0 ? 1 - promoEval.discountPct / 100 : 1;
+      const netMinAzn = Math.max(0, Math.round(plan.totalMinAzn * discountRatio * 100) / 100);
+      const netMaxAzn = Math.max(0, Math.round(plan.totalMaxAzn * discountRatio * 100) / 100);
+      const discountAzn = Math.max(0, Math.round((plan.totalMaxAzn - netMaxAzn) * 100) / 100);
+      const deliverySummary = computeLocalDeliveryFee({
+        deliveryMethod: input.deliveryMethod,
+        subtotalAzn: netMaxAzn,
+        courierBaseFeeAzn: siteSettings.courierBaseFeeAzn,
+        freeCourierThresholdAzn: siteSettings.freeCourierThresholdAzn,
+      });
+      const savingsAzn = Math.round((discountAzn + deliverySummary.deliverySavingsAzn) * 100) / 100;
+      const pickupPoint = input.pickupPointId
+        ? findPickupPoint(input.pickupPointId, siteSettings.bakuHubAddress)
+        : undefined;
+
       const dutyAzn = plan.exceedsCustomsLimit
         ? Math.round((plan.crossBorderUsd - siteSettings.customsFreeLimitUsd) * siteSettings.usdAzn * siteSettings.customsDutyRate * 100) / 100
         : 0;
 
       const gatewayPending = siteSettings.paymentMode === 'gateway' && !plan.unpricedCount &&
-        plan.totalMinAzn > 0 && plan.totalMinAzn === plan.totalMaxAzn;
+        netMinAzn > 0 && netMinAzn === netMaxAzn;
       await tx.insert(orders).values({
         customerId,
         id,
@@ -291,17 +316,30 @@ async function persistOrder(
         customerName: input.customerName.trim(),
         phone: normalizedPhone,
         contact: input.contact.trim(),
-        finCode: fin.length === 7 ? fin : null,
+        finCode: validFin ? fin : null,
         deliveryMethod: input.deliveryMethod,
         addressJson: JSON.stringify({
           address: input.address.trim(),
+          city: input.city?.trim() || '',
+          rayon: input.rayon?.trim() || '',
+          addressTitle: input.addressTitle?.trim() || '',
+          pickupPointId: pickupPoint?.id ?? (input.pickupPointId?.trim() || ''),
+          pickupPointLabel: pickupPoint?.name[input.lang] ?? '',
+          pickupCity: input.pickupCity?.trim() || pickupPoint?.cityLabel[input.lang] || '',
+          phoneVerified: Boolean(input.phoneVerified),
+          promoCode: promoEval.valid ? promoEval.code : '',
+          discountPct: promoEval.valid ? promoEval.discountPct : 0,
+          discountAzn,
+          shippingFeeAzn: deliverySummary.chargedFeeAzn,
+          savingsAzn,
           customerNote: input.customerNote.trim(),
           bakuHub: siteSettings.bakuHubAddress,
-          finDeferred: Boolean(plan.requiresFin && input.finDeferred && fin.length !== 7),
+          finDeferred: Boolean(plan.requiresFin && input.finDeferred && !validFin),
+          finForeignResident: Boolean(input.finForeignResident),
         }),
-        totalMinAzn: plan.totalMinAzn,
-        totalMaxAzn: plan.totalMaxAzn,
-        cargoFeeAzn: 0,
+        totalMinAzn: netMinAzn,
+        totalMaxAzn: netMaxAzn,
+        cargoFeeAzn: deliverySummary.chargedFeeAzn,
         usdTotal: plan.crossBorderUsd,
         dutyAzn,
         paymentMode: gatewayPending ? 'gateway' : 'manual',
@@ -374,8 +412,8 @@ async function persistOrder(
       return {
         id,
         code,
-        totalMinAzn: plan.totalMinAzn,
-        totalMaxAzn: plan.totalMaxAzn,
+        totalMinAzn: netMinAzn,
+        totalMaxAzn: netMaxAzn,
         crossBorderUsd: plan.crossBorderUsd,
         unpricedCount: plan.unpricedCount,
         exceedsCustomsLimit: plan.exceedsCustomsLimit,

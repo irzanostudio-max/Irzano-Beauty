@@ -1,6 +1,9 @@
 import { asc, eq } from 'drizzle-orm';
 import { db, ensureReady } from '../db';
-import { products } from '../db/schema';
+import { productMedia, products } from '../db/schema';
+import { GUIDES as STATIC_GUIDES, PRODUCTS as STATIC_PRODUCTS } from './catalog';
+import { toImageMedia } from './media-repo';
+import type { ImageMedia } from './types';
 
 export type ProductRow = typeof products.$inferSelect;
 
@@ -45,10 +48,41 @@ export function toPublicProduct(row: ProductRow): PublicProduct {
   };
 }
 
-/** All products for the admin table, newest first. The admin may see cost fields; callers gate by role. */
+/** All products for the admin table, indexed cleanly. The admin may see cost fields; callers gate by role. */
 export async function adminListProducts(): Promise<ProductRow[]> {
   await ensureReady();
   return db.select().from(products).orderBy(asc(products.index));
+}
+
+const STATIC_THUMB_MAP = (() => {
+  const map = new Map<string, ImageMedia>();
+  for (const item of [...STATIC_PRODUCTS, ...STATIC_GUIDES]) {
+    const first = item.media.find((m): m is ImageMedia => m.kind === 'image' && m.widths.length > 0);
+    if (first) map.set(item.id, first);
+  }
+  return map;
+})();
+
+/** Single-query cover thumbnail lookup for admin product rows (DB upload first, static catalog fallback). */
+export async function adminListProductThumbs(): Promise<Map<string, ImageMedia>> {
+  await ensureReady();
+  const rows = await db
+    .select()
+    .from(productMedia)
+    .where(eq(productMedia.kind, 'image'))
+    .orderBy(asc(productMedia.position));
+
+  const map = new Map<string, ImageMedia>(STATIC_THUMB_MAP);
+  const seenDb = new Set<string>();
+  for (const row of rows) {
+    if (seenDb.has(row.productId)) continue;
+    const img = toImageMedia(row);
+    if (img && img.widths.length > 0) {
+      map.set(row.productId, img);
+      seenDb.add(row.productId);
+    }
+  }
+  return map;
 }
 
 export async function getProductRow(id: string): Promise<ProductRow | null> {

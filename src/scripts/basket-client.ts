@@ -86,6 +86,15 @@ interface Strings {
     contactPlaceholderPhone: string;
     contactPlaceholderEmail: string;
   };
+  miniRail?: {
+    proceedCheckoutTpl: string;
+    goToBasket: string;
+    subtotal: string;
+    collapse: string;
+    expandTpl: string;
+    remove: string;
+    qty: string;
+  };
   reorder?: {
     addedAll: string;
     addedPartial: string;
@@ -94,7 +103,8 @@ interface Strings {
 }
 
 const STORAGE_KEY = 'irzano-basket-v1';
-const ADDED_FEEDBACK_MS = 1600;
+const MINI_COLLAPSED_KEY = 'irzano-mini-rail-collapsed';
+const ADDED_FEEDBACK_MS = 2200;
 const POST_CODE = /^[A-Za-z0-9_-]{5,40}$/;
 
 const getDialog = () => document.querySelector<HTMLDialogElement>('#basket');
@@ -439,7 +449,14 @@ function renderMetaAndTotals(strings: Strings): void {
     cargoEl.textContent = summary.cargoNote;
   }
   if (checkoutBtn) {
-    checkoutBtn.textContent = plan.unpricedCount > 0 ? strings.checkoutInquiry : strings.checkoutOrder;
+    const selectedQty = selectedLines.reduce((sum, l) => sum + l.qty, 0);
+    if (plan.unpricedCount > 0) {
+      checkoutBtn.textContent = strings.checkoutInquiry;
+    } else if (strings.miniRail?.proceedCheckoutTpl) {
+      checkoutBtn.textContent = strings.miniRail.proceedCheckoutTpl.replace('{n}', String(selectedQty));
+    } else {
+      checkoutBtn.textContent = strings.checkoutOrder;
+    }
   }
 
   if (metaWrap) metaWrap.hidden = !plan.requiresFin && plan.shipments.length <= 1;
@@ -527,10 +544,139 @@ function renderDrawer(): void {
   renderMetaAndTotals(strings);
 }
 
+function renderMiniRail(strings: Strings): void {
+  const rail = document.querySelector<HTMLElement>('[data-mini-rail]');
+  if (!rail) return;
+
+  const known = lines.flatMap((l) => {
+    const item = items.get(l.id);
+    return item ? [{ line: l, item }] : [];
+  });
+  if (known.length === 0) {
+    rail.hidden = true;
+    return;
+  }
+
+  let collapsed = false;
+  try {
+    collapsed = sessionStorage.getItem(MINI_COLLAPSED_KEY) === '1';
+  } catch { /* ignore */ }
+  rail.dataset.collapsed = collapsed ? '1' : '0';
+  const expandedBox = rail.querySelector<HTMLElement>('.mini-rail__expanded');
+  const tabBtn = rail.querySelector<HTMLButtonElement>('.mini-rail__tab');
+  if (expandedBox) expandedBox.hidden = collapsed;
+  if (tabBtn) tabBtn.hidden = !collapsed;
+
+  const selectedEntries = known.filter(({ line }) => isLineSelected(line));
+  const selectedQty = selectedEntries.reduce((sum, { line }) => sum + line.qty, 0);
+  const totalQty = known.reduce((sum, { line }) => sum + line.qty, 0);
+
+  const checkoutLink = rail.querySelector<HTMLAnchorElement>('[data-mini-checkout]');
+  const basketLink = rail.querySelector<HTMLAnchorElement>('[data-mini-basket]');
+  const subtotalEl = rail.querySelector<HTMLElement>('[data-mini-subtotal]');
+  const tabLabel = rail.querySelector<HTMLElement>('[data-mini-tab-label]');
+  const itemsList = rail.querySelector<HTMLUListElement>('[data-mini-items]');
+
+  if (checkoutLink) {
+    const tpl = strings.miniRail?.proceedCheckoutTpl ?? 'Checkout ({n})';
+    checkoutLink.textContent = tpl.replace('{n}', String(selectedQty));
+    if (selectedQty === 0) {
+      checkoutLink.setAttribute('aria-disabled', 'true');
+      checkoutLink.tabIndex = -1;
+    } else {
+      checkoutLink.removeAttribute('aria-disabled');
+      checkoutLink.removeAttribute('tabindex');
+    }
+  }
+  if (basketLink && strings.miniRail?.goToBasket) {
+    basketLink.textContent = strings.miniRail.goToBasket;
+  }
+  if (tabLabel) {
+    const tpl = strings.miniRail?.expandTpl ?? 'Cart ({n})';
+    tabLabel.textContent = tpl.replace('{n}', String(totalQty));
+  }
+
+  const usdAzn = strings.usdAzn && strings.usdAzn > 0 ? strings.usdAzn : 1.7;
+  const limitUsd = strings.customsLimitUsd && strings.customsLimitUsd > 0 ? strings.customsLimitUsd : 300;
+  const plan = buildOrderPlan(
+    selectedEntries.map(({ line, item }) => ({
+      product: item,
+      qty: line.qty,
+      note: line.note,
+      unitPriceMin: line.unitPriceMin,
+      unitPriceMax: line.unitPriceMax,
+    })),
+    usdAzn,
+    limitUsd,
+    getLang(),
+  );
+  if (subtotalEl) {
+    subtotalEl.textContent = selectedQty === 0
+      ? '0 ₼'
+      : (formatRange({ min: plan.totalMinAzn, max: plan.totalMaxAzn }) ?? strings.priceTBDShort);
+  }
+
+  const productBase = getDialog()?.dataset.productBase ?? '/product/';
+  if (itemsList) {
+    itemsList.replaceChildren(
+      ...known.map(({ line, item }) => {
+        const key = lineKey(line.id, line.note);
+        const selected = isLineSelected(line);
+        const unitRange = linePriceRange(line, item);
+        const lineTotalRange = unitRange
+          ? { min: unitRange.min * line.qty, max: unitRange.max * line.qty }
+          : null;
+        const priceStr = formatRange(lineTotalRange) ?? strings.priceTBDShort;
+
+        const cb = el('input', { type: 'checkbox', checked: selected });
+        cb.dataset.miniSelect = key;
+        cb.setAttribute('aria-label', `${item.brand} ${item.name}`);
+
+        const thumbLink = el(
+          'a',
+          { className: 'mini-rail__thumb', href: `${productBase}${item.slug}` },
+          item.thumb ? [el('img', { src: item.thumb, alt: `${item.brand} ${item.name}`, width: 52, height: 64, loading: 'lazy' })] : [],
+        );
+        const checkWrap = el('label', { className: 'mini-rail__check' }, [cb]);
+        const mediaWrap = el('div', { className: 'mini-rail__media' }, [thumbLink, checkWrap]);
+
+        const priceNode = el('p', { className: 'mini-rail__price num', textContent: priceStr });
+
+        const qtySelect = el('select', { className: 'mini-rail__qty' });
+        qtySelect.setAttribute('aria-label', strings.miniRail?.qty ?? 'Qty');
+        qtySelect.dataset.miniQty = key;
+        for (let n = 1; n <= Math.min(10, MAX_QTY); n += 1) {
+          const opt = el('option', { value: String(n), textContent: String(n), selected: line.qty === n });
+          qtySelect.append(opt);
+        }
+        if (line.qty > 10) {
+          qtySelect.append(el('option', { value: String(line.qty), textContent: String(line.qty), selected: true }));
+        }
+
+        const rmBtn = el('button', {
+          type: 'button',
+          className: 'mini-rail__rm',
+          title: strings.miniRail?.remove ?? strings.remove,
+        });
+        rmBtn.setAttribute('aria-label', `${strings.remove}: ${item.brand} ${item.name}`);
+        rmBtn.dataset.miniRemove = key;
+        rmBtn.textContent = '×';
+
+        const controls = el('div', { className: 'mini-rail__controls' }, [qtySelect, rmBtn]);
+        const li = el('li', { className: 'mini-rail__item' }, [mediaWrap, priceNode, controls]);
+        li.dataset.selected = selected ? '1' : '0';
+        return li;
+      }),
+    );
+  }
+  rail.hidden = false;
+}
+
 function render(): void {
   const strings = getStrings();
   renderCount();
   renderDrawer();
+  renderMiniRail(strings);
   renderSlips(strings);
 }
 
@@ -584,17 +730,33 @@ function capped(id: string, note: string, qty: number, basket = lines): boolean 
   return true;
 }
 
-function flashAdded(button: HTMLElement): void {
-  const strings = getStrings();
+const flashTimers = new WeakMap<HTMLElement, number>();
+
+function applyAddedMorph(button: HTMLElement, addedText: string): void {
   const target = button.querySelector<HTMLElement>('[data-flash]') ?? button;
   const original = target.dataset.label ?? target.textContent ?? '';
   target.dataset.label = original;
-  target.textContent = strings.added;
+  target.textContent = addedText;
   button.classList.add('is-added');
-  window.setTimeout(() => {
+  const prevTimer = flashTimers.get(button);
+  if (prevTimer) window.clearTimeout(prevTimer);
+  const nextTimer = window.setTimeout(() => {
     target.textContent = original;
     button.classList.remove('is-added');
+    flashTimers.delete(button);
   }, ADDED_FEEDBACK_MS);
+  flashTimers.set(button, nextTimer);
+}
+
+function flashAdded(button: HTMLElement): void {
+  const strings = getStrings();
+  applyAddedMorph(button, strings.added);
+  const formId = button.closest('form')?.id || button.getAttribute('form');
+  if (formId) {
+    document.querySelectorAll<HTMLElement>(`[form="${CSS.escape(formId)}"], #${CSS.escape(formId)} button[type="submit"]`).forEach((btn) => {
+      if (btn !== button) applyAddedMorph(btn, strings.added);
+    });
+  }
 }
 
 function openDrawer(opener?: HTMLElement | null): void {
@@ -686,7 +848,7 @@ document.addEventListener('click', async (event) => {
     return;
   }
 
-  const checkoutBtn = target.closest<HTMLAnchorElement>('[data-basket-checkout], [data-basket-send]');
+  const checkoutBtn = target.closest<HTMLAnchorElement>('[data-basket-checkout], [data-basket-send], [data-mini-checkout]');
   if (checkoutBtn?.getAttribute('aria-disabled') === 'true') {
     event.preventDefault();
     toast(strings.plus?.noneSelectedHint ?? feedback.error, { type: 'warning' });
@@ -762,6 +924,38 @@ document.addEventListener('click', async (event) => {
     return;
   }
 
+  if (target.closest('[data-mini-toggle]')) {
+    const rail = document.querySelector<HTMLElement>('[data-mini-rail]');
+    if (rail) {
+      const nextCollapsed = rail.dataset.collapsed !== '1';
+      try { sessionStorage.setItem(MINI_COLLAPSED_KEY, nextCollapsed ? '1' : '0'); } catch { /* ignore */ }
+      renderMiniRail(strings);
+    }
+    return;
+  }
+
+  const miniRemoveBtn = target.closest<HTMLButtonElement>('[data-mini-remove]');
+  if (miniRemoveBtn?.dataset.miniRemove) {
+    const key = miniRemoveBtn.dataset.miniRemove;
+    const sourceIndex = lines.findIndex((l) => lineKey(l.id, l.note) === key);
+    const current = lines[sourceIndex];
+    if (current && commit(removeLineByKey(lines, key))) {
+      toast(feedback.removed(productName(current.id)), {
+        type: 'info',
+        key,
+        action: {
+          label: feedback.undo,
+          run() {
+            const latest = readStorage();
+            if (capped(current.id, current.note, current.qty, latest)) return;
+            if (commit(restoreLine(latest, current, sourceIndex))) toast(feedback.restored);
+          },
+        },
+      });
+    }
+    return;
+  }
+
   const openBtn = target.closest<HTMLElement>('[data-basket-open]');
   if (openBtn) {
     event.preventDefault();
@@ -775,6 +969,24 @@ document.addEventListener('click', async (event) => {
 document.addEventListener('change', (event) => {
   const target = event.target;
   const strings = getStrings();
+  const feedback = getFeedback();
+
+  if (target instanceof HTMLSelectElement && target.dataset.miniQty) {
+    const key = target.dataset.miniQty;
+    const qty = Number(target.value) || 1;
+    if (commit(setQtyByKey(lines, key, qty))) {
+      toast(feedback.qty(qty), { type: 'info' });
+    }
+    return;
+  }
+
+  if (target instanceof HTMLInputElement && target.dataset.miniSelect) {
+    const key = target.dataset.miniSelect;
+    if (commit(toggleLineSelected(lines, key))) {
+      toast(target.checked ? (strings.plus?.lineToggledOn ?? 'Selected') : (strings.plus?.lineToggledOff ?? 'Saved for later'), { type: 'info' });
+    }
+    return;
+  }
 
   if (target instanceof HTMLSelectElement && target.name === 'contactChannel') {
     const form = target.closest<HTMLFormElement>('[data-alert-form]');

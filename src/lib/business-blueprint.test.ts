@@ -81,6 +81,9 @@ describe('buildBusinessBlueprint', () => {
     expect(bp.settings.customsLimitAzn).toBe(875);
     expect(bp.settings.paymentMode).toBe('gateway');
     expect(bp.settings.paymentPhaseText).toContain('Epoint');
+    expect(bp.settings.pickupHubCount).toBeGreaterThanOrEqual(7);
+    expect(bp.settings.courierBaseFeeAzn).toBe(customSettings.courierBaseFeeAzn);
+    expect(bp.settings.freeCourierThresholdAzn).toBe(customSettings.freeCourierThresholdAzn);
     expect(bp.parcelRules.map((r) => r.type)).toEqual([...PARCEL_TYPES]);
     expect(bp.shipmentStages.map((s) => s.status)).toEqual([...SHIPMENT_STATUSES]);
     expect(bp.carriers.map((c) => c.company)).toEqual(CARGO_COMPANIES.filter((c) => c !== 'Baku_Local'));

@@ -15,6 +15,7 @@ import onestCyrillic from '@fontsource-variable/onest/files/onest-cyrillic-wght-
 import BasketDrawer from '../components/BasketDrawer.astro';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
+import MiniBasketRail from '../components/MiniBasketRail.astro';
 import SearchModal from '../components/SearchModal.astro';
 import { FEATURED, SITE } from '../config';
 import { PRODUCTS, coverImage } from '../lib/catalog';
@@ -144,6 +145,7 @@ const preloads: Record<Lang, string[]> = {
     <Footer lang={lang} tall={tallFooter} credits={credits} />
     {here.replace(/\/$/,'') !== '/account' && <AuthModal lang={lang} />}
     <BasketDrawer lang={lang} />
+    {!['/checkout', '/basket'].includes(here.replace(/\/$/, '')) && <MiniBasketRail lang={lang} />}
     <SearchModal lang={lang} />
     <script>
       import { trackEvent } from '../scripts/analytics-client';

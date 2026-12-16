@@ -1,5 +1,5 @@
 ---
-import { canAccess } from '../../lib/auth';
+import { ADMIN_PERSONAS, canAccess } from '../../lib/auth';
 import type { AdminUser } from '../../lib/admin-auth';
 
 interface Props {
@@ -9,53 +9,156 @@ interface Props {
 }
 
 const { user, back, active } = Astro.props;
-const roleLabel = user.role === 'owner' ? 'Sahib' : 'Partnyor';
+const persona = ADMIN_PERSONAS[user.role];
+const initial = Array.from(user.name.trim())[0]?.toUpperCase() ?? 'I';
 const currentPath = Astro.url.pathname.replace(/\/$/, '') || '/admin';
 
-const navItems = [
-  { key: 'dashboard', href: '/admin', label: 'İdarə paneli', always: true },
-  { key: 'business_logic', href: '/admin/business-logic', label: 'Biznes Planı & Sxema', badge: '10 Slayd' },
-  { key: 'products', href: '/admin/products', label: 'Məhsullar' },
-  { key: 'orders', href: '/admin/orders', label: 'Sifarişlər' },
-  { key: 'questions', href: '/admin/questions', label: 'Sual-Cavab' },
-  { key: 'reviews', href: '/admin/reviews', label: 'Rəylər' },
-  { key: 'analytics', href: '/admin/analytics', label: 'Analitika' },
-  { key: 'settings', href: '/admin/settings', label: 'Tənzimləmələr' },
-].filter((item) => item.always || canAccess(user.role, item.key));
+type NavGroup = 'atelier' | 'ops' | 'strategy';
+
+interface NavItem {
+  key: string;
+  href: string;
+  label: string;
+  group: NavGroup;
+  badge?: string;
+  always?: boolean;
+}
+
+const allNavItems: NavItem[] = [
+  { key: 'dashboard', href: '/admin', label: 'İdarə paneli', group: 'atelier', always: true },
+  { key: 'products', href: '/admin/products', label: 'Məhsullar', group: 'ops' },
+  { key: 'orders', href: '/admin/orders', label: 'Sifarişlər', group: 'ops' },
+  { key: 'questions', href: '/admin/questions', label: 'Sual-Cavab', group: 'ops' },
+  { key: 'reviews', href: '/admin/reviews', label: 'Rəylər', group: 'ops' },
+  { key: 'analytics', href: '/admin/analytics', label: 'Analitika', group: 'strategy' },
+  { key: 'settings', href: '/admin/settings', label: 'Tənzimləmələr', group: 'strategy' },
+  { key: 'business_logic', href: '/admin/business-logic', label: 'Biznes Sxeması', badge: '10 slayd', group: 'strategy' },
+];
+
+const navItems = allNavItems.filter((item) => item.always || canAccess(user.role, item.key));
 
 const isItemActive = (item: (typeof navItems)[number]) => {
   if (active) return active === item.key;
   if (item.href === '/admin') return currentPath === '/admin';
   return currentPath === item.href || currentPath.startsWith(`${item.href}/`);
 };
+
+const GROUPS: Array<{ key: NavGroup; caption: string }> = [
+  { key: 'atelier', caption: 'Atelye' },
+  { key: 'ops', caption: 'Kataloq & Əməliyyat' },
+  { key: 'strategy', caption: 'Strategiya & Sistem' },
+];
 ---
 <div class="admin">
   <header class="admin__bar">
-    <a class="admin__brand" href="/admin">Irzano Admin</a>
+    <div class="admin__brand-wrap">
+      <a class="admin__brand" href="/admin" aria-label="Irzano Atelier Admin">
+        <svg class="admin__monogram" viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="21" height="21" stroke="currentColor" stroke-width="1.15" />
+          <path d="M12 5.2L13.5 10.5L18.8 12L13.5 13.5L12 18.8L10.5 13.5L5.2 12L10.5 10.5L12 5.2Z" stroke="currentColor" stroke-width="1.1" stroke-linejoin="miter" />
+        </svg>
+        <span class="admin__wordmark">
+          <span class="admin__brand-main">IRZANO</span>
+          <span class="admin__brand-sub">ATELIER ADMIN</span>
+        </span>
+      </a>
+      <a class="admin__storelink" href="/" target="_blank" rel="noopener">
+        <span>Sayta bax</span>
+        <span aria-hidden="true">↗</span>
+      </a>
+    </div>
+
     <div class="admin__who">
-      <span>{user.name}</span>
-      <span class="admin__role">{roleLabel}</span>
+      <div class="admin__identity">
+        <span class="admin__avatar" aria-hidden="true">{initial}</span>
+        <div class="admin__identity-meta">
+          <span class="admin__identity-name">{user.name}</span>
+          <span class="admin__identity-loc">{persona.location}</span>
+        </div>
+      </div>
       <form method="POST" action="/api/admin/auth">
         <input type="hidden" name="action" value="logout" />
         <button type="submit" class="admin__logout">Çıxış</button>
       </form>
     </div>
   </header>
+
   <div class="admin__layout">
     <aside class="admin__aside" aria-label="Admin bölmələri">
-      <nav class="admin__nav">
-        {navItems.map((item) => (
-          <a
-            class={`admin__navlink ${item.key === 'business_logic' ? 'admin__navlink--featured' : ''} ${isItemActive(item) ? 'is-active' : ''}`}
-            href={item.href}
-            aria-current={isItemActive(item) ? 'page' : undefined}
-          >
-            <span>{item.label}</span>
-            {item.badge && <span class="admin__navbadge">{item.badge}</span>}
-          </a>
-        ))}
-      </nav>
+      {canAccess(user.role, 'products') && (
+        <a class="admin__quick-add" href="/admin/products/new">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span>Yeni məhsul əlavə et</span>
+        </a>
+      )}
+
+      {GROUPS.map((grp) => {
+        const items = navItems.filter((item) => item.group === grp.key);
+        if (!items.length) return null;
+        return (
+          <div class="admin__nav-group">
+            <span class="admin__nav-caption">{grp.caption}</span>
+            <nav class="admin__nav" aria-label={grp.caption}>
+              {items.map((item) => (
+                <a
+                  class={`admin__navlink ${item.key === 'business_logic' ? 'admin__navlink--featured' : ''} ${isItemActive(item) ? 'is-active' : ''}`}
+                  href={item.href}
+                  aria-current={isItemActive(item) ? 'page' : undefined}
+                >
+                  <span class="admin__navlink-main">
+                    {item.key === 'dashboard' && (
+                      <svg class="admin__navicon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <rect x="3" y="3" width="8" height="8" /><rect x="13" y="3" width="8" height="8" /><rect x="3" y="13" width="8" height="8" /><rect x="13" y="13" width="8" height="8" />
+                      </svg>
+                    )}
+                    {item.key === 'products' && (
+                      <svg class="admin__navicon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <path d="M6 7h12l1 13H5L6 7Z" /><path d="M9 7V5a3 3 0 0 1 6 0v2" />
+                      </svg>
+                    )}
+                    {item.key === 'orders' && (
+                      <svg class="admin__navicon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <path d="M3 7l9-4 9 4v10l-9 4-9-4V7Z" /><path d="M3 7l9 4 9-4M12 11v10" />
+                      </svg>
+                    )}
+                    {item.key === 'questions' && (
+                      <svg class="admin__navicon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <path d="M4 5h16v11H8l-4 4V5Z" />
+                      </svg>
+                    )}
+                    {item.key === 'reviews' && (
+                      <svg class="admin__navicon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <path d="M12 3l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1L3.2 9.4l6.1-.9L12 3Z" />
+                      </svg>
+                    )}
+                    {item.key === 'analytics' && (
+                      <svg class="admin__navicon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+                      </svg>
+                    )}
+                    {item.key === 'settings' && (
+                      <svg class="admin__navicon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1-2 2-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V20h-2.8v-.2a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1-2-2 .1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H4v-2.8h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1 2-2 .1.1a1.6 1.6 0 0 0 1.8.3 1.6 1.6 0 0 0 1-1.5V4h2.8v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1 2 2-.1.1a1.6 1.6 0 0 0-.3 1.8 1.6 1.6 0 0 0 1.5 1H20v2.8h-.2a1.6 1.6 0 0 0-1.5 1Z" />
+                      </svg>
+                    )}
+                    {item.key === 'business_logic' && (
+                      <svg class="admin__navicon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <rect x="3" y="4" width="7" height="5" /><rect x="14" y="4" width="7" height="5" /><rect x="8.5" y="15" width="7" height="5" /><path d="M6.5 9v3h11V9M12 12v3" />
+                      </svg>
+                    )}
+                    <span>{item.label}</span>
+                  </span>
+                  {item.badge && <span class="admin__navbadge num">{item.badge}</span>}
+                </a>
+              ))}
+            </nav>
+          </div>
+        );
+      })}
     </aside>
+
     <main class="admin__main">
       {back && <a class="admin__back" href={back.href}>← {back.label}</a>}
       <slot />

@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { db, ensureReady } from '../db';
 import { settings } from '../db/schema';
+import { parsePromoRulesJson, type PromoRule } from './promo';
 
 export interface CargoRule {
   carriers: string[];
@@ -17,11 +18,14 @@ export interface SiteSettings {
   paymentMode: 'manual' | 'gateway';
   installmentMonths: number;
   installmentMinAzn: number;
+  courierBaseFeeAzn: number;
+  freeCourierThresholdAzn: number;
   whatsapp: string;
   bakuHubAddress: string;
   nextLiquidFlightDate: string;
   nextEuDispatchLabel: string;
   cargoRules: Record<string, CargoRule>;
+  promoRules: PromoRule[];
 }
 
 export const DEFAULT_SETTINGS: SiteSettings = {
@@ -34,6 +38,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   paymentMode: 'manual',
   installmentMonths: 0,
   installmentMinAzn: 100,
+  courierBaseFeeAzn: 5,
+  freeCourierThresholdAzn: 150,
   whatsapp: '994997270599',
   bakuHubAddress: 'Bakı şəhəri, mərkəzi təhvil məntəqəsi (təsdiqdən sonra ünvan göndərilir)',
   nextLiquidFlightDate: '',
@@ -43,6 +49,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     supplements_vitamins: { carriers: ['Aser', 'Colibri', 'Expargo', 'Postlink', 'KoliPlus'], days: '7–14' },
     perfume_aerosol_liquid: { carriers: ['Aser', 'Colibri', 'Expargo'], days: '15–30' },
   },
+  promoRules: [],
 };
 
 function positiveOr(raw: string | undefined, fallback: number): number {
@@ -91,11 +98,14 @@ export async function getSiteSettings(): Promise<SiteSettings> {
         paymentMode: map.get('payment_mode') === 'gateway' ? 'gateway' : 'manual',
         installmentMonths: nonNegativeIntOr(map.get('installment_months'), DEFAULT_SETTINGS.installmentMonths),
         installmentMinAzn: positiveOr(map.get('installment_min_azn'), DEFAULT_SETTINGS.installmentMinAzn),
+        courierBaseFeeAzn: nonNegativeIntOr(map.get('courier_base_fee_azn'), DEFAULT_SETTINGS.courierBaseFeeAzn),
+        freeCourierThresholdAzn: nonNegativeIntOr(map.get('free_courier_threshold_azn'), DEFAULT_SETTINGS.freeCourierThresholdAzn),
         whatsapp: (map.get('whatsapp') || DEFAULT_SETTINGS.whatsapp).replace(/\D/g, '') || DEFAULT_SETTINGS.whatsapp,
         bakuHubAddress: map.get('baku_hub_address') || DEFAULT_SETTINGS.bakuHubAddress,
         nextLiquidFlightDate: map.get('next_liquid_flight_date') || '',
         nextEuDispatchLabel: map.get('next_eu_dispatch_label') || DEFAULT_SETTINGS.nextEuDispatchLabel,
         cargoRules,
+        promoRules: parsePromoRulesJson(map.get('promo_rules')),
       };
       settingsCache = { value, expiresAt: Date.now() + SETTINGS_TTL_MS };
       return value;

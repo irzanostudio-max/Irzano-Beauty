@@ -10,6 +10,7 @@ import {
   hashPassword,
   lockState,
   registerFailure,
+  resolveAdminDisplayName,
   verifyPassword,
   type Role,
 } from './auth';
@@ -66,7 +67,8 @@ export async function currentUser(cookies: AstroCookies): Promise<AdminUser | nu
   }
   const [user] = await db.select().from(users).where(eq(users.id, session.userId)).limit(1);
   if (!user) return null;
-  return { id: user.id, role: user.role as Role, name: user.name };
+  const role = user.role as Role;
+  return { id: user.id, role, name: resolveAdminDisplayName(role, user.name) };
 }
 
 export type LoginResult =
@@ -126,7 +128,8 @@ export async function login(account: string, password: string, cookies: AstroCoo
     expiresAt: now + SESSION_TTL_MS,
   });
   cookies.set(SESSION_COOKIE, token, cookieOptions(SESSION_TTL_MS));
-  return { ok: true, user: { id: user.id, role: user.role as Role, name: user.name } };
+  const role = user.role as Role;
+  return { ok: true, user: { id: user.id, role, name: resolveAdminDisplayName(role, user.name) } };
 }
 
 export async function logout(cookies: AstroCookies): Promise<void> {

@@ -11,6 +11,7 @@ import { canAccess } from '../../../lib/auth';
 import { validateProductInput, type ProductInput } from '../../../lib/product-input';
 import { getProductRow } from '../../../lib/product-repo';
 import { updateProduct, updateProductCopy } from '../../../lib/product-write';
+import { getSiteSettings } from '../../../lib/settings-repo';
 
 export const prerender = false;
 
@@ -25,13 +26,14 @@ const id = Astro.params.id!;
 let row = await getProductRow(id);
 if (!row) return Astro.redirect('/admin/products');
 
-const [media, alerts] = await Promise.all([
+const [media, alerts, settings] = await Promise.all([
   listProductMedia(id).then((list) =>
     list
       .map((m) => ({ id: m.id, image: toImageMedia(m) }))
       .filter((m): m is { id: string; image: NonNullable<ReturnType<typeof toImageMedia>> } => m.image !== null),
   ),
   isOwner ? listProductAlerts(id).catch(() => []) : Promise.resolve([]),
+  getSiteSettings().catch(() => null),
 ]);
 const activeAlerts = alerts.filter((a) => a.status === 'active');
 
@@ -47,8 +49,8 @@ if (Astro.request.method === 'POST') {
     await markProductAlertsNotified(id);
     return Astro.redirect(`/admin/products/${encodeURIComponent(id)}?alerts=notified`, 303);
   }
-  if (get('action') === 'unpublish' && user.role==='owner' && await unpublishProduct(id)) {
-    return Astro.redirect('/admin/products/'+encodeURIComponent(id)+'?archived=1',303);
+  if (get('action') === 'unpublish' && user.role === 'owner' && await unpublishProduct(id)) {
+    return Astro.redirect('/admin/products/' + encodeURIComponent(id) + '?archived=1', 303);
   }
   if (get('action') === 'save_copy') {
     const splitCsv = (raw: string) =>
@@ -100,7 +102,7 @@ const values = {
   sourceCountry: row.sourceCountry,
   cargoClass: row.cargoClass,
   weightGrams: row.weightGrams,
-  // Never put the cost into the props a partner's page would render.
+  // Never put the cost into the props Samira's page would render.
   ...(canEditCost ? { costEur: row.costEur, costDkk: row.costDkk } : {}),
   safety: row.safety,
 };
@@ -122,154 +124,260 @@ const copy = {
   howToUse: row.howToUse ?? '',
   target: row.target ?? '',
 };
+const previewThumbUrl = media[0] ? imageSrc(media[0].image, 320) : '';
 ---
 <AdminLayout title={row.officialName}>
-  <AdminShell user={user} back={{ href: '/admin/products', label: 'Məhsullar' }}>
-    <h1 class="admin__title">{row.officialName}</h1>
-    <p class="admin__lead">{row.brandKey} · {row.source === 'partner' ? 'partnyor məhsulu' : 'vault məhsulu'} · {row.status === 'published' ? 'dərc olunub' : 'qaralama'}</p>
-    {saved && <p class="saved" role="status">Yadda saxlanıldı.</p>}
-    {alertsNotified && <p class="saved" role="status">Aktiv bildirişlər göndərildi kimi işarələndi.</p>}
-    {row.status==='draft' && Astro.url.searchParams.has('archived') && <p role="status" class="saved">{adminText('archived','az')}</p>}
-    {user.role==='owner' && row.status==='published' && <details>
-      <summary>{adminText('archive','az')}</summary>
-      <form method="post"><button class="btn" name="action" value="unpublish">{adminText('archive','az')}</button></form>
-    </details>}
-    <ProductForm action={`/admin/products/${id}`} values={values} errors={errors} submitLabel="Yadda saxla" canEditCost={canEditCost} />
-
-    <section class="media" data-product-id={id}>
-      <h2 class="media__title">Şəkillər</h2>
-      <p class="media__lead num">{media.length} şəkil · JPG / PNG / WebP · maks. 12 MB</p>
-      <div class="media__grid">
-        {media.map((m) => (
-          <figure class="media__item" style={`--ph:${m.image.color}`}>
-            <img src={imageSrc(m.image, 320)} width={m.image.w} height={m.image.h} alt="" loading="lazy" />
-            <figcaption class="num">busy {m.image.busy.toFixed(3)}</figcaption>
-            <button type="button" class="media__del" data-media-id={m.id} aria-label="Şəkli sil">Sil</button>
-          </figure>
-        ))}
-        {media.length === 0 && <p class="media__empty">Hələ şəkil yoxdur.</p>}
+  <AdminShell user={user} active="products" back={{ href: '/admin/products', label: 'Məhsullar' }}>
+    <section class="admin-mast">
+      <div class="admin-mast__inner">
+        <div class="admin-mast__copy">
+          <p class="admin-mast__eyebrow">
+            {row.brandKey.toUpperCase()} · {row.source === 'partner' ? 'SAMİRA ƏLAVƏSİ' : 'VAULT KATALOQU'} · {row.status === 'published' ? 'DƏRC OLUNUB' : 'QARALAMA'}
+          </p>
+          <h1 class="admin__title">{row.officialName}</h1>
+          <p class="admin__lead">Məhsul məlumatları, foto studiyası və 3-dilli redaksiya mətnləri.</p>
+        </div>
+        <div class="admin-mast__actions">
+          {row.status === 'published' && (
+            <a class="atelier-btn atelier-btn--ghost" href={`/product/${row.slug}`} target="_blank" rel="noopener">
+              Saytda canlı bax ↗
+            </a>
+          )}
+          <a class="atelier-btn atelier-btn--ivory" href="#media-studio">Şəkil əlavə et ({media.length})</a>
+        </div>
       </div>
-      <label class="media__upload">
-        <input type="file" name="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
-        <span class="btn btn--ghost">+ Şəkil yüklə</span>
-        <span class="media__status" role="status" aria-live="polite"></span>
-      </label>
     </section>
 
-    <section class="copystudio" data-product-id={id}>
-      <h2 class="media__title">Məhsul təsvirləri (AZ / RU / EN)</h2>
-      <p class="media__lead">Üç dildə redaksiya təsviri, aktiv maddələr, faydalar və istifadə qaydasını yeniləyin.</p>
-      <form method="POST" class="studio">
-        <input type="hidden" name="action" value="save_copy" />
-        <label class="field field--wide">
-          <span>Azərbaycan təsviri</span>
-          <textarea name="summaryAz" rows="3">{copy.summaryAz}</textarea>
-        </label>
-        <label class="field field--wide">
-          <span>Русское описание</span>
-          <textarea name="summaryRu" rows="3">{copy.summaryRu}</textarea>
-        </label>
-        <label class="field field--wide">
-          <span>English description</span>
-          <textarea name="summaryEn" rows="3">{copy.summaryEn}</textarea>
-        </label>
-        <div class="studio__grid">
-          <label class="field">
-            <span>Əsas komponentlər (vergüllə ayırın)</span>
-            <input type="text" name="keyActives" value={copy.keyActives.join(', ')} />
-          </label>
-          <label class="field">
-            <span>Faydalar (vergüllə ayırın)</span>
-            <input type="text" name="benefits" value={copy.benefits.join(', ')} />
-          </label>
-          <label class="field">
-            <span>İstifadə qaydası</span>
-            <input type="text" name="howToUse" value={copy.howToUse} />
-          </label>
-          <label class="field">
-            <span>Kimlər üçündür</span>
-            <input type="text" name="target" value={copy.target} />
-          </label>
-        </div>
-        <div class="studio__actions">
-          <button type="submit" class="btn">Təsvirləri yadda saxla</button>
-        </div>
-      </form>
-    </section>
+    {saved && <p class="saved" role="status">Dəyişikliklər yadda saxlanıldı.</p>}
+    {alertsNotified && <p class="saved" role="status">Aktiv bildirişlər göndərildi kimi işarələndi.</p>}
+    {row.status === 'draft' && Astro.url.searchParams.has('archived') && <p role="status" class="saved">{adminText('archived', 'az')}</p>}
 
-    {isOwner && (
-      <section class="media">
-        <h2 class="media__title">Qiymət / Stok Bildiriş Abunələri ({activeAlerts.length} aktiv)</h2>
-        <p class="media__lead">Qiymət və ya Bakı stoku yeniləndikdən sonra gözləyən abunəçilərə xəbər verib statusu yeniləyin.</p>
-        {alerts.length === 0 ? (
-          <p class="notice">Bu məhsul üzrə hələ bildiriş abunəliyi yoxdur.</p>
-        ) : (
-          <>
-            {activeAlerts.length > 0 && (
-              <form method="POST" style="margin-bottom: 14px;">
-                <input type="hidden" name="action" value="mark_alerts_notified" />
-                <button type="submit" class="btn">Aktiv abunələri “Bildirildi” işarələ ({activeAlerts.length})</button>
-              </form>
-            )}
-            <div class="tablewrap">
-              <table class="dtable">
-                <thead><tr><th>Növ</th><th>Kanal</th><th>Əlaqə</th><th>Status</th><th>Əməliyyat</th></tr></thead>
-                <tbody>
-                  {alerts.map((a) => {
-                    const digits = a.contactValue.replace(/\D/g, '');
-                    const alertMsg = encodeURIComponent(`Salam! İzlədiyiniz "${row.officialName}" məhsulu artıq mövcuddur / qiyməti yeniləndi.`);
-                    const contactHref = a.contactChannel === 'whatsapp' && digits
-                      ? `https://wa.me/${digits}?text=${alertMsg}`
-                      : `mailto:${encodeURIComponent(a.contactValue)}?subject=${encodeURIComponent(row.officialName)}&body=${alertMsg}`;
-                    return (
-                      <tr>
-                        <td>{a.alertType}</td>
-                        <td>{a.contactChannel}</td>
-                        <td class="num">{a.contactValue}</td>
-                        <td><span class={`tag tag--${a.status === 'active' ? 'draft' : 'published'}`}>{a.status}</span></td>
-                        <td>
-                          {a.status === 'active' ? (
-                            <a class="btn btn--ghost" href={contactHref} target="_blank" rel="noopener">Xəbər ver →</a>
-                          ) : '—'}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
+    <nav class="studio-tabs" aria-label="Redaktor bölmələri">
+      <a class="studio-tab is-active" href="#product-editor">01 · Məlumat &amp; Qiymət</a>
+      <a class="studio-tab" href="#media-studio">02 · Foto Studiyası ({media.length})</a>
+      <a class="studio-tab" href="#copy-studio">03 · AZ / RU / EN Təsvirlər</a>
+      {isOwner && <a class="studio-tab" href="#price-alerts">04 · Bildirişlər ({activeAlerts.length})</a>}
+    </nav>
+
+    <div class="studio-main">
+      {user.role === 'owner' && row.status === 'published' && (
+        <details class="archive-box">
+          <summary>{adminText('archive', 'az')} (yalnız Cavid)</summary>
+          <div class="archive-box__body">
+            <span>Məhsul qaralama statusuna keçirilir, lakin sifariş tarixçəsi və fotolar qorunur.</span>
+            <form method="post">
+              <button class="btn btn--danger btn--small" name="action" value="unpublish">{adminText('archive', 'az')}</button>
+            </form>
+          </div>
+        </details>
+      )}
+
+      <ProductForm
+        action={`/admin/products/${id}`}
+        values={values}
+        errors={errors}
+        submitLabel="Yadda saxla"
+        canEditCost={canEditCost}
+        previewThumbUrl={previewThumbUrl}
+        usdAzn={settings?.usdAzn ?? 1.7}
+      />
+
+      <section class="media" id="media-studio" data-product-id={id}>
+        <div class="studio-section__head">
+          <div>
+            <span class="studio-section__eyebrow">02 · Foto Studiyası</span>
+            <h2 class="media__title">Məhsul Şəkilləri</h2>
+          </div>
+          <span class="studio-section__note num">{media.length} şəkil · JPG / PNG / WebP · maks. 12 MB</span>
+        </div>
+
+        <div class="media__grid" style="margin-top:16px;">
+          {media.map((m, idx) => (
+            <figure class="media__item" style={`--ph:${m.image.color}`}>
+              <img src={imageSrc(m.image, 320)} width={m.image.w} height={m.image.h} alt="" loading="lazy" />
+              <figcaption class="num">
+                <span>{idx === 0 ? 'Əsas örtük' : `Şəkil ${String(idx + 1).padStart(2, '0')}`}</span>
+                <span>{m.image.w}×{m.image.h}</span>
+              </figcaption>
+              <button type="button" class="media__del" data-media-id={m.id} aria-label="Şəkli sil">Sil</button>
+            </figure>
+          ))}
+          {media.length === 0 && <p class="media__empty">Hələ şəkil yüklənməyib. Aşağıdakı sahədən əlavə edin.</p>}
+        </div>
+
+        <label class="media__dropzone" data-dropzone>
+          <input type="file" name="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
+          <strong>Şəkilləri bura sürüşdürün və ya seçin</strong>
+          <small>Avtomatik WebP optimizasiyası tətbiq olunur · Bir neçə şəkli eyni anda yükləmək olar</small>
+          <span class="btn btn--ghost btn--small">+ Fayl seç</span>
+          <span class="media__status" role="status" aria-live="polite"></span>
+        </label>
       </section>
-    )}
+
+      <section class="copystudio studio-section" id="copy-studio" data-product-id={id}>
+        <div class="studio-section__head">
+          <div>
+            <span class="studio-section__eyebrow">03 · Redaksiya Mətnləri</span>
+            <h2 class="media__title">Məhsul Təsvirləri (AZ / RU / EN)</h2>
+          </div>
+          <div class="lang-tabs" role="tablist" aria-label="Təsvir dili">
+            <button type="button" class="lang-tab" role="tab" aria-selected="true" data-copy-tab="all">Hamısı</button>
+            <button type="button" class="lang-tab" role="tab" aria-selected="false" data-copy-tab="az">AZ</button>
+            <button type="button" class="lang-tab" role="tab" aria-selected="false" data-copy-tab="ru">RU</button>
+            <button type="button" class="lang-tab" role="tab" aria-selected="false" data-copy-tab="en">EN</button>
+          </div>
+        </div>
+
+        <form method="POST" class="studio">
+          <input type="hidden" name="action" value="save_copy" />
+          <label class="field field--wide" data-copy-lang="az">
+            <span>Azərbaycan təsviri</span>
+            <textarea name="summaryAz" rows="3" placeholder="Məhsulun əsas təsiri, teksturası və fərqi...">{copy.summaryAz}</textarea>
+          </label>
+          <label class="field field--wide" data-copy-lang="ru">
+            <span>Русское описание</span>
+            <textarea name="summaryRu" rows="3" placeholder="Ключевое действие и свойства продукта...">{copy.summaryRu}</textarea>
+          </label>
+          <label class="field field--wide" data-copy-lang="en">
+            <span>English description</span>
+            <textarea name="summaryEn" rows="3" placeholder="Key clinical highlights and editorial summary...">{copy.summaryEn}</textarea>
+          </label>
+
+          <div class="studio__grid">
+            <label class="field">
+              <span>Əsas komponentlər (vergüllə ayırın)</span>
+              <input type="text" name="keyActives" value={copy.keyActives.join(', ')} placeholder="Retinaldehid, Niasinamid, Hialuron" />
+            </label>
+            <label class="field">
+              <span>Faydalar (vergüllə ayırın)</span>
+              <input type="text" name="benefits" value={copy.benefits.join(', ')} placeholder="Baryer bərpası, Parlaq ton" />
+            </label>
+            <label class="field">
+              <span>İstifadə qaydası</span>
+              <input type="text" name="howToUse" value={copy.howToUse} placeholder="Axşam təmiz dəriyə 2–3 damcı" />
+            </label>
+            <label class="field">
+              <span>Kimlər üçündür</span>
+              <input type="text" name="target" value={copy.target} placeholder="Quru, həssas və qarışıq dəri" />
+            </label>
+          </div>
+
+          <div class="studio__actions">
+            <button type="submit" class="btn">Təsvirləri yadda saxla</button>
+          </div>
+        </form>
+      </section>
+
+      {isOwner && (
+        <section class="media" id="price-alerts">
+          <div class="studio-section__head">
+            <div>
+              <span class="studio-section__eyebrow">04 · Yalnız Cavid Üçün</span>
+              <h2 class="media__title">Qiymət / Stok Bildiriş Abunələri ({activeAlerts.length} aktiv)</h2>
+            </div>
+            <span class="studio-section__note">Qiymət və ya Bakı stoku yeniləndikdən sonra abunəçilərə xəbər verin</span>
+          </div>
+
+          <div style="margin-top:16px;">
+            {alerts.length === 0 ? (
+              <p class="notice">Bu məhsul üzrə hələ bildiriş abunəliyi yoxdur.</p>
+            ) : (
+              <>
+                {activeAlerts.length > 0 && (
+                  <form method="POST" style="margin-bottom: 14px;">
+                    <input type="hidden" name="action" value="mark_alerts_notified" />
+                    <button type="submit" class="btn">Aktiv abunələri “Bildirildi” işarələ ({activeAlerts.length})</button>
+                  </form>
+                )}
+                <div class="tablewrap">
+                  <table class="dtable">
+                    <thead><tr><th>Növ</th><th>Kanal</th><th>Əlaqə</th><th>Status</th><th>Əməliyyat</th></tr></thead>
+                    <tbody>
+                      {alerts.map((a) => {
+                        const digits = a.contactValue.replace(/\D/g, '');
+                        const alertMsg = encodeURIComponent(`Salam! İzlədiyiniz "${row.officialName}" məhsulu artıq mövcuddur / qiyməti yeniləndi.`);
+                        const contactHref = a.contactChannel === 'whatsapp' && digits
+                          ? `https://wa.me/${digits}?text=${alertMsg}`
+                          : `mailto:${encodeURIComponent(a.contactValue)}?subject=${encodeURIComponent(row.officialName)}&body=${alertMsg}`;
+                        return (
+                          <tr>
+                            <td>{a.alertType}</td>
+                            <td>{a.contactChannel}</td>
+                            <td class="num">{a.contactValue}</td>
+                            <td><span class={`tag tag--${a.status === 'active' ? 'draft' : 'published'}`}>{a.status}</span></td>
+                            <td>
+                              {a.status === 'active' ? (
+                                <a class="btn btn--ghost btn--small" href={contactHref} target="_blank" rel="noopener">Xəbər ver →</a>
+                              ) : '—'}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+      )}
+    </div>
   </AdminShell>
 </AdminLayout>
 
 <script>
   import { flash, toast } from '../../../scripts/toast';
   import { feedback } from '../../../i18n/feedback';
-  const section = document.querySelector<HTMLElement>('.media');
+
+  const section = document.querySelector<HTMLElement>('#media-studio[data-product-id]');
   if (section) {
     const productId = section.dataset.productId!;
     const input = section.querySelector<HTMLInputElement>('input[type=file]')!;
     const status = section.querySelector<HTMLElement>('.media__status')!;
+    const dropzone = section.querySelector<HTMLElement>('[data-dropzone]');
 
-    input.addEventListener('change', async () => {
-      if (!input.files?.length) return;
-      status.textContent = 'Yüklənir…';
+    const uploadFiles = async (files: FileList | File[]) => {
+      const list = Array.from(files);
+      if (!list.length) return;
+      status.textContent = `${list.length} fayl yüklənir…`;
       const body = new FormData();
       body.append('productId', productId);
-      for (const file of Array.from(input.files)) body.append('file', file);
+      for (const file of list) body.append('file', file);
       try {
         const res = await fetch('/api/admin/upload', { method: 'POST', body });
         const out = await res.json();
         if (!res.ok || !out.success) throw new Error(out.error || 'yükləmə alınmadı');
-        flash('uploaded'); location.reload();
-      } catch (err) {
-        status.textContent = feedback('failed'); toast(status.textContent, {type:'error'});
+        flash('uploaded');
+        location.reload();
+      } catch {
+        status.textContent = feedback('failed');
+        toast(status.textContent, { type: 'error' });
         input.value = '';
       }
+    };
+
+    input.addEventListener('change', () => {
+      if (input.files?.length) uploadFiles(input.files);
     });
+
+    if (dropzone) {
+      ['dragenter', 'dragover'].forEach((ev) => {
+        dropzone.addEventListener(ev, (e) => {
+          e.preventDefault();
+          dropzone.classList.add('is-dragover');
+        });
+      });
+      ['dragleave', 'drop'].forEach((ev) => {
+        dropzone.addEventListener(ev, (e) => {
+          e.preventDefault();
+          dropzone.classList.remove('is-dragover');
+        });
+      });
+      dropzone.addEventListener('drop', (e) => {
+        const dt = (e as DragEvent).dataTransfer;
+        if (dt?.files?.length) uploadFiles(dt.files);
+      });
+    }
 
     section.addEventListener('click', async (e) => {
       const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.media__del');
@@ -282,11 +390,28 @@ const copy = {
         });
         const out = await res.json();
         if (!res.ok || !out.success) throw new Error(out.error || 'silinmədi');
-        flash('removed'); location.reload();
-      } catch (err) {
-        status.textContent = feedback('failed'); toast(status.textContent, {type:'error'});
+        flash('removed');
+        location.reload();
+      } catch {
+        status.textContent = feedback('failed');
+        toast(status.textContent, { type: 'error' });
         btn.disabled = false;
       }
+    });
+  }
+
+  const copyStudio = document.querySelector<HTMLElement>('#copy-studio');
+  if (copyStudio) {
+    const tabs = Array.from(copyStudio.querySelectorAll<HTMLButtonElement>('[data-copy-tab]'));
+    const panels = Array.from(copyStudio.querySelectorAll<HTMLElement>('[data-copy-lang]'));
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const target = tab.dataset.copyTab || 'all';
+        tabs.forEach((t) => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
+        panels.forEach((p) => {
+          p.hidden = target !== 'all' && p.dataset.copyLang !== target;
+        });
+      });
     });
   }
 </script>

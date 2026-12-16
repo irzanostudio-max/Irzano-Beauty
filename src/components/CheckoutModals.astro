@@ -1,0 +1,289 @@
+---
+import { AZ_CITIES } from '../lib/az-regions';
+import { commerce } from '../i18n/commerce';
+import type { Lang } from '../lib/types';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const cm = commerce(lang).checkoutUi;
+---
+
+<!-- 1. Add / Edit Address Modal (Trendyol Image 6, 7, 10) -->
+<dialog class="co-modal" id="co-address-modal" data-co-address-modal aria-labelledby="co-addr-title">
+  <div class="co-modal__shell">
+    <div class="co-modal__head">
+      <h2 id="co-addr-title" data-addr-modal-title>{cm.addressModal.title}</h2>
+      <button type="button" class="co-modal__close" data-modal-close="co-address-modal" aria-label="×">×</button>
+    </div>
+
+    <div class="co-modal__body">
+      <div class="co-alert-banner" role="note">
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+          <circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+          <path d="M10 6v5m0 2.5v1" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" />
+        </svg>
+        <p>{cm.addressModal.customsWarn}</p>
+      </div>
+
+      <form class="co-addr-form" id="co-addr-modal-form" data-addr-modal-form novalidate>
+        <div class="co-addr-form__row2">
+          <div class="field">
+            <label for="co-m-fname" class="field__label">{cm.addressModal.firstName}</label>
+            <input id="co-m-fname" type="text" name="firstName" required minlength="2" maxlength="60" autocomplete="given-name" placeholder={cm.addressModal.firstNamePh} />
+            <p class="field__err" data-m-err="firstName" hidden></p>
+          </div>
+          <div class="field">
+            <label for="co-m-lname" class="field__label">{cm.addressModal.lastName}</label>
+            <input id="co-m-lname" type="text" name="lastName" required minlength="2" maxlength="60" autocomplete="family-name" placeholder={cm.addressModal.lastNamePh} />
+            <p class="field__err" data-m-err="lastName" hidden></p>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="co-label-row">
+            <label for="co-m-fin" class="field__label">{cm.addressModal.finLabel}</label>
+            <button type="button" class="co-link-btn" data-open-fin-help>{cm.addressModal.finWhatIs}</button>
+          </div>
+          <input id="co-m-fin" type="text" name="finCode" maxlength="7" autocomplete="off" style="text-transform:uppercase" placeholder={cm.addressModal.finPh} />
+          <label class="check co-foreign-check">
+            <input type="checkbox" name="finForeignResident" data-m-fin-foreign />
+            <span>{cm.addressModal.finForeignToggle}</span>
+          </label>
+          <p class="field__err" data-m-err="finCode" hidden></p>
+        </div>
+
+        <div class="field">
+          <label for="co-m-phone" class="field__label">{cm.addressModal.phoneLabel}</label>
+          <div class="co-phone-split">
+            <span class="co-phone-prefix" aria-hidden="true">+994</span>
+            <input id="co-m-phone" type="tel" name="phoneLocal" required inputmode="tel" autocomplete="tel-national" placeholder="(__) ___ __ __" maxlength="16" />
+          </div>
+          <p class="field__err" data-m-err="phoneLocal" hidden></p>
+        </div>
+
+        <div class="co-addr-form__row2">
+          <div class="field">
+            <label for="co-m-city" class="field__label">{cm.addressModal.cityLabel}</label>
+            <select id="co-m-city" name="city" required>
+              <option value="">{cm.addressModal.chooseOpt}</option>
+              {AZ_CITIES.map((c) => (
+                <option value={c.id}>{c.label[lang]}</option>
+              ))}
+            </select>
+            <p class="field__err" data-m-err="city" hidden></p>
+          </div>
+          <div class="field">
+            <label for="co-m-rayon" class="field__label">{cm.addressModal.rayonLabel}</label>
+            <select id="co-m-rayon" name="rayon" required disabled>
+              <option value="">{cm.addressModal.chooseOpt}</option>
+            </select>
+            <p class="field__err" data-m-err="rayon" hidden></p>
+          </div>
+        </div>
+
+        <div class="co-address-callout">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <circle cx="10" cy="10" r="8.5" fill="currentColor" opacity="0.16" />
+            <circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.4" />
+            <path d="M10 6v4.8m0 2.7v.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" />
+          </svg>
+          <p>{cm.addressModal.addressHint}</p>
+        </div>
+
+        <div class="field">
+          <div class="co-label-row">
+            <label for="co-m-addr" class="field__label">{cm.addressModal.addressLabel}</label>
+            <span class="co-char-count num" data-m-addr-count>0 / 250</span>
+          </div>
+          <textarea
+            id="co-m-addr"
+            name="address"
+            rows="3"
+            minlength="10"
+            maxlength="250"
+            required
+            placeholder={cm.addressModal.addressPh}
+          ></textarea>
+          <p class="field__err" data-m-err="address" hidden></p>
+        </div>
+
+        <div class="field">
+          <label for="co-m-title" class="field__label">{cm.addressModal.addressTitleLabel}</label>
+          <input id="co-m-title" type="text" name="addressTitle" required minlength="2" maxlength="80" placeholder={cm.addressModal.addressTitlePh} />
+          <p class="field__err" data-m-err="addressTitle" hidden></p>
+        </div>
+
+        <button type="submit" class="btn co-addr-form__submit" data-m-addr-save>{cm.addressModal.saveBtn}</button>
+      </form>
+    </div>
+  </div>
+</dialog>
+
+<!-- 2. "FIN kodu Nədir?" Visual ID Guide Modal (Image 8) -->
+<dialog class="co-modal co-modal--guide" id="co-fin-help-modal" data-co-fin-help-modal aria-labelledby="co-fin-help-title">
+  <div class="co-fin-guide">
+    <div class="co-fin-guide__head">
+      <h2 id="co-fin-help-title">{cm.finHelpModal.title}</h2>
+      <button type="button" class="co-fin-guide__close" data-modal-close="co-fin-help-modal" aria-label={cm.finHelpModal.close}>×</button>
+    </div>
+    <p class="co-fin-guide__lead">{cm.finHelpModal.citizenLine}</p>
+
+    <div class="co-fin-guide__cards" aria-hidden="true">
+      <!-- Old classic blue Azerbaijan ID card SVG -->
+      <svg viewBox="0 0 260 165" class="co-id-svg">
+        <rect x="2" y="2" width="256" height="161" rx="8" fill="#eaf5fb" stroke="#9ecae4" stroke-width="2" />
+        <rect x="2" y="2" width="256" height="32" rx="8" fill="#1769aa" />
+        <rect x="2" y="22" width="256" height="12" fill="#1769aa" />
+        <text x="130" y="16" text-anchor="middle" fill="#ffffff" font-size="8.5" font-weight="700">AZƏRBAYCAN RESPUBLİKASI</text>
+        <text x="130" y="28" text-anchor="middle" fill="#d9eefb" font-size="7">VƏTƏNDAŞININ ŞƏXSİYYƏT VƏSİQƏSİ</text>
+        <circle cx="24" cy="60" r="13" fill="#b7dced" stroke="#1769aa" stroke-width="1" />
+        <rect x="14" y="82" width="48" height="44" fill="#ffffff" stroke="#a6cadf" />
+        <text x="38" y="107" text-anchor="middle" fill="#5e788a" font-size="9" font-weight="700">FOTO</text>
+        <text x="74" y="48" fill="#15476e" font-size="7" font-weight="700">Seriya AZE № 00000000</text>
+        <text x="74" y="64" fill="#3a5263" font-size="6.5">Soyadı: XXXXXXX</text>
+        <text x="74" y="79" fill="#3a5263" font-size="6.5">Adı: XXXXXX</text>
+        <text x="74" y="94" fill="#3a5263" font-size="6.5">Atasının adı: XXXXXXX</text>
+        <text x="74" y="109" fill="#3a5263" font-size="6.5">Doğulduğu tarix: 01.01.1991</text>
+        <text x="14" y="140" fill="#20313d" font-size="7.5" font-family="monospace">I&lt;XXXXXXXXXXXX&lt;&lt;XXXXXX&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;</text>
+        <text x="14" y="153" fill="#20313d" font-size="7.5" font-family="monospace">00000000&lt;3AZE9101011M300101&lt;</text>
+        <rect x="176" y="143" width="54" height="14" rx="2" fill="#ffd54f" stroke="#c99300" stroke-width="1" />
+        <text x="203" y="153" text-anchor="middle" fill="#141414" font-size="8" font-weight="800" font-family="monospace">7BGCWF0</text>
+        <text x="234" y="153" fill="#20313d" font-size="7.5" font-family="monospace">&lt;4</text>
+      </svg>
+
+      <!-- New biometric Azerbaijan ID card SVG -->
+      <svg viewBox="0 0 260 165" class="co-id-svg">
+        <rect x="2" y="2" width="256" height="161" rx="8" fill="#f3eee2" stroke="#c8b896" stroke-width="2" />
+        <rect x="2" y="2" width="256" height="24" rx="8" fill="#2b3821" />
+        <rect x="2" y="16" width="256" height="10" fill="#2b3821" />
+        <text x="130" y="17" text-anchor="middle" fill="#f8f5ee" font-size="7.2" font-weight="600">AZƏRBAYCAN RESPUBLİKASI · IDENTITY CARD</text>
+        <rect x="12" y="38" width="52" height="66" rx="3" fill="#ddd6c8" stroke="#b5aa95" />
+        <circle cx="38" cy="63" r="13" fill="#b4aa97" />
+        <path d="M20 96c3-12 33-12 36 0" fill="#b4aa97" />
+        <text x="76" y="45" fill="#6b6357" font-size="6">SOYADI / SURNAME</text>
+        <text x="76" y="55" fill="#1e201c" font-size="7.5" font-weight="700">HUSEYN</text>
+        <text x="76" y="69" fill="#6b6357" font-size="6">ADI / GIVEN NAME</text>
+        <text x="76" y="79" fill="#1e201c" font-size="7.5" font-weight="700">AYSEL</text>
+        <text x="76" y="94" fill="#6b6357" font-size="6">VƏTƏNDAŞLIQ / NATIONALITY</text>
+        <text x="76" y="104" fill="#1e201c" font-size="7.5" font-weight="600">AZƏRBAYCAN</text>
+        <text x="76" y="121" fill="#6b6357" font-size="6">VƏSİQƏNİN NÖMRƏSİ / CARD NO</text>
+        <text x="76" y="131" fill="#1e201c" font-size="7.5" font-weight="600">AA0000000</text>
+        <text x="166" y="118" fill="#6b6357" font-size="5.8" font-weight="700">FƏRDİ EYNİLƏŞDİRMƏ / PIN</text>
+        <rect x="166" y="122" width="66" height="17" rx="3" fill="#ffd54f" stroke="#b5862e" stroke-width="1.2" />
+        <text x="199" y="134" text-anchor="middle" fill="#141414" font-size="9" font-weight="800" font-family="monospace">3C15N76</text>
+      </svg>
+    </div>
+
+    <p class="co-fin-guide__sub">{cm.finHelpModal.nonCitizenLine}</p>
+    <button type="button" class="btn co-fin-guide__btn" data-modal-close="co-fin-help-modal">{cm.finHelpModal.close}</button>
+  </div>
+</dialog>
+
+<!-- 3. Nested FIN Confirmation Modal (Image 9) -->
+<dialog class="co-modal co-modal--compact" id="co-fin-confirm-modal" data-co-fin-confirm-modal aria-labelledby="co-fin-confirm-title">
+  <div class="co-confirm-box">
+    <button type="button" class="co-modal__close co-confirm-box__close" data-modal-close="co-fin-confirm-modal" aria-label="×">×</button>
+    <div class="co-confirm-box__icon" aria-hidden="true">!</div>
+    <h2 id="co-fin-confirm-title">{cm.finConfirmModal.title}</h2>
+    <p class="co-confirm-box__body">{cm.finConfirmModal.body}</p>
+    <p class="co-confirm-box__q" data-fin-confirm-q></p>
+    <div class="co-confirm-box__actions">
+      <button type="button" class="btn" data-fin-confirm-yes>{cm.finConfirmModal.confirm}</button>
+      <button type="button" class="btn btn--outline" data-fin-confirm-edit>{cm.finConfirmModal.change}</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- 4. Nested Mobile Phone OTP Verification Modal (Image 11) -->
+<dialog class="co-modal co-modal--compact" id="co-phone-otp-modal" data-co-phone-otp-modal aria-labelledby="co-otp-title">
+  <div class="co-otp-box">
+    <button type="button" class="co-modal__close co-confirm-box__close" data-modal-close="co-phone-otp-modal" aria-label="×">×</button>
+    <div class="co-otp-box__icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6">
+        <rect x="6.5" y="2.5" width="11" height="19" rx="2" />
+        <path d="M9.5 7.5h5M9.5 10.5h3M11 18h2" stroke-linecap="square" />
+      </svg>
+    </div>
+    <h2 id="co-otp-title">{cm.phoneOtpModal.title}</h2>
+    <p class="co-otp-box__desc" data-otp-desc></p>
+
+    <div class="co-otp-box__dev" data-otp-dev-note hidden></div>
+    <div class="co-otp-box__fallback" data-otp-fallback-note hidden>
+      <p>{cm.phoneOtpModal.fallbackNote}</p>
+      <button type="button" class="btn" data-otp-fallback-save>{cm.phoneOtpModal.fallbackContinueBtn}</button>
+    </div>
+
+    <form class="co-otp-form" data-otp-form>
+      <label class="co-otp-box__timer" data-otp-timer></label>
+      <div class="co-otp-digits" data-otp-digits>
+        {Array.from({ length: 6 }).map((_, idx) => (
+          <input
+            type="text"
+            inputmode="numeric"
+            autocomplete={idx === 0 ? 'one-time-code' : 'off'}
+            maxlength="1"
+            pattern="[0-9]"
+            aria-label={`Digit ${idx + 1}`}
+            data-otp-digit={idx}
+          />
+        ))}
+      </div>
+      <p class="field__err" data-otp-err hidden role="alert"></p>
+      <button type="submit" class="btn co-otp-box__submit" data-otp-submit disabled>{cm.phoneOtpModal.continueBtn}</button>
+      <button type="button" class="co-otp-box__resend" data-otp-resend disabled>{cm.phoneOtpModal.resendBtn}</button>
+    </form>
+  </div>
+</dialog>
+
+<!-- 5. "Gəl-Al Məntəqəsi nədir?" Info Modal (Image 13) -->
+<dialog class="co-modal co-modal--info" id="co-gel-al-modal" data-co-gel-al-modal aria-labelledby="co-gel-al-title">
+  <div class="co-gel-al-box">
+    <div class="co-modal__head">
+      <h2 id="co-gel-al-title">{cm.gelAlModal.title}</h2>
+      <button type="button" class="co-modal__close" data-modal-close="co-gel-al-modal" aria-label={cm.gelAlModal.close}>×</button>
+    </div>
+    <div class="co-modal__body co-gel-al-box__body">
+      <p class="co-gel-al-box__intro">{cm.gelAlModal.intro}</p>
+      <ul class="co-gel-al-box__bullets">
+        {cm.gelAlModal.bullets.map((b) => (
+          <li>{b}</li>
+        ))}
+      </ul>
+
+      <h3 class="co-gel-al-box__subhead">{cm.gelAlModal.optionsHeading}</h3>
+
+      <div class="co-gel-al-option">
+        <div class="co-gel-al-option__pin" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M12 21s7-6.2 7-11.5a7 7 0 1 0-14 0C5 14.8 12 21 12 21Z" />
+            <rect x="9" y="7" width="6" height="5" />
+          </svg>
+        </div>
+        <p><strong>{cm.gelAlModal.optBranchTitle}</strong> {cm.gelAlModal.optBranchDesc}</p>
+      </div>
+
+      <div class="co-gel-al-option">
+        <div class="co-gel-al-option__pin" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M12 21s7-6.2 7-11.5a7 7 0 1 0-14 0C5 14.8 12 21 12 21Z" />
+            <circle cx="12" cy="9.5" r="3" />
+          </svg>
+        </div>
+        <p><strong>{cm.gelAlModal.optLockerTitle}</strong> {cm.gelAlModal.optLockerDesc}</p>
+      </div>
+
+      <div class="co-gel-al-option co-gel-al-option--eco">
+        <div class="co-gel-al-option__pin co-gel-al-option__pin--eco" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M5 17c4-8 11-11 15-11 0 7-4 13-12 13-1.2 0-2.2-.3-3-.8Z" />
+            <path d="M4 20c3-4 6-6 10-8" />
+          </svg>
+        </div>
+        <p>{cm.gelAlModal.ecoNote}</p>
+      </div>
+    </div>
+  </div>
+</dialog>

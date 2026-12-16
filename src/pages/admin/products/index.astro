@@ -2,69 +2,180 @@
 import AdminShell from '../../../components/admin/AdminShell.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { activeAlertCountsByProduct } from '../../../lib/alerts-repo';
-import { categoryLabel } from '../../../lib/catalog';
+import { canAccess } from '../../../lib/auth';
+import { CATEGORY_ORDER, categoryLabel } from '../../../lib/catalog';
+import { imageSrc } from '../../../lib/media';
 import { formatRange, priceRange } from '../../../lib/price';
-import { adminListProducts } from '../../../lib/product-repo';
+import { adminListProductThumbs, adminListProducts } from '../../../lib/product-repo';
 
 export const prerender = false;
 
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/admin/login');
+if (!canAccess(user.role, 'products')) return new Response('Forbidden', { status: 403 });
 
-const [rows, alertCounts] = await Promise.all([
-  adminListProducts(),
-  activeAlertCountsByProduct().catch(() => new Map<string, number>()),
-]);
 const isOwner = user.role === 'owner';
+const [rows, thumbs, alertCounts] = await Promise.all([
+  adminListProducts(),
+  adminListProductThumbs(),
+  isOwner ? activeAlertCountsByProduct().catch(() => new Map<string, number>()) : Promise.resolve(new Map<string, number>()),
+]);
 
 const CARGO: Record<string, string> = {
   standard_cosmetics_bags: 'Kosmetika',
   supplements_vitamins: 'Vitamin',
   perfume_aerosol_liquid: 'Ətir / maye',
 };
-const FULFILLMENT: Record<string, string> = { baku_stock: 'Bakıda', europe_preorder: 'Sifarişlə' };
+const FULFILLMENT: Record<string, string> = { baku_stock: 'Bakıda', europe_preorder: 'Avropa sifarişi' };
 
 const published = rows.filter((r) => r.status === 'published').length;
 const drafts = rows.length - published;
+const samiraCount = rows.filter((r) => r.source === 'partner').length;
+const bakuCount = rows.filter((r) => r.fulfillmentMode === 'baku_stock' && r.bakuStockQty > 0).length;
+const unpricedCount = rows.filter((r) => r.priceMin === null || r.priceMin <= 0).length;
 ---
 <AdminLayout title="Məhsullar">
-  <AdminShell user={user} back={{ href: '/admin', label: 'Panel' }}>
-    <div class="phead">
-      <div>
-        <h1 class="admin__title">Məhsullar</h1>
-        <p class="admin__lead num">{rows.length} məhsul · {published} dərc olunub · {drafts} qaralama</p>
+  <AdminShell user={user} active="products" back={{ href: '/admin', label: 'İdarə paneli' }}>
+    <section class="admin-mast">
+      <div class="admin-mast__inner">
+        <div class="admin-mast__copy">
+          <p class="admin-mast__eyebrow">KATALOQ &amp; FOTO STUDİYASI</p>
+          <h1 class="admin__title">Məhsullar</h1>
+          <p class="admin__lead">
+            Yeni məhsul yaradın, şəkilləri yükləyin, qiymət və Bakı stokunu yeniləyin, 3 dildə təsvirləri redaktə edin.
+          </p>
+        </div>
+        <div class="admin-mast__actions">
+          {isOwner && <a class="atelier-btn atelier-btn--ghost" href="/api/admin/export" download>Vault ixracı (JSON)</a>}
+          <a class="atelier-btn atelier-btn--ivory" href="/admin/products/new">+ Yeni məhsul əlavə et</a>
+        </div>
       </div>
-      <div class="phead__actions">
-        {isOwner && <a class="btn btn--ghost" href="/api/admin/export" download>Vault export</a>}
-        <a class="btn" href="/admin/products/new">+ Yeni məhsul</a>
+
+      <div class="admin-mast__ledger">
+        <div class="admin-mast__stat">
+          <span class="admin-mast__stat-lbl">Ümumi məhsul</span>
+          <strong class="admin-mast__stat-val num">{rows.length}</strong>
+        </div>
+        <div class="admin-mast__stat">
+          <span class="admin-mast__stat-lbl">Dərc olunub / Qaralama</span>
+          <strong class="admin-mast__stat-val num">{published} / {drafts}</strong>
+        </div>
+        <div class="admin-mast__stat">
+          <span class="admin-mast__stat-lbl">Samira əlavəsi</span>
+          <strong class="admin-mast__stat-val num">{samiraCount}</strong>
+        </div>
+        <div class="admin-mast__stat">
+          <span class="admin-mast__stat-lbl">Bakıda hazır / Qiymətsiz</span>
+          <strong class="admin-mast__stat-val num">{bakuCount} / {unpricedCount}</strong>
+        </div>
       </div>
-    </div>
+    </section>
+
+    <section class="cat-bar" data-admin-catalog aria-label="Məhsul filtrləri">
+      <div class="cat-bar__top">
+        <label class="cat-bar__search">
+          <span class="sr-only">Məhsul və ya brend axtar</span>
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+            <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6" />
+            <path d="M13 13l4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" />
+          </svg>
+          <input type="search" placeholder="Ad, brend və ya ID üzrə axtar (məs. Dior, Medik8)..." autocomplete="off" data-prod-search />
+        </label>
+
+        <div class="cat-bar__controls">
+          <span class="cat-bar__count num" data-prod-count>{rows.length} / {rows.length} məhsul</span>
+          <select class="cat-bar__select" aria-label="Kateqoriya filtri" data-prod-cat>
+            <option value="">Bütün kateqoriyalar</option>
+            {CATEGORY_ORDER.map((c) => <option value={c}>{categoryLabel(c, 'az')}</option>)}
+          </select>
+        </div>
+      </div>
+
+      <div class="cat-pills" role="group" aria-label="Sürətli filtrlər">
+        <button type="button" class="cat-pill" data-prod-pill="all" aria-pressed="true">
+          <span>Hamısı</span><span class="num cat-pill__n">{rows.length}</span>
+        </button>
+        <button type="button" class="cat-pill" data-prod-pill="samira" aria-pressed="false">
+          <span>Samira əlavələri</span><span class="num cat-pill__n">{samiraCount}</span>
+        </button>
+        <button type="button" class="cat-pill" data-prod-pill="published" aria-pressed="false">
+          <span>Dərc olunub</span><span class="num cat-pill__n">{published}</span>
+        </button>
+        <button type="button" class="cat-pill" data-prod-pill="draft" aria-pressed="false">
+          <span>Qaralama</span><span class="num cat-pill__n">{drafts}</span>
+        </button>
+        <button type="button" class="cat-pill" data-prod-pill="baku" aria-pressed="false">
+          <span>Bakıda var</span><span class="num cat-pill__n">{bakuCount}</span>
+        </button>
+        <button type="button" class="cat-pill" data-prod-pill="unpriced" aria-pressed="false">
+          <span>Sorğu ilə (qiymətsiz)</span><span class="num cat-pill__n">{unpricedCount}</span>
+        </button>
+      </div>
+    </section>
 
     <div class="tablewrap">
       <table class="dtable">
         <thead>
           <tr>
-            <th>Ad</th><th>Kateqoriya</th><th>Qiymət</th><th>Çatdırılma</th><th>Cargo</th><th>Status</th><th>Bildiriş</th>
+            <th>Məhsul</th>
+            <th>Kateqoriya</th>
+            <th>Qiymət</th>
+            <th>Çatdırılma</th>
+            <th>Karqo</th>
+            <th>Status</th>
+            {isOwner && <th>Bildiriş</th>}
             {isOwner && <th class="dtable__num">Maya (EUR)</th>}
+            <th class="dtable__num">Əməliyyat</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody data-prod-tbody>
           {rows.map((r) => {
             const price = formatRange(priceRange({ priceMin: r.priceMin, priceMax: r.priceMax }));
             const alertCount = alertCounts.get(r.id) ?? 0;
+            const thumb = thumbs.get(r.id);
+            const isBaku = r.fulfillmentMode === 'baku_stock' && r.bakuStockQty > 0;
+            const isUnpriced = r.priceMin === null || r.priceMin <= 0;
             return (
-              <tr>
+              <tr
+                data-prod-row
+                data-q={`${r.officialName} ${r.brandKey} ${r.id} ${r.subcategory}`.toLowerCase()}
+                data-cat={r.category}
+                data-source={r.source}
+                data-status={r.status}
+                data-baku={isBaku ? '1' : '0'}
+                data-unpriced={isUnpriced ? '1' : '0'}
+              >
                 <td>
-                  <a href={`/admin/products/${r.id}`}>{r.officialName}</a>
-                  <span class="dtable__sub">{r.brandKey}{r.source === 'partner' ? ' · partnyor' : ''}</span>
+                  <div class="dtable__prod">
+                    <a class="dtable__thumb" href={`/admin/products/${r.id}`} tabindex="-1" aria-hidden="true">
+                      {thumb ? (
+                        <img src={imageSrc(thumb, 160)} width={thumb.w} height={thumb.h} alt="" loading="lazy" />
+                      ) : (
+                        <span class="dtable__thumb-empty">FOTO</span>
+                      )}
+                    </a>
+                    <div>
+                      <a href={`/admin/products/${r.id}`}>{r.officialName}</a>
+                      <span class="dtable__sub">
+                        {r.brandKey}
+                        {r.source === 'partner' && <> · <span class="tag tag--partner">Samira</span></>}
+                      </span>
+                    </div>
+                  </div>
                 </td>
                 <td>{categoryLabel(r.category, 'az')}</td>
                 <td class="num">{price ?? 'Sorğu ilə'}</td>
-                <td>{FULFILLMENT[r.fulfillmentMode] ?? r.fulfillmentMode}{r.fulfillmentMode === 'baku_stock' ? ` (${r.bakuStockQty})` : ''}</td>
+                <td>
+                  {FULFILLMENT[r.fulfillmentMode] ?? r.fulfillmentMode}
+                  {r.fulfillmentMode === 'baku_stock' ? ` (${r.bakuStockQty})` : ` · ${r.sourceCountry}`}
+                </td>
                 <td>{CARGO[r.cargoClass] ?? r.cargoClass}</td>
                 <td><span class={`tag tag--${r.status}`}>{r.status === 'published' ? 'Dərc' : 'Qaralama'}</span></td>
-                <td class="num">{alertCount > 0 ? <span class="badge">{alertCount} gözləyir</span> : '—'}</td>
+                {isOwner && <td class="num">{alertCount > 0 ? <span class="badge">{alertCount} gözləyir</span> : '—'}</td>}
                 {isOwner && <td class="num dtable__num">{r.costEur ?? '—'}</td>}
+                <td class="dtable__num">
+                  <a class="btn btn--ghost btn--small" href={`/admin/products/${r.id}`}>Redaktə →</a>
+                </td>
               </tr>
             );
           })}
@@ -73,3 +184,50 @@ const drafts = rows.length - published;
     </div>
   </AdminShell>
 </AdminLayout>
+
+<script>
+  const bar = document.querySelector<HTMLElement>('[data-admin-catalog]');
+  const tbody = document.querySelector<HTMLElement>('[data-prod-tbody]');
+  if (bar && tbody) {
+    const search = bar.querySelector<HTMLInputElement>('[data-prod-search]');
+    const catSelect = bar.querySelector<HTMLSelectElement>('[data-prod-cat]');
+    const pills = Array.from(bar.querySelectorAll<HTMLButtonElement>('[data-prod-pill]'));
+    const countEl = bar.querySelector<HTMLElement>('[data-prod-count]');
+    const rows = Array.from(tbody.querySelectorAll<HTMLTableRowElement>('[data-prod-row]'));
+    let activePill = 'all';
+
+    const applyFilter = () => {
+      const q = (search?.value ?? '').trim().toLowerCase();
+      const cat = catSelect?.value ?? '';
+      let visible = 0;
+
+      for (const tr of rows) {
+        const matchQ = !q || (tr.dataset.q ?? '').includes(q);
+        const matchCat = !cat || tr.dataset.cat === cat;
+        let matchPill = true;
+        if (activePill === 'samira') matchPill = tr.dataset.source === 'partner';
+        else if (activePill === 'published') matchPill = tr.dataset.status === 'published';
+        else if (activePill === 'draft') matchPill = tr.dataset.status === 'draft';
+        else if (activePill === 'baku') matchPill = tr.dataset.baku === '1';
+        else if (activePill === 'unpriced') matchPill = tr.dataset.unpriced === '1';
+
+        const show = matchQ && matchCat && matchPill;
+        tr.hidden = !show;
+        if (show) visible += 1;
+      }
+
+      if (countEl) countEl.textContent = `${visible} / ${rows.length} məhsul`;
+    };
+
+    pills.forEach((p) => {
+      p.addEventListener('click', () => {
+        activePill = p.dataset.prodPill || 'all';
+        pills.forEach((btn) => btn.setAttribute('aria-pressed', btn === p ? 'true' : 'false'));
+        applyFilter();
+      });
+    });
+
+    search?.addEventListener('input', applyFilter);
+    catSelect?.addEventListener('change', applyFilter);
+  }
+</script>

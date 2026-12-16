@@ -40,13 +40,19 @@ if (Astro.cookies.has('irzano_customer') || Astro.url.search) {
 
 const RELATED_LIMIT = 8;
 const s = t(lang);
-const [related, stats] = await Promise.all([
+const [related, stats, sameCategory] = await Promise.all([
   listProducts({
     brandSlug: item.brandSlug,
     excludeId: item.id,
     limit: RELATED_LIMIT,
   }),
   ensureReady().then(() => verifiedRating(client, item.id)).catch(() => null),
+  listProducts({
+    category: item.category,
+    pricedOnly: true,
+    excludeId: item.id,
+    limit: 12,
+  }),
 ]);
 const cover = coverImage(item);
 const summary = item.summary[lang] || item.summary.az;
@@ -59,6 +65,14 @@ const crumbs = [
   { name, url },
 ];
 const pairings = buildComplementaryPairings(item, live.products, 3);
+const seenSuggest = new Set<string>([item.id]);
+const inlineSuggestions = [...pairings.map((p) => p.product), ...sameCategory, ...related]
+  .filter((p) => {
+    if (seenSuggest.has(p.id) || isOutOfStock(p) || p.priceMin === null) return false;
+    seenSuggest.add(p.id);
+    return true;
+  })
+  .slice(0, 4);
 const needsMedicalNote = item.category === '05_Supplements_Qida_Elaveleri' || Boolean(item.safety);
 const jsonLd = [
   buildProductLd(
@@ -89,6 +103,7 @@ const jsonLd = [
     stats={stats}
     lang={lang}
     crumbs={crumbs}
+    inlineSuggestions={inlineSuggestions}
     nextLiquidFlightDate={siteSettings.nextLiquidFlightDate}
     installmentMonths={siteSettings.installmentMonths}
     installmentMinAzn={siteSettings.installmentMinAzn}

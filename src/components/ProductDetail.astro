@@ -1,6 +1,7 @@
 ---
 import Consult from './Consult.astro';
 import Heart from './Heart.astro';
+import { commerce } from '../i18n/commerce';
 import { discovery } from '../i18n/discovery';
 import TrustDialog from './TrustDialog.astro';
 import Stars from './Stars.astro';
@@ -11,7 +12,7 @@ import { categoryLabel, coverImage } from '../lib/catalog';
 import { classifyParcel, estimateCargoFeeAzn, estimateDeliveryWindow } from '../lib/checkout';
 import { imageSrc, imageSrcset } from '../lib/media';
 import { formatRange, priceRange } from '../lib/price';
-import { extractShortSpec, hasSingleConfirmedVariant, isMultiProductCollage, isOutOfStock } from '../lib/product-meta';
+import { extractShortSpec, getCardAction, hasSingleConfirmedVariant, isMultiProductCollage, isOutOfStock } from '../lib/product-meta';
 import { parseDetailedVariants } from '../lib/product-variants';
 import type { Crumb } from '../lib/seo';
 import { shortName } from '../lib/text';
@@ -24,14 +25,16 @@ interface Props {
   buyable?: boolean;
   stats?: {n: number; mean: number} | null;
   crumbs?: readonly Crumb[];
+  inlineSuggestions?: readonly Product[];
   nextLiquidFlightDate?: string;
   installmentMonths?: number;
   installmentMinAzn?: number;
 }
 
-const { item, lang, title, buyable = true, crumbs = [], nextLiquidFlightDate = '', installmentMonths = 0, installmentMinAzn = 100 } = Astro.props;
+const { item, lang, title, buyable = true, crumbs = [], inlineSuggestions = [], nextLiquidFlightDate = '', installmentMonths = 0, installmentMinAzn = 100 } = Astro.props;
 const s = t(lang);
 const d = discovery(lang);
+const cm = commerce(lang);
 const {stats} = Astro.props;
 const name = title ?? shortName(item.name, item.brand);
 const range = priceRange(item);
@@ -146,6 +149,7 @@ const initialMediaIdx = Math.max(0, preferredCover ? item.media.findIndex((m) =>
             loading={i === initialMediaIdx ? 'eager' : 'lazy'}
             fetchpriority={i === initialMediaIdx ? 'high' : undefined}
             decoding="async"
+            data-zoom-src={imageSrc(m, Math.max(1200, ...m.widths))}
             style={i === initialMediaIdx ? 'view-transition-name:product-hero' : undefined}
             data-vt-marked={i === initialMediaIdx ? '' : undefined}
             data-vt-own={i === initialMediaIdx ? '' : undefined}
@@ -164,7 +168,34 @@ const initialMediaIdx = Math.max(0, preferredCover ? item.media.findIndex((m) =>
           />
         ),
       )}
+      <div class="product__zoom-lens" data-zoom-lens hidden aria-hidden="true"></div>
+      {item.media.length > 1 && (
+        <>
+          <button type="button" class="product__stage-nav product__stage-nav--prev" data-stage-prev aria-label={cm.pdp.prevPhoto}>
+            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="m12.5 5-5 5 5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" /></svg>
+          </button>
+          <button type="button" class="product__stage-nav product__stage-nav--next" data-stage-next aria-label={cm.pdp.nextPhoto}>
+            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="m7.5 5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" /></svg>
+          </button>
+        </>
+      )}
+      <button
+        type="button"
+        class="product__zoom-trigger"
+        data-stage-zoom-btn
+        aria-label={cm.pdp.zoomLabel}
+        title={cm.pdp.zoomHint}
+        hidden={item.media[initialMediaIdx]?.kind !== 'image'}
+      >
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+          <circle cx="8.5" cy="8.5" r="5" fill="none" stroke="currentColor" stroke-width="1.5" />
+          <path d="M8.5 6.2v4.6M6.2 8.5h4.6M12.3 12.3 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" />
+        </svg>
+      </button>
       {item.media.length > 1 && <span class="product__counter num" data-media-counter>{`${initialMediaIdx + 1} / ${item.media.length}`}</span>}
+    </div>
+    <div class="product__zoom-panel" data-zoom-panel hidden aria-hidden="true">
+      <img data-zoom-img alt="" />
     </div>
     {item.media.length > 1 && (
       <ul class="product__thumbs" aria-label={s.product.photos}>
@@ -172,7 +203,7 @@ const initialMediaIdx = Math.max(0, preferredCover ? item.media.findIndex((m) =>
           <li>
             <button type="button" data-show={i} aria-pressed={i === initialMediaIdx ? 'true' : 'false'} aria-label={`${s.product.photos} ${i + 1}`}>
               {m.kind === 'image' ? (
-                <img src={imageSrc(m, 200)} alt="" width="64" height="80" loading={i < 4 || i === initialMediaIdx ? 'eager' : 'lazy'} decoding="async" />
+                <img src={imageSrc(m, 200)} alt="" width="64" height="80" loading={i < 6 || i === initialMediaIdx ? 'eager' : 'lazy'} decoding="async" />
               ) : (
                 <span class="product__thumb-video">▶</span>
               )}
@@ -182,6 +213,18 @@ const initialMediaIdx = Math.max(0, preferredCover ? item.media.findIndex((m) =>
       </ul>
     )}
   </div>
+
+  <dialog class="pdp-lightbox" data-pdp-lightbox aria-label={cm.pdp.zoomLabel}>
+    <div class="pdp-lightbox__shell">
+      <div class="pdp-lightbox__head">
+        <span class="pdp-lightbox__cap" data-pdp-lightbox-cap></span>
+        <button type="button" class="pdp-lightbox__close" data-pdp-lightbox-close aria-label={s.basket.close}>×</button>
+      </div>
+      <div class="pdp-lightbox__stage">
+        <img data-pdp-lightbox-img alt="" />
+      </div>
+    </div>
+  </dialog>
 
   <div class="product__info">
     {crumbs.length > 0 && (
@@ -379,18 +422,80 @@ const initialMediaIdx = Math.max(0, preferredCover ? item.media.findIndex((m) =>
                   />
                 </label>
               )}
-              <button type="submit" class="btn product__add" data-pdp-add-anchor>{s.product.add}</button>
+              <button type="submit" class="btn product__add" data-pdp-add-anchor>
+                <svg class="btn__check-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+                  <path d="M4.5 10.5 8.2 14.2 15.8 6.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" />
+                </svg>
+                <span data-flash>{s.product.add}</span>
+              </button>
             </form>
             <div class="product__actions-row">
               <a class="text-link" href={askHref} rel="noopener" target="_blank">{s.product.ask}</a>
             </div>
+
+            {inlineSuggestions.length > 0 && (
+              <section class="pdp-inline-suggest" aria-label={cm.pdp.inlineSuggestTitle}>
+                <div class="pdp-inline-suggest__head">
+                  <div>
+                    <h2 class="pdp-inline-suggest__title">{cm.pdp.inlineSuggestTitle}</h2>
+                    <p class="pdp-inline-suggest__sub">{cm.pdp.inlineSuggestSub}</p>
+                  </div>
+                </div>
+                <div class="pdp-inline-suggest__rail">
+                  {inlineSuggestions.map((sg) => {
+                    const sgCover = coverImage(sg);
+                    const sgPrice = formatRange(priceRange(sg));
+                    const sgName = shortName(sg.name, sg.brand);
+                    const sgAction = getCardAction(sg);
+                    const sgSingle = hasSingleConfirmedVariant(sg);
+                    const sgSpec = extractShortSpec(sg, lang);
+                    return (
+                      <article class="pdp-sg-card">
+                        <a class="pdp-sg-card__pic" href={localePath(lang, `/product/${sg.slug}`)} data-morph>
+                          {sgCover && (
+                            <img src={imageSrc(sgCover, 200)} alt={`${sg.brand} ${sgName}`} width="72" height="90" loading="lazy" decoding="async" />
+                          )}
+                        </a>
+                        <div class="pdp-sg-card__body">
+                          <span class="pdp-sg-card__brand">{sg.brand}</span>
+                          <a class="pdp-sg-card__name" href={localePath(lang, `/product/${sg.slug}`)} data-morph>{sgName}</a>
+                          {sgPrice && <span class="pdp-sg-card__price num">{sgPrice}</span>}
+                          {sgAction === 'add_to_basket' ? (
+                            <button
+                              type="button"
+                              class="btn btn--outline btn--small pdp-sg-card__add"
+                              data-add-to-basket={sg.id}
+                              data-variant={sgSingle && sgSpec ? sgSpec : ''}
+                            >
+                              <svg class="btn__check-icon" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+                                <path d="M4.5 10.5 8.2 14.2 15.8 6.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" />
+                              </svg>
+                              <span data-flash>{s.product.addCompact}</span>
+                            </button>
+                          ) : (
+                            <a class="btn btn--outline btn--small pdp-sg-card__add" href={localePath(lang, `/product/${sg.slug}`)}>
+                              {s.product.variantCompact}
+                            </a>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             <div class="pdp-sticky" data-pdp-sticky hidden aria-hidden="true">
               <div class="pdp-sticky__info">
                 <span class="pdp-sticky__name">{name}</span>
                 <span class="pdp-sticky__price num" data-pdp-sticky-price>{initialPriceDisplay ?? s.product.priceOnRequest}</span>
               </div>
-              <button type="submit" form="pdp-buy-form" class="btn pdp-sticky__add">{s.product.add}</button>
+              <button type="submit" form="pdp-buy-form" class="btn pdp-sticky__add">
+                <svg class="btn__check-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+                  <path d="M4.5 10.5 8.2 14.2 15.8 6.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" />
+                </svg>
+                <span data-flash>{s.product.add}</span>
+              </button>
             </div>
           </>
         )}

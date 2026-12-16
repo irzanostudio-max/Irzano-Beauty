@@ -92,15 +92,18 @@ const avgMarginPct = costedProducts.length
   : 0;
 ---
 <AdminLayout title="Analitika">
-  <AdminShell user={user} back={{ href: '/admin', label: 'İdarə paneli' }}>
-    <div class="phead">
-      <div>
-        <h1 class="admin__title">Biznes Analitikası</h1>
-        <p class="admin__lead">Yalnız sahib üçün: dövriyyə, marja, Bakı stoku və müştəri aktivliyi.</p>
+  <AdminShell user={user} active="analytics" back={{ href: '/admin', label: 'İdarə paneli' }}>
+    <section class="admin-mast">
+      <div class="admin-mast__inner">
+        <div class="admin-mast__copy">
+          <p class="admin-mast__eyebrow">YALNIZ CAVİD ÜÇÜN · MALİYYƏ &amp; HUNİ</p>
+          <h1 class="admin__title">Biznes Analitikası</h1>
+          <p class="admin__lead">Yalnız Cavid üçün: dövriyyə, marja, Bakı stoku və müştəri aktivliyi.</p>
+        </div>
       </div>
-    </div>
+    </section>
 
-    <div class="cards-kpi">
+    <div class="cards-kpi cards-kpi--5">
       <div class="kpi">
         <span class="kpi__label">Ümumi sifariş</span>
         <strong class="kpi__val num">{totalOrders}</strong>

@@ -1,31 +1,43 @@
 ---
+import CheckoutModals from '../../components/CheckoutModals.astro';
 import CustomsNotice from '../../components/CustomsNotice.astro';
-import '../../styles/pages.css';
 import { actions } from '../../i18n/actions';
-import { member } from '../../i18n/member';
-import { customer } from '../../lib/customer';
-import DeliveryMethodPicker from '../../components/DeliveryMethodPicker.astro';
-import Base from '../../layouts/Base.astro';
+import { commerce } from '../../i18n/commerce';
 import { discovery } from '../../i18n/discovery';
+import { member } from '../../i18n/member';
 import { localePath, t } from '../../i18n/ui';
+import Base from '../../layouts/Base.astro';
+import { AZ_CITIES } from '../../lib/az-regions';
+import { customer } from '../../lib/customer';
+import { buildPickupNetwork, pickupCities } from '../../lib/pickup-network';
 import { resolveLang } from '../../lib/routes';
 import { safeJsonScript } from '../../lib/seo';
 import { getSiteSettings } from '../../lib/settings-repo';
+import '../../styles/pages.css';
 
 export const prerender = false;
 
 const lang = resolveLang(Astro.params.lang);
 if (!lang) return new Response('Not found', { status: 404 });
 
-const [s, d, settings] = await Promise.all([Promise.resolve(t(lang)), Promise.resolve(discovery(lang)), getSiteSettings()]);
+const [s, d, cm, settings] = await Promise.all([
+  Promise.resolve(t(lang)),
+  Promise.resolve(discovery(lang)),
+  Promise.resolve(commerce(lang)),
+  getSiteSettings(),
+]);
+
 const loadingLabel = ({ az: 'Hesablanır…', ru: 'Расчёт…', en: 'Calculating…' })[lang];
 const noscriptNotice = ({
   az: 'Səbəti və karqo hesablamasını görmək üçün brauzerdə JavaScript aktiv olmalıdır, ya da sifarişi WhatsApp-da göndərə bilərsiniz.',
   ru: 'Для отображения корзины и расчёта карго включите JavaScript в браузере или напишите нам в WhatsApp.',
   en: 'Enable JavaScript in your browser to view your basket and cargo estimate, or message us on WhatsApp.',
 })[lang];
-Astro.response.headers.set('Cache-Control','private, no-store');
+Astro.response.headers.set('Cache-Control', 'private, no-store');
 const user = await customer(Astro.cookies);
+const pickupPoints = buildPickupNetwork(settings.bakuHubAddress);
+const pickupCityOpts = pickupCities(settings.bakuHubAddress, lang);
+
 const clientConfig = {
   signedIn: Boolean(user),
   lang,
@@ -33,6 +45,8 @@ const clientConfig = {
   customsLimitUsd: settings.customsFreeLimitUsd,
   installmentMonths: settings.installmentMonths,
   installmentMinAzn: settings.installmentMinAzn,
+  courierBaseFeeAzn: settings.courierBaseFeeAzn,
+  freeCourierThresholdAzn: settings.freeCourierThresholdAzn,
   installmentTpl:
     settings.installmentMonths > 0
       ? d.installment.line(settings.installmentMonths, 999).replace('999', '{monthly}')
@@ -41,23 +55,51 @@ const clientConfig = {
   bakuHubAddress: settings.bakuHubAddress,
   trackUrl: localePath(lang, '/track'),
   catalogUrl: localePath(lang, '/catalog'),
+  basketUrl: localePath(lang, '/basket'),
+  productBase: localePath(lang, '/product/'),
   labels: s.checkout,
   basketLabels: s.basket,
   navLabels: s.nav,
   plusLabels: d.basketPlus,
+  checkoutUi: cm.checkoutUi,
+  basketPage: cm.basketPage,
+  azCities: AZ_CITIES.map((c) => ({
+    id: c.id,
+    label: c.label[lang],
+    districts: c.districts,
+  })),
+  pickupPoints: pickupPoints.map((pt) => ({
+    id: pt.id,
+    cityId: pt.cityId,
+    cityLabel: pt.cityLabel[lang],
+    kind: pt.kind,
+    name: pt.name[lang],
+    desc: pt.desc[lang],
+    feeLabel: pt.feeLabel[lang],
+    hours: pt.hours[lang],
+    carriers: pt.carriers,
+  })),
 };
 ---
-<Base lang={lang} title={s.checkout.title} description={s.checkout.lead}>
-  <section class="catalog-mast catalog-mast--compact" aria-labelledby="checkout-title">
-    <div class="wrap catalog-mast__inner">
-      <div class="catalog-mast__copy">
-        <p class="catalog-mast__eyebrow">{d.editorial.checkoutMastEyebrow}</p>
-        <h1 class="catalog-mast__title" id="checkout-title">{s.checkout.title}</h1>
-        <p class="catalog-mast__lead">{s.checkout.lead}</p>
+<Base lang={lang} title={s.checkout.title} description={s.checkout.lead} darkHero={false}>
+  <section class="checkout-ssl-bar" aria-label={cm.checkoutUi.sslBadge}>
+    <div class="wrap checkout-ssl-bar__inner">
+      <div class="checkout-ssl-bar__left">
+        <a class="text-link checkout-ssl-bar__back" href={localePath(lang, '/basket')}>
+          {cm.checkoutUi.backToBasket}
+        </a>
+        <h1 class="checkout-ssl-bar__title" id="checkout-title">{s.checkout.title}</h1>
       </div>
-      <div class="brand-mast__stats">
+      <div class="checkout-ssl-bar__right">
+        <span class="checkout-ssl-badge">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <path d="M10 2 3.5 4.8v4.8c0 4.2 2.8 7.5 6.5 8.6 3.7-1.1 6.5-4.4 6.5-8.6V4.8L10 2Z" fill="currentColor" opacity="0.14" stroke="currentColor" stroke-width="1.5" />
+            <path d="m7.2 10.1 2 2 3.8-4.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" />
+          </svg>
+          <span>SSL · {cm.checkoutUi.sslBadge}</span>
+        </span>
         <a
-          class="atelier-btn atelier-btn--ghost"
+          class="btn btn--outline btn--small"
           data-auth-open={!user || undefined}
           href={localePath(lang, '/account') + '?next=' + encodeURIComponent(Astro.url.pathname)}
         >
@@ -68,7 +110,6 @@ const clientConfig = {
   </section>
 
   <section class="checkout wrap" aria-label={s.checkout.title}>
-
     <noscript>
       <p class="checkout__notice">
         {noscriptNotice}{' '}
@@ -87,72 +128,229 @@ const clientConfig = {
     </div>
 
     <div class="checkout__grid" data-checkout-wrap>
-      <form class="checkout__form" id="checkout-form" method="post" data-checkout-form novalidate>
-        <section class="checkout__block">
-          <h2>{s.checkout.deliverySection}</h2>
-          <DeliveryMethodPicker lang={lang} bakuHubAddress={settings.bakuHubAddress} />
+      <div class="checkout__left">
+        <!-- Collapsible "Səbətimdəki məhsullar (N)" strip (Image 12) -->
+        <details class="co-products-acc" open data-co-items-acc>
+          <summary class="co-products-acc__head">
+            <span data-co-items-title>{cm.checkoutUi.cartProductsTitle(0)}</span>
+            <span class="co-products-acc__chev" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="co-products-acc__body">
+            <div class="co-products-thumbs" data-co-items-thumbs></div>
+          </div>
+        </details>
 
-          <div class="field" data-address-field hidden>
+        <form class="checkout__form" id="checkout-form" method="post" data-checkout-form novalidate>
+          <!-- Delivery Mode Block (Image 12 & 13) -->
+          <section class="checkout__block" data-co-delivery-card>
+            <div class="co-block-head">
+              <h2>{cm.checkoutUi.deliveryHeader}</h2>
+            </div>
+
+            <div class="co-delivery-tabs">
+              <!-- Option 1: Deliver to Address (courier) -->
+              <div class="co-delivery-option" data-delivery-opt="courier">
+                <label class="co-delivery-radio">
+                  <input type="radio" name="deliveryMethod" value="courier" />
+                  <span class="co-delivery-radio__icon" aria-hidden="true">
+                    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5">
+                      <path d="M10 18s5.5-5 5.5-9.5a5.5 5.5 0 1 0-11 0C4.5 13 10 18 10 18Z" />
+                      <circle cx="10" cy="8.5" r="2" />
+                    </svg>
+                  </span>
+                  <span class="co-delivery-radio__title">{cm.checkoutUi.toAddressOption}</span>
+                </label>
+
+                <div class="co-delivery-panel" data-courier-panel hidden>
+                  <div class="co-saved-addrs" data-saved-addrs></div>
+                  <button type="button" class="btn btn--outline btn--small co-add-addr-btn" data-open-addr-modal>
+                    {cm.checkoutUi.addNewAddress}
+                  </button>
+                  <div class="field" data-address-field>
+                    <label class="field">
+                      <span class="field__label">{s.checkout.address}</span>
+                      <input type="text" name="address" maxlength="260" autocomplete="street-address" placeholder={cm.checkoutUi.addressModal.addressPh} />
+                    </label>
+                    <p class="field__err" data-field-err="address" hidden></p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Option 2: Gəl-Al Məntəqəsi (pickup) -->
+              <div class="co-delivery-option" data-delivery-opt="pickup">
+                <div class="co-delivery-radio-row">
+                  <label class="co-delivery-radio">
+                    <input type="radio" name="deliveryMethod" value="pickup" checked />
+                    <span class="co-delivery-radio__icon co-delivery-radio__icon--accent" aria-hidden="true">
+                      <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M3 8.5 10 4l7 4.5v7.5H3V8.5Z" />
+                        <path d="M7.5 16v-4.5h5V16" />
+                      </svg>
+                    </span>
+                    <span class="co-delivery-radio__title">{cm.checkoutUi.gelAlOption}</span>
+                  </label>
+                  <button type="button" class="co-link-btn" data-open-gel-al-help>{cm.checkoutUi.whatIsThis}</button>
+                </div>
+
+                <div class="co-delivery-panel" data-pickup-panel>
+                  <div class="co-pickup-city-row">
+                    <label class="field">
+                      <span class="field__label">{cm.checkoutUi.pickupCityLabel}</span>
+                      <select name="pickupCity" data-pickup-city-select>
+                        {pickupCityOpts.map((c) => (
+                          <option value={c.id} selected={c.id === 'baku'}>{c.label}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  <p class="field__label" style="margin-top:6px">{cm.checkoutUi.pickupPointLabel}</p>
+                  <div class="co-pickup-list" data-pickup-points-list>
+                    {pickupPoints.map((pt) => (
+                      <label
+                        class="radio-card co-pickup-card"
+                        data-pickup-city={pt.cityId}
+                        hidden={pt.cityId !== 'baku'}
+                      >
+                        <input
+                          type="radio"
+                          name="pickupPointId"
+                          value={pt.id}
+                          checked={pt.id === 'pickup'}
+                        />
+                        <span class="radio-card__body">
+                          <span class="radio-card__top">
+                            <strong>{pt.name[lang]}</strong>
+                            <span class="radio-card__fee num">{pt.feeLabel[lang]}</span>
+                          </span>
+                          <small class="checkout__hint">{pt.desc[lang]} · {pt.hours[lang]}</small>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="sla-box" data-co-cargo-box hidden>
+              <strong>{s.checkout.cargoEstLabel}:</strong>
+              <span data-co-cargo-text>{loadingLabel}</span>
+            </div>
+          </section>
+
+          <!-- Customer & Customs Details Block -->
+          <section class="checkout__block" data-co-recipient-card>
+            <div class="co-block-head">
+              <h2>{cm.checkoutUi.recipientSummaryTitle}</h2>
+              <button type="button" class="co-link-btn" data-open-addr-modal>
+                {cm.checkoutUi.recipientQuickEdit}
+              </button>
+            </div>
+
+            <div class="co-verified-strip" data-co-verified-strip hidden>
+              <span class="co-verified-pill" data-verified-phone-pill hidden>✓ {cm.checkoutUi.verifiedPhoneBadge}</span>
+              <span class="co-verified-pill co-verified-pill--gold" data-verified-fin-pill hidden>✓ Smart Customs FİN</span>
+            </div>
+
+            <div class="co-addr-form__row2">
+              <div class="field">
+                <label class="field">
+                  <span class="field__label">{s.checkout.name}</span>
+                  <input type="text" name="customerName" required minlength="2" maxlength="120" autocomplete="name" />
+                </label>
+                <p class="field__err" data-field-err="customerName" hidden></p>
+              </div>
+
+              <div class="field">
+                <label class="field">
+                  <span class="field__label">{s.checkout.phone}</span>
+                  <input type="tel" name="phone" required placeholder="+994 50 123 45 67" autocomplete="tel" />
+                </label>
+                <p class="field__err" data-field-err="phone" hidden></p>
+              </div>
+            </div>
+
             <label class="field">
-              <span class="field__label">{s.checkout.address}</span>
-              <input type="text" name="address" maxlength="260" autocomplete="street-address" />
+              <span class="field__label">{s.checkout.contact}</span>
+              <input type="text" name="contact" maxlength="120" placeholder="email@example.com" value={user?.email && !user.email.startsWith('wa:') ? user.email : ''} />
             </label>
-            <p class="field__err" data-field-err="address" hidden></p>
-          </div>
 
-          <div class="sla-box" data-co-cargo-box hidden>
-            <strong>{s.checkout.cargoEstLabel}:</strong>
-            <span data-co-cargo-text>{loadingLabel}</span>
-          </div>
-        </section>
+            <div class="field" data-fin-field>
+              <div class="co-label-row">
+                <label for="co-main-fin" class="field__label">{s.checkout.fin}</label>
+                <button type="button" class="co-link-btn" data-open-fin-help>{cm.checkoutUi.addressModal.finWhatIs}</button>
+              </div>
+              <input id="co-main-fin" type="text" name="finCode" maxlength="7" minlength="6" style="text-transform:uppercase" placeholder="1ABC2DE" />
+              <p class="field__err" data-field-err="finCode" hidden></p>
+              <label class="check co-foreign-check">
+                <input type="checkbox" name="finForeignResident" value="1" data-fin-foreign />
+                <span>{cm.checkoutUi.addressModal.finForeignToggle}</span>
+              </label>
+              <p class="checkout__hint">{s.checkout.finHint}</p>
+              <p class="checkout__hint">{s.checkout.finPrivacy}</p>
+              <CustomsNotice lang={lang} />
+              <label class="check">
+                <input type="checkbox" name="finDeferred" value="1" data-fin-defer />
+                <span>{s.checkout.finDefer}</span>
+              </label>
+            </div>
 
-        <section class="checkout__block">
-          <h2>{s.checkout.customerSection}</h2>
-          <div class="field">
             <label class="field">
-              <span class="field__label">{s.checkout.name}</span>
-              <input type="text" name="customerName" required minlength="2" maxlength="120" autocomplete="name" />
+              <span class="field__label">{s.checkout.note}</span>
+              <input type="text" name="customerNote" maxlength="300" />
             </label>
-            <p class="field__err" data-field-err="customerName" hidden></p>
-          </div>
 
-          <div class="field">
-            <label class="field">
-              <span class="field__label">{s.checkout.phone}</span>
-              <input type="tel" name="phone" required placeholder="+994 50 123 45 67" autocomplete="tel" />
-            </label>
-            <p class="field__err" data-field-err="phone" hidden></p>
-          </div>
+            <input type="hidden" name="city" value="" />
+            <input type="hidden" name="rayon" value="" />
+            <input type="hidden" name="addressTitle" value="" />
+            <input type="hidden" name="phoneVerified" value="0" />
+            <input type="hidden" name="promoCode" value="" />
+          </section>
+        </form>
+      </div>
 
-          <label class="field">
-            <span class="field__label">{s.checkout.contact}</span>
-            <input type="text" name="contact" maxlength="120" placeholder="email@example.com" value={user?.email && !user.email.startsWith('wa:') ? user.email : ''} />
-          </label>
-
-          <div class="field" data-fin-field>
-            <label class="field">
-              <span class="field__label">{s.checkout.fin}</span>
-              <input type="text" name="finCode" maxlength="7" minlength="7" pattern="[A-Za-z0-9]{7}" style="text-transform:uppercase" placeholder="1ABC2DE" />
-            </label>
-            <p class="field__err" data-field-err="finCode" hidden></p>
-            <p class="checkout__hint">{s.checkout.finHint}</p>
-            <p class="checkout__hint">{s.checkout.finPrivacy}</p>
-            <CustomsNotice lang={lang} />
-            <label class="check">
-              <input type="checkbox" name="finDeferred" value="1" data-fin-defer />
-              <span>{s.checkout.finDefer}</span>
-            </label>
-          </div>
-
-          <label class="field">
-            <span class="field__label">{s.checkout.note}</span>
-            <input type="text" name="customerNote" maxlength="300" />
-          </label>
-        </section>
-      </form>
-
+      <!-- Sticky Summary Card (Images 12, 14, 15) -->
       <aside class="checkout__summary" aria-live="polite">
-        <h2>{s.checkout.summarySection}</h2>
+        <h2>{cm.checkoutUi.orderSummaryTitle}</h2>
+
+        <dl class="summary-card__rows">
+          <div class="summary-card__row">
+            <dt>{cm.basketPage.subtotal}</dt>
+            <dd class="num" data-co-subtotal>{loadingLabel}</dd>
+          </div>
+          <div class="summary-card__row">
+            <dt class="summary-card__dt-info">
+              <span>{cm.basketPage.deliveryFee}</span>
+              <button type="button" class="summary-card__info-btn" data-co-delivery-tip-btn aria-label="Info" aria-expanded="false">i</button>
+            </dt>
+            <dd class="num summary-card__delivery-val">
+              <s class="summary-card__strike" data-co-delivery-strike hidden></s>
+              <span class="summary-card__free-pill" data-co-delivery-free hidden>{cm.basketPage.deliveryFree}</span>
+              <span data-co-delivery-paid hidden></span>
+            </dd>
+          </div>
+          <p class="summary-card__info-pop" data-co-delivery-tip-box hidden>
+            {cm.basketPage.deliveryInfoTip}
+          </p>
+        </dl>
+
+        <details class="summary-card__savings" data-co-savings-box hidden>
+          <summary class="summary-card__savings-head">
+            <span>{cm.basketPage.savingsLabel}</span>
+            <strong class="num summary-card__savings-val" data-co-savings-total>-0 ₼</strong>
+          </summary>
+          <dl class="summary-card__savings-list" data-co-savings-list></dl>
+        </details>
+
+        <div class="checkout__totals" data-co-totals aria-busy="true">
+          <div class="checkout__total-row summary-card__total-row">
+            <span data-co-total-label>{cm.basketPage.totalLabel}</span>
+            <span class="num summary-card__total-val" data-co-total>{loadingLabel}</span>
+          </div>
+          <p class="checkout__hint" data-co-ask hidden></p>
+          <p class="checkout__hint num" data-co-installment hidden></p>
+          <p class="checkout__hint" data-co-cargo-summary hidden></p>
+        </div>
+
         <div class="parcel-groups" data-parcel-groups></div>
 
         <div class="checkout__customs" data-co-customs hidden>
@@ -163,18 +361,8 @@ const clientConfig = {
 
         <p class="checkout__hint" data-co-qty-warn hidden>{s.checkout.qtyWarn}</p>
 
-        <div class="checkout__totals" data-co-totals aria-busy="true">
-          <div class="checkout__total-row">
-            <span data-co-total-label>{s.basket.total}</span>
-            <span class="num" data-co-total>{loadingLabel}</span>
-          </div>
-          <p class="checkout__hint" data-co-ask hidden></p>
-          <p class="checkout__hint num" data-co-installment hidden></p>
-          <p class="checkout__hint" data-co-cargo-summary hidden></p>
-        </div>
-
         <details class="basket__cost-details" data-co-cost-details hidden>
-          <summary>{discovery(lang).basketPlus.costSummaryTitle}</summary>
+          <summary>{d.basketPlus.costSummaryTitle}</summary>
           <dl class="cost-breakdown" data-co-cost-list></dl>
         </details>
 
@@ -184,9 +372,15 @@ const clientConfig = {
         <p class="checkout__notice">{s.checkout.customsNotice}</p>
 
         <p class="checkout__err" data-checkout-err hidden role="alert"></p>
-        <button type="submit" form="checkout-form" class="btn checkout__submit" data-checkout-submit>
-          {s.checkout.submit}
-        </button>
+
+        <div class="co-submit-wrap">
+          <div class="co-address-tooltip" data-co-address-tooltip hidden role="status">
+            {cm.checkoutUi.selectAddressTooltip}
+          </div>
+          <button type="submit" form="checkout-form" class="btn checkout__submit" data-checkout-submit>
+            {cm.checkoutUi.payBtn}
+          </button>
+        </div>
       </aside>
     </div>
 
@@ -205,553 +399,10 @@ const clientConfig = {
     </div>
   </section>
 
+  <CheckoutModals lang={lang} />
+
   <script type="application/json" id="checkout-config" set:html={safeJsonScript(clientConfig)} />
   <script>
-    import { toast } from '../../scripts/toast';
-    import { actions as actionStrings } from '../../i18n/actions';
-    import { isLineSelected, lineKey, linePriceRange, sanitizeLines, type BasketLine } from '../../lib/basket';
-    import {
-      buildOrderPlan,
-      estimateCargoFeeAzn,
-      normalizeAzPhone,
-      normalizeFinCode,
-      type OrderableProduct,
-    } from '../../lib/checkout';
-    import { formatRange, summarizePricing } from '../../lib/price';
-    import type { Lang } from '../../lib/types';
-    import { catalogFeed } from '../../scripts/catalog-feed';
-    import { trackEvent } from '../../scripts/analytics-client';
-
-    interface ClientCatalogItem extends OrderableProduct {
-      slug: string;
-      thumb: string | null;
-      inStockBaku: boolean;
-      shortSpec?: string;
-    }
-
-    const cfg = JSON.parse(document.querySelector('#checkout-config')?.textContent ?? '{}');
-    const lang = (cfg.lang || 'az') as Lang;
-    const feedback = actionStrings(lang);
-    const STORAGE_KEY = 'irzano-basket-v1';
-
-    const emptyBox = document.querySelector<HTMLElement>('[data-checkout-empty]');
-    const loadErrBox = document.querySelector<HTMLElement>('[data-checkout-load-err]');
-    const retryBtn = document.querySelector<HTMLButtonElement>('[data-checkout-retry]');
-    const gridWrap = document.querySelector<HTMLElement>('[data-checkout-wrap]');
-    const doneBox = document.querySelector<HTMLElement>('[data-checkout-done]');
-    const form = document.querySelector<HTMLFormElement>('[data-checkout-form]');
-    const errEl = document.querySelector<HTMLElement>('[data-checkout-err]');
-    const submitBtn = document.querySelector<HTMLButtonElement>('[data-checkout-submit]');
-    const finWrap = document.querySelector<HTMLElement>('[data-fin-field]');
-    const finInput = form?.querySelector<HTMLInputElement>('input[name="finCode"]');
-    const finDeferInput = form?.querySelector<HTMLInputElement>('[data-fin-defer]');
-    const addrWrap = document.querySelector<HTMLElement>('[data-address-field]');
-    const addrInput = form?.querySelector<HTMLInputElement>('input[name="address"]');
-    const groupsEl = document.querySelector<HTMLElement>('[data-parcel-groups]');
-
-    let catalogMap = new Map<string, ClientCatalogItem>();
-    let lines: BasketLine[] = [];
-    let currentRequiresFin = false;
-    let currentHasUnpriced = false;
-    // A single retry key for this basket: a resubmit after a lost response replays the first order
-    // instead of creating a duplicate. Reset only once an order is confirmed.
-    let previousPayload = '';
-    let idempotencyKey = '';
-    const retrySlot = 'irzano:pending-checkout';
-    async function retryKey(payload: string) {
-      if (previousPayload === payload && idempotencyKey) return idempotencyKey;
-      previousPayload = payload;
-      idempotencyKey = globalThis.crypto?.randomUUID?.() ?? Array.from(
-        crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')
-      ).join('');
-      // A tab may reload after an interrupted response. Never persist the form or contact details.
-      try {
-        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
-        const fingerprint = Array.from(new Uint8Array(digest)).join('-');
-        const saved = JSON.parse(sessionStorage.getItem(retrySlot) || 'null');
-        if (saved?.fingerprint === fingerprint && typeof saved.key === 'string') idempotencyKey = saved.key;
-        sessionStorage.setItem(retrySlot, JSON.stringify({ fingerprint, key: idempotencyKey }));
-      } catch { /* In-memory retries remain available when storage is disabled. */ }
-      return idempotencyKey;
-    }
-
-    function loadBasketLines(): void {
-      try {
-        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
-        const allLines = catalogMap.size > 0
-          ? sanitizeLines(raw, new Set(catalogMap.keys()))
-          : Array.isArray(raw)
-            ? raw.filter((l) => l && typeof l.id === 'string' && Number(l.qty) > 0)
-            : [];
-        lines = allLines.filter(isLineSelected);
-      } catch {
-        lines = [];
-      }
-    }
-
-    function clearFieldErrors(): void {
-      form?.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
-      form?.querySelectorAll<HTMLElement>('[data-field-err]').forEach((el) => {
-        el.hidden = true;
-        el.textContent = '';
-      });
-      if (errEl) {
-        errEl.hidden = true;
-        errEl.textContent = '';
-      }
-    }
-
-    function setFieldError(fieldName: string, message: string): HTMLInputElement | null {
-      const input = form?.querySelector<HTMLInputElement>(`[name="${CSS.escape(fieldName)}"]`) ?? null;
-      const msgEl = form?.querySelector<HTMLElement>(`[data-field-err="${CSS.escape(fieldName)}"]`);
-      if (input) input.setAttribute('aria-invalid', 'true');
-      if (msgEl) {
-        msgEl.textContent = message;
-        msgEl.hidden = false;
-      }
-      return input;
-    }
-
-    function toggleDeliveryFields(): void {
-      const method = form?.querySelector<HTMLInputElement>('input[name="deliveryMethod"]:checked')?.value ?? 'pickup';
-      const isCourier = method === 'courier';
-      if (addrWrap) addrWrap.hidden = !isCourier;
-      if (addrInput) addrInput.required = isCourier;
-    }
-
-    form?.addEventListener('change', () => {
-      toggleDeliveryFields();
-      renderSummary();
-    });
-    form?.addEventListener('input', (e) => {
-      const target = e.target;
-      if (target instanceof HTMLInputElement && target.name) {
-        target.removeAttribute('aria-invalid');
-        const msgEl = form.querySelector<HTMLElement>(`[data-field-err="${CSS.escape(target.name)}"]`);
-        if (msgEl) msgEl.hidden = true;
-      }
-    });
-    toggleDeliveryFields();
-
-    finInput?.addEventListener('input', () => {
-      finInput.value = normalizeFinCode(finInput.value);
-    });
-
-    function renderSummary(): void {
-      const resolved = lines.flatMap((l) => {
-        const product = catalogMap.get(l.id);
-        return product
-          ? [{ product, qty: Number(l.qty) || 1, note: String(l.note ?? ''), unitPriceMin: l.unitPriceMin, unitPriceMax: l.unitPriceMax }]
-          : [];
-      });
-      if (resolved.length === 0) {
-        if (emptyBox) emptyBox.hidden = false;
-        if (gridWrap) gridWrap.hidden = true;
-        return;
-      }
-      if (emptyBox) emptyBox.hidden = true;
-      if (gridWrap) gridWrap.hidden = false;
-
-      const plan = buildOrderPlan(resolved, cfg.usdAzn || 1.7, cfg.customsLimitUsd || 300, lang);
-      currentRequiresFin = plan.requiresFin;
-      currentHasUnpriced = plan.unpricedCount > 0;
-      const isDeferred = Boolean(finDeferInput?.checked);
-
-      if (finWrap && finInput) {
-        finWrap.hidden = !plan.requiresFin;
-        finInput.disabled = isDeferred;
-        finInput.required = plan.requiresFin && !isDeferred;
-      }
-
-      const dispatchEl = document.querySelector<HTMLElement>('[data-co-dispatch]');
-      if (dispatchEl) dispatchEl.hidden = !plan.hasCrossBorder;
-
-      let cargoMin = 0;
-      let cargoMax = 0;
-      for (const s of plan.shipments) {
-        const est = estimateCargoFeeAzn(s.totalWeightGrams, s.warehouse);
-        cargoMin += est.minAzn;
-        cargoMax += est.maxAzn;
-      }
-
-      const method = form?.querySelector<HTMLInputElement>('input[name="deliveryMethod"]:checked')?.value ?? 'pickup';
-      const cargoBox = document.querySelector<HTMLElement>('[data-co-cargo-box]');
-      const cargoTopText = document.querySelector<HTMLElement>('[data-co-cargo-text]');
-      const summaryPricing = summarizePricing(
-        {
-          min: plan.totalMinAzn,
-          max: plan.totalMaxAzn,
-          pricedLines: plan.pricedLines,
-          unpricedLines: plan.unpricedCount,
-          hasCrossBorder: plan.hasCrossBorder,
-          cargoMinAzn: cargoMin,
-          cargoMaxAzn: cargoMax,
-        },
-        lang,
-      );
-      if (cargoTopText) {
-        const baseCargo = summaryPricing.cargoNote;
-        cargoTopText.textContent = method === 'courier' ? `${baseCargo} · ${cfg.labels.courierFeeNote}` : baseCargo;
-      }
-      if (cargoBox) {
-        cargoBox.hidden = !summaryPricing.cargoNote;
-      }
-
-      if (groupsEl) {
-        groupsEl.replaceChildren(
-          ...plan.shipments.map((s) => {
-            const box = document.createElement('div');
-            box.className = 'parcel-box';
-            const head = document.createElement('div');
-            head.className = 'parcel-box__head';
-            const title = document.createElement('span');
-            title.textContent = cfg.labels.parcelLabels[s.parcelType] ?? s.parcelType;
-            const eta = document.createElement('span');
-            eta.className = 'parcel-box__eta num';
-            const est = estimateCargoFeeAzn(s.totalWeightGrams, s.warehouse);
-            const estRange = est.maxAzn > 0 ? formatRange({ min: est.minAzn, max: est.maxAzn }) : null;
-            eta.textContent = estRange ? `${s.etaText} · ~${estRange}` : s.etaText;
-            head.append(title, eta);
-
-            const ul = document.createElement('ul');
-            ul.className = 'parcel-box__items';
-            for (const lineItem of s.lines) {
-              const product = catalogMap.get(lineItem.id);
-              if (!product) continue;
-              const li = document.createElement('li');
-              const range = linePriceRange(
-                { unitPriceMin: lineItem.unitPriceMin, unitPriceMax: lineItem.unitPriceMax },
-                product,
-              );
-              const lineRange = range ? { min: range.min * lineItem.qty, max: range.max * lineItem.qty } : null;
-              const priceStr = formatRange(lineRange) ?? cfg.basketLabels.priceTBDShort;
-              const variantStr = lineItem.note ? ` (${lineItem.note})` : '';
-              li.textContent = `${product.brand} ${product.name}${variantStr} ×${lineItem.qty} · ${priceStr}`;
-              ul.append(li);
-            }
-            box.append(head, ul);
-            return box;
-          }),
-        );
-      }
-
-      const customsBox = document.querySelector<HTMLElement>('[data-co-customs]');
-      const customsText = document.querySelector<HTMLElement>('[data-co-customs-text]');
-      const customsFill = document.querySelector<HTMLElement>('[data-co-customs-fill]');
-      const customsWarn = document.querySelector<HTMLElement>('[data-co-customs-warn]');
-      if (customsBox && customsText && customsFill && customsWarn) {
-        customsBox.hidden = !plan.requiresFin;
-        if (plan.requiresFin) {
-          const limit = cfg.customsLimitUsd || 300;
-          customsText.textContent =
-            lang === 'ru'
-              ? `Таможенный лимит: ~${plan.crossBorderUsd.toFixed(0)} / ${limit} USD`
-              : lang === 'en'
-                ? `Est. customs limit: ${plan.crossBorderUsd.toFixed(0)} / ${limit} USD`
-                : `Gömrük limiti təxmini: ${plan.crossBorderUsd.toFixed(0)} / ${limit} USD`;
-          customsFill.style.width = `${Math.min(100, Math.round((plan.crossBorderUsd / limit) * 100))}%`;
-          customsFill.dataset.over = plan.exceedsCustomsLimit ? '1' : '0';
-          customsWarn.hidden = !plan.exceedsCustomsLimit;
-        }
-      }
-
-      const qtyWarn = document.querySelector<HTMLElement>('[data-co-qty-warn]');
-      if (qtyWarn) qtyWarn.hidden = plan.highQtyItems.length === 0;
-
-      const totalsWrap = document.querySelector<HTMLElement>('[data-co-totals]');
-      const totalLabelEl = document.querySelector<HTMLElement>('[data-co-total-label]');
-      const totalEl = document.querySelector<HTMLElement>('[data-co-total]');
-      const askEl = document.querySelector<HTMLElement>('[data-co-ask]');
-      const instEl = document.querySelector<HTMLElement>('[data-co-installment]');
-      const cargoSummaryEl = document.querySelector<HTMLElement>('[data-co-cargo-summary]');
-
-      if (totalsWrap) totalsWrap.removeAttribute('aria-busy');
-      if (totalLabelEl) totalLabelEl.textContent = summaryPricing.primaryLabel;
-      if (totalEl) totalEl.textContent = summaryPricing.primaryAmount || '—';
-      if (askEl) {
-        askEl.hidden = !summaryPricing.unpricedNote;
-        askEl.textContent = summaryPricing.unpricedNote;
-      }
-      if (instEl) {
-        const showInst =
-          cfg.installmentMonths > 0 &&
-          cfg.installmentTpl &&
-          plan.totalMinAzn >= (cfg.installmentMinAzn || 100) &&
-          plan.unpricedCount === 0;
-        instEl.hidden = !showInst;
-        if (showInst) {
-          const monthly = Math.ceil(plan.totalMaxAzn / cfg.installmentMonths);
-          instEl.textContent = cfg.installmentTpl.replace('{monthly}', String(monthly));
-        }
-      }
-      if (cargoSummaryEl) {
-        cargoSummaryEl.hidden = !summaryPricing.cargoNote;
-        cargoSummaryEl.textContent =
-          method === 'courier' ? `${summaryPricing.cargoNote} · ${cfg.labels.courierFeeNote}` : summaryPricing.cargoNote;
-      }
-      const costDetailsEl = document.querySelector<HTMLElement>('[data-co-cost-details]');
-      const costListEl = document.querySelector<HTMLElement>('[data-co-cost-list]');
-      if (costDetailsEl && costListEl) {
-        const plus = cfg.plusLabels ?? {};
-        const mkRow = (k: string, v: string) => {
-          const div = document.createElement('div');
-          div.className = 'cost-breakdown__row';
-          const dt = document.createElement('dt');
-          dt.textContent = k;
-          const dd = document.createElement('dd');
-          dd.className = 'num';
-          dd.textContent = v;
-          div.append(dt, dd);
-          return div;
-        };
-        const rows = [
-          mkRow(
-            plus.costProducts ?? 'Products',
-            `${summaryPricing.primaryAmount || '—'}${plan.hasCrossBorder ? ` (~$${plan.crossBorderUsd.toFixed(0)} USD)` : ''}`,
-          ),
-          mkRow(
-            plus.costCargo ?? 'Cargo',
-            cargoMax > 0 ? `~${formatRange({ min: cargoMin, max: cargoMax })}` : '0 ₼',
-          ),
-          mkRow(
-            method === 'courier' ? cfg.labels.courier : cfg.labels.pickup,
-            method === 'courier' ? cfg.labels.courierFeeNote : cfg.labels.pickupFree,
-          ),
-        ];
-        if (plan.requiresFin) {
-          rows.push(
-            mkRow(
-              'Smart Customs',
-              plan.exceedsCustomsLimit ? (plus.costCustomsOver ?? 'Over 300 USD') : (plus.costCustomsOk ?? '0 ₼'),
-            ),
-          );
-        }
-        costListEl.replaceChildren(...rows);
-        costDetailsEl.hidden = false;
-      }
-      if (submitBtn) {
-        submitBtn.textContent = plan.unpricedCount > 0 ? cfg.labels.submitInquiry : cfg.labels.submit;
-      }
-    }
-
-    async function init(): Promise<void> {
-      if (loadErrBox) loadErrBox.hidden = true;
-      try {
-        const list = await catalogFeed();
-        catalogMap = new Map(list.map((p) => [p.id, p]));
-        loadBasketLines();
-        renderSummary();
-        if (lines.length > 0) {
-          trackEvent('checkout_start', { meta: { items: lines.length }, fbqEvent: 'InitiateCheckout' });
-        }
-      } catch {
-        toast(feedback.error, { type: 'error' });
-        if (loadErrBox) loadErrBox.hidden = false;
-        if (gridWrap) gridWrap.hidden = true;
-      }
-    }
-
-    let confirmed = false;
-    function refreshBasket() {
-      if (confirmed || !catalogMap.size || submitBtn?.disabled) return;
-      loadBasketLines();
-      renderSummary();
-    }
-    window.addEventListener('irzano:basket-change', refreshBasket);
-    window.addEventListener('storage', event => {
-      if (event.key === STORAGE_KEY || event.key === null) refreshBasket();
-    });
-    window.addEventListener('pageshow', event => {
-      if (event.persisted) refreshBasket();
-    });
-
-    retryBtn?.addEventListener('click', () => void init());
-
-    function validateClient(fd: FormData): HTMLInputElement | null {
-      let firstInvalid: HTMLInputElement | null = null;
-      const nameVal = String(fd.get('customerName') ?? '').trim();
-      const phoneVal = String(fd.get('phone') ?? '').trim();
-      const method = String(fd.get('deliveryMethod') ?? 'pickup');
-      const addrVal = String(fd.get('address') ?? '').trim();
-      const finDeferred = fd.get('finDeferred') === '1';
-      const finVal = normalizeFinCode(String(fd.get('finCode') ?? ''));
-
-      if (method === 'courier' && addrVal.length < 5) {
-        { const field = setFieldError('address', cfg.labels.errAddress); firstInvalid ??= field; }
-      }
-      if (nameVal.length < 2) {
-        { const field = setFieldError('customerName', cfg.labels.errName); firstInvalid ??= field; }
-      }
-      if (!normalizeAzPhone(phoneVal)) {
-        { const field = setFieldError('phone', cfg.labels.errPhone); firstInvalid ??= field; }
-      }
-      if (currentRequiresFin && !finDeferred && finVal.length !== 7) {
-        { const field = setFieldError('finCode', cfg.labels.errFin); firstInvalid ??= field; }
-      }
-      return firstInvalid;
-    }
-
-    form?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!form || !submitBtn || submitBtn.disabled || confirmed || !catalogMap.size) return;
-      const displayed = JSON.stringify(lines);
-      loadBasketLines();
-      if (!lines.length || displayed !== JSON.stringify(lines)) {
-        renderSummary();
-        toast(feedback.changed, { type: 'warning' });
-        if (errEl) {
-          errEl.textContent = feedback.changed;
-          errEl.hidden = false;
-        }
-        return;
-      }
-      clearFieldErrors();
-
-      const fd = new FormData(form);
-      const invalidField = validateClient(fd);
-      if (invalidField) {
-        toast(cfg.labels.errGeneric, { type: 'error' });
-        if (errEl) {
-          errEl.textContent = cfg.labels.errGeneric;
-          errEl.hidden = false;
-        }
-        invalidField.scrollIntoView({ behavior: 'auto', block: 'center' });
-        invalidField.focus();
-        return;
-      }
-
-      submitBtn.disabled = true;
-      const prevLabel = submitBtn.textContent;
-      submitBtn.textContent = cfg.labels.submitting;
-
-      try {
-        const payload = {
-          lang: cfg.lang,
-          customerName: String(fd.get('customerName') ?? ''),
-          phone: String(fd.get('phone') ?? ''),
-          contact: String(fd.get('contact') ?? ''),
-          finCode: fd.get('finDeferred') === '1' ? '' : String(fd.get('finCode') ?? ''),
-          finDeferred: fd.get('finDeferred') === '1',
-          deliveryMethod: String(fd.get('deliveryMethod') ?? 'pickup'),
-          address: String(fd.get('address') ?? ''),
-          customerNote: String(fd.get('customerNote') ?? ''),
-          // Send the displayed quote for ordinary products as well as variants.
-          items: lines.map((l) => {
-            const product = catalogMap.get(l.id);
-            if (!product) throw new Error('unavailable_product');
-            const range = linePriceRange(l, product);
-            return {
-              id: l.id, qty: l.qty, note: l.note,
-              ...(range ? { unitPriceMin: range.min, unitPriceMax: range.max } : { quotedUnpriced: true }),
-            };
-          }),
-        };
-        const key = await retryKey(JSON.stringify(payload));
-        const res = await fetch('/api/orders', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ ...payload, idempotencyKey: key }),
-        });
-        if (res.status === 429) throw new Error('rate_limit');
-        const out = (await res.json()) as {
-          success?: boolean;
-          error?: string;
-          issues?: Record<string, string[]>;
-          data?: { order: { code: string }; payment: { redirectUrl: string | null } };
-        };
-        if (!res.ok || !out.success || !out.data?.order) {
-          throw out;
-        }
-        idempotencyKey = '';
-        previousPayload = '';
-        try { sessionStorage.removeItem(retrySlot); } catch { /* Private browsing. */ }
-        const orderCode = out.data.order.code;
-        toast(feedback.order + ' · ' + orderCode, { type: 'success' });
-        try {
-          confirmed = true;
-          const checkedOutKeys = new Set(lines.map((l) => lineKey(l.id, l.note)));
-          const rawAll = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
-          const allStored = Array.isArray(rawAll) ? rawAll : [];
-          const remaining = allStored.filter((l: BasketLine) => !checkedOutKeys.has(lineKey(l.id, l.note)));
-          if (remaining.length === 0) localStorage.removeItem(STORAGE_KEY);
-          else localStorage.setItem(STORAGE_KEY, JSON.stringify(remaining));
-          window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }));
-        } catch { /* A confirmed order must remain visible even if storage fails. */ }
-        if (out.data.payment?.redirectUrl) {
-          location.href = out.data.payment.redirectUrl;
-          return;
-        }
-        const phoneDigits = String(fd.get('phone') ?? '').replace(/\D/g, '').slice(-4);
-
-        if (gridWrap) gridWrap.hidden = true;
-        if (doneBox) doneBox.hidden = false;
-        const doneTitleEl = document.querySelector<HTMLElement>('[data-done-title]');
-        const doneHintEl = document.querySelector<HTMLElement>('[data-done-hint]');
-        if (doneTitleEl) {
-          doneTitleEl.textContent = currentHasUnpriced ? cfg.labels.doneTitleInquiry : cfg.labels.doneTitle;
-        }
-        if (doneHintEl) {
-          doneHintEl.textContent = currentHasUnpriced ? cfg.labels.doneHintInquiry : cfg.labels.doneHint;
-        }
-        const codeEl = document.querySelector<HTMLElement>('[data-done-code]');
-        if (codeEl) codeEl.textContent = orderCode;
-        const copyButton = doneBox?.querySelector<HTMLButtonElement>('[data-copy-code]');
-        if (copyButton) copyButton.dataset.copyCode = orderCode;
-        const lookup = document.querySelector<HTMLFormElement>('[data-track-form]');
-        if (lookup) {
-          (lookup.elements.namedItem('code') as HTMLInputElement).value = orderCode;
-          (lookup.elements.namedItem('phone4') as HTMLInputElement).value = phoneDigits;
-        }
-        const waLink = document.querySelector<HTMLAnchorElement>('[data-done-wa]');
-        if (waLink) {
-          const msg = `${feedback.orderMessage} · ${orderCode}`;
-          waLink.href = `https://wa.me/${cfg.whatsapp}?text=${encodeURIComponent(msg)}`;
-        }
-      } catch (err) {
-        const code = (err as { error?: string })?.error ?? (err instanceof Error ? err.message : 'error');
-        let focusTarget: HTMLInputElement | null = null;
-        if (code === 'invalid_phone') focusTarget = setFieldError('phone', cfg.labels.errPhone);
-        else if (code === 'fin_required') focusTarget = setFieldError('finCode', cfg.labels.errFin);
-        else if (code === 'address_required') focusTarget = setFieldError('address', cfg.labels.errAddress);
-        else if (code === 'validation_failed') {
-          const issues = (err as { issues?: Record<string, string[]> })?.issues ?? {};
-          if (issues.customerName) focusTarget = setFieldError('customerName', cfg.labels.errName);
-          if (issues.phone) focusTarget = focusTarget ?? setFieldError('phone', cfg.labels.errPhone);
-        }
-        if (errEl) {
-          errEl.textContent =
-            code === 'invalid_phone'
-              ? cfg.labels.errPhone
-              : code === 'fin_required'
-                ? cfg.labels.errFin
-                : code === 'address_required'
-                  ? cfg.labels.errAddress
-                  : code === 'validation_failed' ? cfg.labels.errGeneric
-                  : code === 'rate_limit' ? feedback.rate
-                  : code === 'zoll_routing_forbidden' ? feedback.route
-                  : feedback.error;
-          errEl.hidden = false;
-        }
-        if (errEl && /^(insufficient_stock|invalid_variant_price|unknown_product|unavailable_product|idempotency_conflict)/.test(code)) {
-          errEl.textContent = {
-            az: 'Səbətdəki məlumat dəyişib. Məhsulu, qiyməti və sayı yenidən yoxlayın.',
-            en: 'Your basket has changed. Check the item, price and quantity before trying again.',
-            ru: 'Корзина изменилась. Проверьте товар, цену и количество перед повторной отправкой.',
-          }[lang];
-        }
-        if (errEl && code.startsWith('insufficient_stock')) errEl.textContent = feedback.limit;
-        toast(errEl?.textContent || feedback.error, { type: 'error' });
-        if (focusTarget) {
-          focusTarget.scrollIntoView({ behavior: 'auto', block: 'center' });
-          focusTarget.focus();
-        }
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = prevLabel;
-        if (!confirmed) refreshBasket();
-      }
-    });
-
-    void init();
+    import '../../scripts/checkout-client';
   </script>
 </Base>

@@ -1,5 +1,6 @@
 ---
 import { SITE } from '../config';
+import { commerce } from '../i18n/commerce';
 import { discovery } from '../i18n/discovery';
 import { localePath, t } from '../i18n/ui';
 import { safeJsonScript } from '../lib/seo';
@@ -11,9 +12,10 @@ interface Props {
 }
 
 const { lang } = Astro.props;
-const [s, d, settings] = await Promise.all([
+const [s, d, cm, settings] = await Promise.all([
   Promise.resolve(t(lang)),
   Promise.resolve(discovery(lang)),
+  Promise.resolve(commerce(lang)),
   getSiteSettings(),
 ]);
 const strings = {
@@ -26,7 +28,7 @@ const strings = {
   partial: s.basket.partial,
   priceOnRequest: s.product.priceOnRequest,
   priceTBDShort: s.basket.priceTBDShort,
-  added: s.product.added,
+  added: cm.pdp.addedBtn,
   slipEmpty: s.slip.empty,
   customsOver: s.basket.customsOver,
   groupBaku: s.basket.groupBaku,
@@ -39,6 +41,15 @@ const strings = {
   usdAzn: settings.usdAzn,
   customsLimitUsd: settings.customsFreeLimitUsd,
   plus: d.basketPlus,
+  miniRail: {
+    proceedCheckoutTpl: cm.miniRail.proceedCheckout(999).replace('999', '{n}'),
+    goToBasket: cm.miniRail.goToBasket,
+    subtotal: cm.miniRail.subtotal,
+    collapse: cm.miniRail.collapse,
+    expandTpl: cm.miniRail.expand(999).replace('999', '{n}'),
+    remove: cm.miniRail.remove,
+    qty: cm.miniRail.qty,
+  },
   alerts: d.alerts,
   reorder: d.reorder,
 };
@@ -50,6 +61,7 @@ const strings = {
   data-whatsapp={SITE.whatsapp}
   data-lang={lang}
   data-product-base={localePath(lang, '/product/')}
+  data-basket-url={localePath(lang, '/basket')}
   data-checkout-url={localePath(lang, '/checkout')}
 >
   <div class="basket__inner">
@@ -117,8 +129,11 @@ const strings = {
         <p class="basket__cargo" data-basket-cargo hidden></p>
         <p class="basket__warn" data-basket-none-selected hidden>{d.basketPlus.noneSelectedHint}</p>
       </div>
-      <a class="btn" data-basket-checkout href={localePath(lang, '/checkout')}>{s.basket.checkout}</a>
-      <a class="btn btn--outline" data-basket-send href={`https://wa.me/${SITE.whatsapp}`} rel="noopener" target="_blank">{s.basket.send}</a>
+      <div class="basket__foot-actions">
+        <a class="btn" data-basket-checkout href={localePath(lang, '/checkout')}>{s.basket.checkout}</a>
+        <a class="btn btn--outline" data-basket-page href={localePath(lang, '/basket')}>{cm.miniRail.goToBasket}</a>
+      </div>
+      <a class="btn btn--soft btn--small" data-basket-send href={`https://wa.me/${SITE.whatsapp}`} rel="noopener" target="_blank">{s.basket.send}</a>
     </div>
   </div>
   <script type="application/json" id="basket-strings" set:html={safeJsonScript(strings)} />

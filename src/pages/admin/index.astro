@@ -1,42 +1,156 @@
 ---
 import AdminShell from '../../components/admin/AdminShell.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
-import { canAccess } from '../../lib/auth';
+import { ADMIN_PERSONAS, canAccess } from '../../lib/auth';
+import { listAdminOrders } from '../../lib/orders-repo';
+import { adminListProducts } from '../../lib/product-repo';
+import { listAdminQuestions } from '../../lib/questions-repo';
 
 export const prerender = false;
 
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/admin/login');
 
+const isOwner = user.role === 'owner';
+const persona = ADMIN_PERSONAS[user.role];
+
+const [products, orderPage, questionPage] = await Promise.all([
+  adminListProducts(),
+  listAdminOrders('open', 1),
+  listAdminQuestions('pending'),
+]);
+
+const publishedCount = products.filter((p) => p.status === 'published' && p.type === 'product').length;
+const draftCount = products.filter((p) => p.status === 'draft').length;
+const samiraAddedCount = products.filter((p) => p.source === 'partner').length;
+const bakuStockCount = products.filter((p) => p.fulfillmentMode === 'baku_stock' && p.bakuStockQty > 0).length;
+const openOrdersCount = orderPage.counts.open;
+const pendingQuestionsCount = questionPage.counts.pending;
+
 const sections = [
-  { key: 'business_logic', href: '/admin/business-logic', title: 'Biznes Planı & Sxema', desc: '10 slaydlı canlı proses sxeması, karqo/gömrük məntiqi və simulyator', ready: true },
-  { key: 'products', href: '/admin/products', title: 'Məhsullar', desc: 'Məhsul əlavə et, foto yüklə, mətni redaktə et', ready: true },
-  { key: 'orders', href: '/admin/orders', title: 'Sifarişlər', desc: 'Mənbə növbəsi, tracking, cargo manifest', ready: true },
-  { key: 'reviews', href: '/admin/reviews', title: 'Rəylər', desc: 'Məhsul rəylərini və fotoları idarə et', ready: true },
-  { key: 'questions', href: '/admin/questions', title: 'Sual-Cavab', desc: 'Məhsul suallarını cavabla və dərc et', ready: true },
-  { key: 'analytics', href: '/admin/analytics', title: 'Analitika', desc: 'Gəlir, mənfəət, konversiya, stok', ready: true },
-  { key: 'settings', href: '/admin/settings', title: 'Tənzimləmələr', desc: 'Valyuta, cargo qaydaları, WhatsApp', ready: true },
+  {
+    key: 'products',
+    href: '/admin/products',
+    num: '01',
+    title: 'Məhsullar & Foto Studiyası',
+    desc: 'Yeni məhsul əlavə edin, şəkilləri yükləyin, qiymət, Bakı stoku və AZ/RU/EN təsvirləri yeniləyin.',
+    metric: `${publishedCount} aktiv`,
+    cta: 'Kataloqu aç →',
+    highlight: false,
+  },
+  {
+    key: 'orders',
+    href: '/admin/orders',
+    num: '02',
+    title: 'Sifarişlər & Karqo Növbəsi',
+    desc: 'Avropa/UK alış siyahısı, bağlama bölgüsü, tracking kodu, alış qəbzi və Cargo Manifest ixracı.',
+    metric: `${openOrdersCount} açıq`,
+    cta: 'Növbəyə bax →',
+    highlight: false,
+  },
+  {
+    key: 'questions',
+    href: '/admin/questions',
+    num: '03',
+    title: 'Müştəri Sual-Cavabları',
+    desc: 'Məhsul səhifələrindən gələn sualları ekspert rəyi ilə cavablayıb dərc edin.',
+    metric: `${pendingQuestionsCount} gözləyir`,
+    cta: 'Sualları aç →',
+    highlight: false,
+  },
+  {
+    key: 'business_logic',
+    href: '/admin/business-logic',
+    num: '04',
+    title: 'Biznes Planı & Canlı Sxema',
+    desc: '10 slaydlı interaktiv proses xəritəsi, karqo qaydaları, $300 gömrük limiti və canlı marşrut simulyatoru.',
+    metric: '10 slayd',
+    cta: 'Sxemanı aç →',
+    highlight: true,
+  },
+  {
+    key: 'reviews',
+    href: '/admin/reviews',
+    num: '05',
+    title: 'Müştəri Rəyləri',
+    desc: 'Təsdiqlənmiş alış rəylərini və müştəri fotolarını idarə edin.',
+    metric: 'Moderasiya',
+    cta: 'Rəyləri aç →',
+    highlight: false,
+  },
+  {
+    key: 'analytics',
+    href: '/admin/analytics',
+    num: '06',
+    title: 'Maliyyə & Konversiya Analitikası',
+    desc: 'Dövriyyə, orta marja, axtarış/səbət hunisi və son sorğular.',
+    metric: 'Canlı KPI',
+    cta: 'Analitikaya bax →',
+    highlight: false,
+  },
+  {
+    key: 'settings',
+    href: '/admin/settings',
+    num: '07',
+    title: 'Sistem Tənzimləmələri',
+    desc: 'USD/EUR/DKK kursları, Smart Customs limiti, promo kodlar, Bakı məntəqəsi və karqo qaydaları.',
+    metric: 'Konfiqurasiya',
+    cta: 'Tənzimlə →',
+    highlight: false,
+  },
 ].filter((s) => canAccess(user.role, s.key));
 ---
 <AdminLayout title="İdarə paneli">
-  <AdminShell user={user}>
-    <h1 class="admin__title">Xoş gəldiniz, {user.name}</h1>
-    <p class="admin__lead">Kataloq, Avropa/UK sifariş növbəsi, karqo manifesti və tənzimləmələr aktivdir.</p>
-    <div class="tiles">
-      {sections.map((s) =>
-        s.ready ? (
-          <a class="tile" href={s.href}>
-            <h2>{s.title}</h2>
-            <p>{s.desc}</p>
-          </a>
-        ) : (
-          <div class="tile tile--soon">
-            <h2>{s.title}</h2>
-            <p>{s.desc}</p>
-            <span class="tile__soon">Növbəti mərhələdə</span>
+  <AdminShell user={user} active="dashboard">
+    <section class="admin-mast" aria-labelledby="dash-title">
+      <div class="admin-mast__inner">
+        <div class="admin-mast__copy">
+          <p class="admin-mast__eyebrow">{persona.badgeLabel.toUpperCase()} · İRZANO ATELYESİ</p>
+          <h1 class="admin__title" id="dash-title">Xoş gəldiniz, {user.name}</h1>
+          <p class="admin__lead">
+            {isOwner
+              ? 'Kataloq, Bakı və Avropa/UK sifariş növbəsi, maliyyə analitikası və canlı biznes sxeması tam nəzarətinizdədir.'
+              : 'Danimarka və Avropa kataloquna yeni məhsul əlavə etmək, şəkil yükləmək və alış növbəsini idarə etmək üçün atelyeniz hazırdır.'}
+          </p>
+        </div>
+        <div class="admin-mast__actions">
+          <a class="atelier-btn atelier-btn--ivory" href="/admin/products/new">+ Yeni məhsul əlavə et</a>
+          <a class="atelier-btn atelier-btn--ghost" href="/admin/business-logic">Biznes Sxeması →</a>
+        </div>
+      </div>
+
+      <div class="admin-mast__ledger">
+        <div class="admin-mast__stat">
+          <span class="admin-mast__stat-lbl">Dərc olunmuş məhsul</span>
+          <strong class="admin-mast__stat-val num">{publishedCount}</strong>
+        </div>
+        <div class="admin-mast__stat">
+          <span class="admin-mast__stat-lbl">Qaralama / Samira əlavəsi</span>
+          <strong class="admin-mast__stat-val num">{draftCount} / {samiraAddedCount}</strong>
+        </div>
+        <div class="admin-mast__stat">
+          <span class="admin-mast__stat-lbl">Bakıda hazır stok</span>
+          <strong class="admin-mast__stat-val num">{bakuStockCount} SKU</strong>
+        </div>
+        <div class="admin-mast__stat">
+          <span class="admin-mast__stat-lbl">Açıq sifariş / Sual</span>
+          <strong class="admin-mast__stat-val num">{openOrdersCount} / {pendingQuestionsCount}</strong>
+        </div>
+      </div>
+    </section>
+
+    <div class={`tiles ${sections.length === 4 ? 'tiles--4' : sections.length === 7 ? 'tiles--7' : ''}`}>
+      {sections.map((s) => (
+        <a class={`tile ${s.highlight ? 'tile--highlight' : ''}`} href={s.href}>
+          <div class="tile__top">
+            <span class="tile__num num">{s.num}</span>
+            <span class="tile__metric num">{s.metric}</span>
           </div>
-        ),
-      )}
+          <h2>{s.title}</h2>
+          <p>{s.desc}</p>
+          <span class="tile__foot">{s.cta}</span>
+        </a>
+      ))}
     </div>
   </AdminShell>
 </AdminLayout>

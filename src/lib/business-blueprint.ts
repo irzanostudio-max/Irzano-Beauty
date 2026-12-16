@@ -8,6 +8,7 @@ import {
   type ParcelType,
   type ShipmentStatus,
 } from './checkout';
+import { buildPickupNetwork } from './pickup-network';
 import type { LiveCatalog } from './live-catalog';
 import type { SiteSettings } from './settings-repo';
 import type { Product } from './types';
@@ -94,6 +95,10 @@ export interface BusinessBlueprint {
     readonly customsDutyPct: number;
     readonly paymentMode: 'manual' | 'gateway';
     readonly paymentPhaseText: string;
+    readonly courierBaseFeeAzn: number;
+    readonly freeCourierThresholdAzn: number;
+    readonly promoRulesCount: number;
+    readonly pickupHubCount: number;
     readonly nextEuDispatchLabel: string;
     readonly nextLiquidFlightDate: string;
   };
@@ -112,12 +117,12 @@ export interface BusinessBlueprint {
 }
 
 const CATEGORY_META: ReadonlyArray<{ key: string; label: string; color: string }> = [
-  { key: '01_Skincare_Deri_Baximi', label: 'Dəri Baxımı (Skincare)', color: '#0e4229' },
-  { key: '02_Makeup_Dekorativ_Kosmetika', label: 'Dekorativ Kosmetika (Makeup)', color: '#b5862e' },
-  { key: '03_Hair_Care_Sac_Baximi', label: 'Saç Baxımı (Hair Care)', color: '#1a6642' },
-  { key: '05_Supplements_Qida_Elaveleri', label: 'Vitamin & Qida Əlavələri', color: '#248255' },
-  { key: '04_Fragrance_and_Body', label: 'Ətir & Bədən (Maye Reysi)', color: '#cf9e42' },
-  { key: '06_Kids_LEGO_and_Accessories', label: 'Orijinal LEGO & Aksesuar', color: '#697b71' },
+  { key: '01_Skincare_Deri_Baximi', label: 'Dəri Baxımı (Skincare)', color: '#0f1610' },
+  { key: '02_Makeup_Dekorativ_Kosmetika', label: 'Dekorativ Kosmetika (Makeup)', color: '#9a804f' },
+  { key: '03_Hair_Care_Sac_Baximi', label: 'Saç Baxımı (Hair Care)', color: '#2b3821' },
+  { key: '05_Supplements_Qida_Elaveleri', label: 'Vitamin & Qida Əlavələri', color: '#165335' },
+  { key: '04_Fragrance_and_Body', label: 'Ətir & Bədən (Maye Reysi)', color: '#c9a96e' },
+  { key: '06_Kids_LEGO_and_Accessories', label: 'Orijinal LEGO & Aksesuar', color: '#6c655a' },
 ];
 
 const PARCEL_META: Readonly<Record<ParcelType, { title: string; warehouseLabel: string; note: string }>> = {
@@ -163,9 +168,9 @@ const STAGE_META: Readonly<
   },
   bought_in_eu: {
     shortLabel: 'Alındı',
-    subLabel: 'Avropa + Qəbz',
+    subLabel: 'Samira + Qəbz',
     title: 'Avropada Alındı',
-    desc: 'Danimarkadakı partnyor rəsmi mağazadan aldı və alış qəbzini yüklədi.',
+    desc: 'Samira (Danimarka) rəsmi mağazadan aldı və alış qəbzini yüklədi.',
     notify: 'Mesaj: “Məhsulunuz Avropada alındı.”',
   },
   at_warehouse: {
@@ -433,6 +438,10 @@ export function buildBusinessBlueprint(catalog: LiveCatalog, settings: SiteSetti
         settings.paymentMode === 'gateway'
           ? 'Faza 2 Aktiv: Onlayn Bank Kartı (Epoint / Payriff)'
           : 'Faza 1: WA / Kart · Faza 2: VÖEN ilə Epoint / Payriff',
+      courierBaseFeeAzn: settings.courierBaseFeeAzn,
+      freeCourierThresholdAzn: settings.freeCourierThresholdAzn,
+      promoRulesCount: settings.promoRules.filter((r) => r.active).length,
+      pickupHubCount: buildPickupNetwork(settings.bakuHubAddress).length,
       nextEuDispatchLabel: settings.nextEuDispatchLabel,
       nextLiquidFlightDate: settings.nextLiquidFlightDate,
     },
@@ -448,7 +457,7 @@ export function buildBusinessBlueprint(catalog: LiveCatalog, settings: SiteSetti
       upTo250: formatTierRange(250),
       upTo500: formatTierRange(500),
       upTo1000: formatTierRange(1000),
-      extraPer500: `${estimateCargoFeeAzn(1500, 'DE').minAzn - estimateCargoFeeAzn(1000, 'DE').minAzn === 4 ? '+6–9 ₼' : '6–9 ₼'}`,
+      extraPer500: '+6–9 ₼',
     },
     shipmentStages,
     carriers,

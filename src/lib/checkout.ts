@@ -24,6 +24,13 @@ export const DELIVERY_METHODS = ['pickup', 'courier'] as const;
 export type DeliveryMethod = (typeof DELIVERY_METHODS)[number];
 
 export const FIN_REGEX = /^[A-Z0-9]{7}$/;
+export const FIN_FOREIGN_REGEX = /^[A-Z0-9]{6}$/;
+
+export function isValidFinCode(raw: string, allowForeignResident = false): boolean {
+  const fin = normalizeFinCode(raw);
+  if (FIN_REGEX.test(fin)) return true;
+  return allowForeignResident && FIN_FOREIGN_REGEX.test(fin);
+}
 
 /** Normalizes Azerbaijani phone inputs like "050 123 45 67" or "+994501234567" into "+994501234567". */
 export function normalizeAzPhone(raw: string): string | null {
@@ -56,8 +63,16 @@ export const checkoutInputSchema = z.object({
   contact: z.string().trim().max(120).default(''),
   finCode: z.string().trim().max(16).default(''),
   finDeferred: z.boolean().default(false),
+  finForeignResident: z.boolean().default(false),
   deliveryMethod: z.enum(DELIVERY_METHODS).default('pickup'),
   address: z.string().trim().max(260).default(''),
+  city: z.string().trim().max(60).default(''),
+  rayon: z.string().trim().max(80).default(''),
+  addressTitle: z.string().trim().max(80).default(''),
+  pickupPointId: z.string().trim().max(80).default(''),
+  pickupCity: z.string().trim().max(60).default(''),
+  promoCode: z.string().trim().max(32).default(''),
+  phoneVerified: z.boolean().default(false),
   customerNote: z.string().trim().max(300).default(''),
   items: z.array(checkoutItemSchema).min(1).max(30),
   // Opaque client-generated retry key: a resubmit of the same basket returns the first order
