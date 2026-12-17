@@ -67,6 +67,7 @@ export function initBusinessLogicDeck(): void {
   const overviewModal = document.getElementById('bl-overview');
   const overviewGrid = document.getElementById('bl-overview-grid');
 
+  const overviewItems: HTMLButtonElement[] = [];
   let current = 0;
 
   const showSlide = (idx: number) => {
@@ -77,6 +78,7 @@ export function initBusinessLogicDeck(): void {
       pill.classList.toggle('is-active', on);
       if (on) pill.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
     });
+    overviewItems.forEach((btn, i) => btn.classList.toggle('is-active', i === current));
     if (counter) {
       counter.textContent = `${String(current + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`;
     }
@@ -91,18 +93,19 @@ export function initBusinessLogicDeck(): void {
     slides.forEach((s, i) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'bl-overview__item';
+      btn.className = `bl-overview__item${i === 0 ? ' is-active' : ''}`;
       const numEl = document.createElement('div');
-      numEl.style.cssText = 'font-size:12px;font-weight:700;color:var(--l-emerald-mid)';
+      numEl.className = 'bl-overview__num';
       numEl.textContent = `SLAYD ${String(i + 1).padStart(2, '0')}`;
       const titleEl = document.createElement('div');
-      titleEl.style.cssText = 'font-size:12px;font-weight:600;margin-top:4px';
-      titleEl.textContent = s.dataset.title || `Slayd ${i + 1}`;
+      titleEl.className = 'bl-overview__title';
+      titleEl.textContent = (s.dataset.title || `Slayd ${i + 1}`).replace(/^\d+\s·\s/, '');
       btn.append(numEl, titleEl);
       btn.addEventListener('click', () => {
         showSlide(i);
         overviewModal?.setAttribute('hidden', '');
       });
+      overviewItems.push(btn);
       overviewGrid.appendChild(btn);
     });
   }
@@ -147,14 +150,38 @@ export function initBusinessLogicDeck(): void {
     }
   });
 
-  /* SLIDE 03: Swimlane Stage Inspector */
+  /* SLIDE 04: Swimlane Stage Inspector */
   const STAGE_DATA = [
-    { badge: 'MƏRHƏLƏ ①', title: 'Müştəri Sifariş Verir (1 Dəqiqə)', desc: 'Müştəri ad/soyad (latın), +994 telefon, Bakı filialı və 7 simvollu FİN kodunu daxil edir, məhsul qiymətini ödəyir və IRZ-XXXXXX kodu alır.' },
-    { badge: 'MƏRHƏLƏ ②', title: 'Cavid (Bakı) Təsdiqi & Avtomatik Bağlama Bölgüsü', desc: 'Sistem Bakı stokunu dərhal rezerv edir; Avropa Quru, Avropa Maye (aylıq) və UK məhsullarını ayrı bağlama qruplarına ayırır.' },
-    { badge: 'MƏRHƏLƏ ③', title: 'Samira (Danimarka) Alır & Çek Yükləyir', desc: 'Samira öz panelində yalnız almalı olduğu malları görür; rəsmi mağaza/saytdan alır, qəbzi (“Orijinallıq Pasportu”) yükləyir və anbara göndərir.' },
-    { badge: 'MƏRHƏLƏ ④–⑤', title: 'Karqoya 7 Məlumat Ötürülür & Anbardan Uçuş', desc: 'Cavid (Bakı) karqoya API və ya CSV ilə FİN/ad/filial/invoys göndərir; DE/UK anbarı çəkini ölçür, quru və mayeni ayrı reyslə Bakıya göndərir.' },
-    { badge: 'MƏRHƏLƏ ⑥–⑦', title: `Gömrük & Smart Customs Təsdiqi ($${payload.customsFreeLimitUsd})`, desc: `Karqo invoysu gömrüyə ötürür; müştəri Smart Customs tətbiqində SİMA/ASAN İmza ilə təsdiqləyir ($${payload.customsFreeLimitUsd}-ə qədər rüsum 0 ₼; Bakı stoku limitə sayılmır).` },
-    { badge: 'MƏRHƏLƏ ⑧', title: 'Bakı Filialında Təhvil & Karqo Ödənişi', desc: 'Müştəri filialda çəkiyə görə karqo haqqını ödəyib bağlamanı yerində yoxlayaraq götürür — İrzano-da çəki fərqi riski qalmır.' },
+    {
+      badge: 'MƏRHƏLƏ ①',
+      title: 'Müştəri Sifariş Verir (1 Dəqiqə)',
+      desc: 'Müştəri ad/soyad (latın), OTP təsdiqli +994 nömrə, Bakı filialı/ünvan və 7 simvollu FİN kodunu daxil edir; kod: IRZ-XXXXXX.',
+    },
+    {
+      badge: 'MƏRHƏLƏ ②',
+      title: 'Cavid (Bakı) Təsdiqi & Bağlama Bölgüsü',
+      desc: 'Sistem Bakı stokunu dərhal rezerv edir (sayı azalır); Avropa Quru, Avropa Maye (aylıq) və UK məhsullarını ayrı qruplara ayırır.',
+    },
+    {
+      badge: 'MƏRHƏLƏ ③',
+      title: 'Samira (Danimarka) Alır & Qəbz Yükləyir',
+      desc: 'Samira endirimli fürsəti rəsmən alır, qəbzi (“Orijinallıq Pasportu”) yükləyir və toplu dalğa ilə PostNord/GLS üzərindən anbara göndərir.',
+    },
+    {
+      badge: 'MƏRHƏLƏ ④–⑤',
+      title: 'Karqoya 7 Məlumat Ötürülür & Bakıya Uçuş',
+      desc: 'Cavid karqoya API və ya CSV ilə FİN/ad/filial/invoys göndərir; DE/UK anbarı çəkini ölçür, quru və mayeni ayrı reyslə Bakıya yollayır.',
+    },
+    {
+      badge: 'MƏRHƏLƏ ⑥–⑦',
+      title: `Gömrük & Smart Customs Təsdiqi ($${payload.customsFreeLimitUsd})`,
+      desc: `Karqo invoysu gömrüyə ötürür; müştəri Smart Customs tətbiqində SİMA/ASAN İmza ilə təsdiqləyir ($${payload.customsFreeLimitUsd}-ə qədər rüsum 0 ₼; Bakı stoku limitə sayılmır).`,
+    },
+    {
+      badge: 'MƏRHƏLƏ ⑧',
+      title: 'Bakı Filialında Təhvil & Karqo Çəki Ödənişi',
+      desc: 'Müştəri filialda çəkiyə görə karqo haqqını ödəyib bağlamanı yerində yoxlayaraq götürür — İrzano-da çəki fərqi riski qalmır.',
+    },
   ];
   const stagePills = Array.from(root.querySelectorAll<HTMLButtonElement>('.bl-stage-pill'));
   const swNodes = Array.from(root.querySelectorAll<SVGGElement>('.bl-sw-node'));
@@ -168,12 +195,16 @@ export function initBusinessLogicDeck(): void {
     if (elStageTitle) elStageTitle.textContent = d.title;
     if (elStageDesc) elStageDesc.textContent = d.desc;
     stagePills.forEach((b, i) => b.classList.toggle('is-active', i === idx));
+    swNodes.forEach((n) => {
+      const box = n.querySelector('rect');
+      if (box) box.setAttribute('stroke-width', Number(n.dataset.stage ?? -1) === idx ? '3' : '1.8');
+    });
   };
   stagePills.forEach((b) => b.addEventListener('click', () => renderStage(Number(b.dataset.stage ?? 0))));
   swNodes.forEach((n) => n.addEventListener('click', () => renderStage(Number(n.dataset.stage ?? 0))));
   renderStage(0);
 
-  /* SLIDE 08: Live SVG Routing Simulator (driven by live settings + catalog items) */
+  /* SLIDE 09: Live SVG Routing Simulator */
   const simItems = payload.simulatorItems.map((x) => ({ ...x }));
   const elSimList = document.getElementById('bl-sim-list');
   const elSimTip = document.getElementById('bl-sim-tip');
@@ -233,7 +264,7 @@ export function initBusinessLogicDeck(): void {
       });
 
       const info = document.createElement('div');
-      info.style.minWidth = '0';
+      info.className = 'bl-sim-item__text';
 
       const title = document.createElement('div');
       title.className = 'bl-sim-item__title';
@@ -294,12 +325,12 @@ export function initBusinessLogicDeck(): void {
     setText('bl-sim-usd', `$${usd.toFixed(2)}`);
     setText('bl-sim-baku', `${bakuAzn} ₼`);
     setText('bl-sim-duty', duty > 0 ? `${duty.toFixed(2)} ₼` : '0 ₼');
-    document.getElementById('bl-sim-duty')?.setAttribute('fill', duty > 0 ? 'var(--l-danger)' : 'var(--l-emerald-mid)');
+    document.getElementById('bl-sim-duty')?.setAttribute('fill', duty > 0 ? 'var(--l-danger)' : 'var(--l-emerald-bright)');
 
     const arc = document.getElementById('bl-gauge-arc');
     if (arc) {
       arc.setAttribute('stroke-dashoffset', (204.2 * (1 - pct)).toFixed(1));
-      arc.setAttribute('stroke', over ? 'var(--l-danger)' : pct > 0.8 ? 'var(--l-gold-bright)' : 'var(--l-emerald-mid)');
+      arc.setAttribute('stroke', over ? 'var(--l-danger)' : pct > 0.8 ? 'var(--l-gold-bright)' : 'var(--l-emerald-bright)');
     }
 
     const pill = document.getElementById('bl-sim-status-pill');
@@ -312,10 +343,20 @@ export function initBusinessLogicDeck(): void {
         : `Güzəşt ($${Math.max(0, limitUsd - usd).toFixed(0)} qalıq)`;
     }
 
+    const ukGroup = (() => {
+      const d = groups.get('uk_dry');
+      const l = groups.get('uk_liquid');
+      if (!d && !l) return undefined;
+      return {
+        items: [...(d?.items ?? []), ...(l?.items ?? [])],
+        grams: (d?.grams ?? 0) + (l?.grams ?? 0),
+        azn: (d?.azn ?? 0) + (l?.azn ?? 0),
+      };
+    })();
     updateGroupNode('baku_stock', groups.get('baku_stock'), 'bl-edge-baku', 'bl-out-baku', 'bl-node-baku', 'bl-txt-baku-items', 'bl-txt-baku-fee', 'BAKU', '#165335');
     updateGroupNode('eu_dry', groups.get('eu_dry'), 'bl-edge-eudry', 'bl-out-eudry', 'bl-node-eudry', 'bl-txt-eudry-items', 'bl-txt-eudry-fee', 'DE', '#9a804f');
     updateGroupNode('eu_liquid', groups.get('eu_liquid'), 'bl-edge-euliq', 'bl-out-euliq', 'bl-node-euliq', 'bl-txt-euliq-items', 'bl-txt-euliq-fee', 'DE', '#a4640f');
-    updateGroupNode('uk_dry', groups.get('uk_dry'), 'bl-edge-ukdry', 'bl-out-ukdry', 'bl-node-ukdry', 'bl-txt-ukdry-items', 'bl-txt-ukdry-fee', 'UK', '#2b3821');
+    updateGroupNode('uk_dry', ukGroup, 'bl-edge-ukdry', 'bl-out-ukdry', 'bl-node-ukdry', 'bl-txt-ukdry-items', 'bl-txt-ukdry-fee', 'UK', '#2b3821');
 
     const euDry = groups.get('eu_dry');
     if (elSimTip) {
@@ -333,7 +374,7 @@ export function initBusinessLogicDeck(): void {
           gEl,
           document.createTextNode('-dır. Eyni baza tarifi daxilində daha '),
           remEl,
-          document.createTextNode(' əlavə edə bilərsiniz!')
+          document.createTextNode(' əlavə edə bilərsiniz!'),
         );
       } else {
         elSimTip.setAttribute('hidden', '');
@@ -366,7 +407,7 @@ export function initBusinessLogicDeck(): void {
   });
   renderSim();
 
-  /* SLIDE 09: 8-Node Tracking Inspector */
+  /* SLIDE 10: 8-Node Tracking Inspector */
   const stNodes = Array.from(root.querySelectorAll<SVGGElement>('.bl-st-node'));
   const elStName = document.getElementById('bl-st-name');
   const elStDesc = document.getElementById('bl-st-desc');
@@ -380,7 +421,7 @@ export function initBusinessLogicDeck(): void {
     if (elStNotify) elStNotify.textContent = s.notify;
     stNodes.forEach((n, i) => {
       const rect = n.querySelector('rect');
-      if (rect) rect.setAttribute('stroke-width', i === idx ? '3' : i === 0 || i === 7 ? '2' : '1.8');
+      if (rect) rect.setAttribute('stroke-width', i === idx ? '3' : i === 0 || i === 7 ? '2' : '1.6');
     });
   };
   stNodes.forEach((n) => n.addEventListener('click', () => renderSt(Number(n.dataset.st ?? 0))));

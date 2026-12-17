@@ -70,12 +70,15 @@ export interface BlueprintSimItem {
 export interface BusinessBlueprint {
   readonly generatedAtIso: string;
   readonly stats: {
+    readonly fromDb: boolean;
     readonly totalProducts: number;
     readonly guidesCount: number;
     readonly brandsCount: number;
     readonly pricedCount: number;
     readonly unpricedCount: number;
     readonly bakuStockCount: number;
+    readonly euPreorderCount: number;
+    readonly discountCount: number;
     readonly minPriceAzn: number;
     readonly maxPriceAzn: number;
     readonly medianPriceAzn: number;
@@ -84,6 +87,13 @@ export interface BusinessBlueprint {
     readonly midRangePct: number;
     readonly donutPricedDash: number;
     readonly donutUnpricedDash: number;
+  };
+  readonly syncBridge: {
+    readonly dbModeLabel: string;
+    readonly zoneBLabel: string;
+    readonly zoneALabel: string;
+    readonly pullCommand: string;
+    readonly pushContentCommand: string;
   };
   readonly settings: {
     readonly usdAzn: number;
@@ -237,7 +247,7 @@ function shortProductName(raw: string): string {
 
 function pickSimItems(products: readonly Product[]): readonly BlueprintSimItem[] {
   const priced = products.filter((p) => p.priceMin !== null && p.priceMin > 0);
-  const baku = priced.find((p) => p.inStockBaku) ?? priced[0];
+  const baku = priced.find((p) => p.inStockBaku);
   const euDry = priced.find((p) => !p.inStockBaku && p.category === '01_Skincare_Deri_Baximi' && (p.priceMin ?? 0) >= 100 && (p.priceMin ?? 0) <= 180 && p.id !== baku?.id);
   const supp = priced.find((p) => !p.inStockBaku && p.category === '05_Supplements_Qida_Elaveleri' && p.id !== baku?.id);
   const liq = priced.find((p) => !p.inStockBaku && (p.cargoClass === 'perfume_aerosol_liquid' || p.category === '04_Fragrance_and_Body') && p.id !== baku?.id);
@@ -340,6 +350,8 @@ export function buildBusinessBlueprint(catalog: LiveCatalog, settings: SiteSetti
   const guidesCount = catalog.guides.length;
   const brandsCount = catalog.brands.length;
   const bakuStockCount = catalog.inBaku.length;
+  const euPreorderCount = Math.max(0, totalProducts - bakuStockCount);
+  const discountCount = products.filter((p) => p.isDiscount).length;
 
   const prices: number[] = [];
   let pricedCount = 0;
@@ -380,7 +392,7 @@ export function buildBusinessBlueprint(catalog: LiveCatalog, settings: SiteSetti
       label: c.label,
       count,
       pct: `${pctNum.toFixed(1)}%`,
-      barWidth: count > 0 ? Math.max(8, Math.round((count / safeTotal) * 510)) : 0,
+      barWidth: count > 0 ? Math.max(8, Math.round((count / safeTotal) * 488)) : 0,
       color: c.color,
     };
   });
@@ -410,12 +422,15 @@ export function buildBusinessBlueprint(catalog: LiveCatalog, settings: SiteSetti
   return {
     generatedAtIso: new Date().toISOString().slice(0, 10),
     stats: {
+      fromDb: catalog.fromDb,
       totalProducts,
       guidesCount,
       brandsCount,
       pricedCount,
       unpricedCount,
       bakuStockCount,
+      euPreorderCount,
+      discountCount,
       minPriceAzn,
       maxPriceAzn,
       medianPriceAzn,
@@ -424,6 +439,13 @@ export function buildBusinessBlueprint(catalog: LiveCatalog, settings: SiteSetti
       midRangePct: Math.round(((b50_100 + b100_200) / safePriced) * 100),
       donutPricedDash,
       donutUnpricedDash,
+    },
+    syncBridge: {
+      dbModeLabel: catalog.fromDb ? 'Turso DB Canlı Qoşulu' : 'Statik Kataloq Ehtiyatı',
+      zoneBLabel: 'Obsidian Vault (Bilik & Fotolar)',
+      zoneALabel: 'Turso DB + Admin (Qiymət, Stok, Sifariş)',
+      pullCommand: 'npm run pull-vault',
+      pushContentCommand: 'npm run db:sync-content',
     },
     settings: {
       usdAzn: settings.usdAzn,

@@ -77,6 +77,10 @@ describe('buildBusinessBlueprint', () => {
     expect(bp.stats.pricedCount).toBe(5);
     expect(bp.stats.unpricedCount).toBe(1);
     expect(bp.stats.bakuStockCount).toBe(1);
+    expect(bp.stats.euPreorderCount).toBe(5);
+    expect(bp.stats.fromDb).toBe(true);
+    expect(bp.syncBridge.pullCommand).toBe('npm run pull-vault');
+    expect(bp.syncBridge.pushContentCommand).toBe('npm run db:sync-content');
     expect(bp.settings.customsFreeLimitUsd).toBe(500);
     expect(bp.settings.customsLimitAzn).toBe(875);
     expect(bp.settings.paymentMode).toBe('gateway');
@@ -88,5 +92,11 @@ describe('buildBusinessBlueprint', () => {
     expect(bp.shipmentStages.map((s) => s.status)).toEqual([...SHIPMENT_STATUSES]);
     expect(bp.carriers.map((c) => c.company)).toEqual(CARGO_COMPANIES.filter((c) => c !== 'Baku_Local'));
     expect(bp.simulatorItems.length).toBeGreaterThanOrEqual(4);
+
+    // Ensure empty Baku inventory never fabricates a baku_stock simulator entry
+    const noBakuCatalog = buildLiveCatalog(rows.filter((r) => r.fulfillmentMode !== 'baku_stock'), []);
+    const bpNoBaku = buildBusinessBlueprint(noBakuCatalog, customSettings);
+    expect(bpNoBaku.stats.bakuStockCount).toBe(0);
+    expect(bpNoBaku.simulatorItems.some((item) => item.mode === 'baku_stock')).toBe(false);
   });
 });

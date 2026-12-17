@@ -32,7 +32,7 @@ const allNavItems: NavItem[] = [
   { key: 'reviews', href: '/admin/reviews', label: 'Rəylər', group: 'ops' },
   { key: 'analytics', href: '/admin/analytics', label: 'Analitika', group: 'strategy' },
   { key: 'settings', href: '/admin/settings', label: 'Tənzimləmələr', group: 'strategy' },
-  { key: 'business_logic', href: '/admin/business-logic', label: 'Biznes Sxeması', badge: '10 slayd', group: 'strategy' },
+  { key: 'business_logic', href: '/admin/business-logic', label: 'Biznes Sxeması', badge: '11 slayd', group: 'strategy' },
 ];
 
 const navItems = allNavItems.filter((item) => item.always || canAccess(user.role, item.key));
