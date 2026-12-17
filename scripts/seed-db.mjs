@@ -89,11 +89,15 @@ async function seed(client) {
     ...catalog.guides.map((g) => ({ ...g, type: 'guide' })),
   ];
 
+  const syncContent = process.argv.includes('--sync-content');
   let inserted = 0;
+  let syncedContent = 0;
   for (const p of all) {
     const name = cleanName(p.officialName || p.title || '');
     const slug = productSlug(name, p.id);
     const inStock = p.inStockBaku === true;
+    const keyActivesJson = JSON.stringify(p.keyActives ?? []);
+    const benefitsJson = JSON.stringify(p.benefits ?? []);
     const res = await client.execute({
       sql: `INSERT INTO products (
         id, slug, type, status, source, idx, brand_key, title, official_name, category, subcategory,
@@ -106,7 +110,7 @@ async function seed(client) {
         p.id, slug, p.type, 'published', 'vault', p.index ?? 0, p.brandKey, p.title ?? name, p.officialName ?? name,
         p.category, p.subcategory ?? '', p.priceText ?? '', p.priceMin ?? null, p.priceMax ?? null,
         p.summary?.az ?? '', p.summary?.ru ?? '', p.summary?.en ?? '',
-        JSON.stringify(p.keyActives ?? []), JSON.stringify(p.benefits ?? []),
+        keyActivesJson, benefitsJson,
         p.howToUse ?? '', p.target ?? '', p.safety ?? '', p.volume ?? '', p.hook ?? '', p.caption ?? '',
         p.instagramUrl ?? '', p.postedAt ?? '',
         inStock ? 'baku_stock' : 'europe_preorder', inStock ? 1 : 0, 'DK', defaultCargoClass(p.category), 0,
@@ -138,6 +142,33 @@ async function seed(client) {
           ],
         });
       }
+    } else if (syncContent) {
+      // Zone-B SSOT upsert: refreshes catalog knowledge fields while preserving DB operational edits (price, stock, costs).
+      const upd = await client.execute({
+        sql: `UPDATE products SET
+          brand_key = ?, title = ?, official_name = ?, category = ?, subcategory = ?,
+          summary_az = ?, summary_ru = ?, summary_en = ?, key_actives_json = ?, benefits_json = ?,
+          how_to_use = ?, target = ?, safety = ?, volume = ?, hook = ?, caption = ?,
+          instagram_url = ?, posted_at = ?, updated_at = ?
+        WHERE id = ? AND source = 'vault' AND (
+          brand_key IS NOT ? OR title IS NOT ? OR official_name IS NOT ? OR category IS NOT ? OR subcategory IS NOT ? OR
+          summary_az IS NOT ? OR summary_ru IS NOT ? OR summary_en IS NOT ? OR key_actives_json IS NOT ? OR benefits_json IS NOT ? OR
+          how_to_use IS NOT ? OR target IS NOT ? OR safety IS NOT ? OR volume IS NOT ? OR hook IS NOT ? OR caption IS NOT ? OR
+          instagram_url IS NOT ? OR posted_at IS NOT ?
+        )`,
+        args: [
+          p.brandKey, p.title ?? name, p.officialName ?? name, p.category, p.subcategory ?? '',
+          p.summary?.az ?? '', p.summary?.ru ?? '', p.summary?.en ?? '', keyActivesJson, benefitsJson,
+          p.howToUse ?? '', p.target ?? '', p.safety ?? '', p.volume ?? '', p.hook ?? '', p.caption ?? '',
+          p.instagramUrl ?? '', p.postedAt ?? '', now,
+          p.id,
+          p.brandKey, p.title ?? name, p.officialName ?? name, p.category, p.subcategory ?? '',
+          p.summary?.az ?? '', p.summary?.ru ?? '', p.summary?.en ?? '', keyActivesJson, benefitsJson,
+          p.howToUse ?? '', p.target ?? '', p.safety ?? '', p.volume ?? '', p.hook ?? '', p.caption ?? '',
+          p.instagramUrl ?? '', p.postedAt ?? '',
+        ],
+      });
+      syncedContent += upd.rowsAffected;
     }
   }
 
@@ -172,7 +203,7 @@ async function seed(client) {
   }
 
   const { changed } = await refreshSearchBlobs(client);
-  console.log(`seeded: ${inserted} new product rows (of ${all.length}); search_blob written for ${changed}; settings and users ensured`);
+  console.log(`seeded: ${inserted} new product rows (of ${all.length}); content synced for ${syncedContent}; search_blob written for ${changed}; settings and users ensured`);
 }
 
 main().catch(() => {

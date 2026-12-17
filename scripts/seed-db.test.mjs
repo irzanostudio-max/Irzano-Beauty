@@ -60,6 +60,32 @@ test('seed protects new credentials, existing users and admin-edited search text
     } finally {
       final.close();
     }
+
+    // --sync-content refreshes Zone-B knowledge fields while strictly preserving Zone-A price/stock/cost edits
+    const prep = open();
+    try {
+      prep.prepare("UPDATE products SET price_min = 999, baku_stock_qty = 7, fulfillment_mode = 'baku_stock', cost_eur = 42.5 WHERE id = ?").run(id);
+    } finally {
+      prep.close();
+    }
+    const syncRun = spawnSync(process.execPath, [resolve('scripts/seed-db.mjs'), '--sync-content'], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 30000,
+      env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, TURSO_DATABASE_URL: 'file:test.db' },
+    });
+    expect(syncRun.status).toBe(0);
+    const afterSync = open();
+    try {
+      const row = afterSync.prepare('SELECT official_name, price_min, baku_stock_qty, fulfillment_mode, cost_eur FROM products WHERE id = ?').get(id);
+      expect(row.official_name).not.toBe('AdminEditedFixture');
+      expect(row.price_min).toBe(999);
+      expect(row.baku_stock_qty).toBe(7);
+      expect(row.fulfillment_mode).toBe('baku_stock');
+      expect(row.cost_eur).toBe(42.5);
+    } finally {
+      afterSync.close();
+    }
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }

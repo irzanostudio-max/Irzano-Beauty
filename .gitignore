@@ -21,8 +21,9 @@ public/uploads/
 # ...but admin-uploaded media (public/media/u/**) is runtime data, never committed.
 public/media/u/
 
-# Generated vault-export artifacts
+# Generated vault-export artifacts & temporary QA screenshots
 exports/
+qa/
 
 # Vercel build output
 .vercel/

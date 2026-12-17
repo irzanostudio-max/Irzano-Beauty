@@ -8,8 +8,10 @@
   "scripts": {
     "sync": "node scripts/sync-catalog.mjs",
     "db:seed": "node scripts/seed-db.mjs",
+    "db:sync-content": "node scripts/seed-db.mjs --sync-content",
     "analytics:prune": "node scripts/prune-analytics.mjs",
     "export-vault": "tsx scripts/export-vault.ts",
+    "pull-vault": "tsx scripts/pull-vault.ts",
     "dev": "node --require ./scripts/exfat-readlink-shim.cjs ./node_modules/astro/bin/astro.mjs dev",
     "build": "astro build",
     "check": "astro check",

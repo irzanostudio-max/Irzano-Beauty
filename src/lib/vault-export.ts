@@ -132,3 +132,98 @@ export function buildExport(
     products,
   };
 }
+
+/**
+ * Operational fields owned by Turso/Admin (Zone A SSOT).
+ * Never includes private cost fields (`costEur`, `costDkk`) or user PII.
+ */
+export interface OperationalEntry {
+  id: string;
+  source: string;
+  status: string;
+  price_azn: string;
+  price_min_azn: number | null;
+  price_max_azn: number | null;
+  is_priced: boolean;
+  in_stock_baku: boolean;
+  fulfillment_mode: string;
+  baku_stock_qty: number;
+  source_country: string;
+  cargo_class: string;
+  weight_grams: number;
+  updated_at: number;
+}
+
+export interface OperationalSnapshot {
+  generated_at: string;
+  source: 'irzano-turso-operational';
+  total_products: number;
+  entries: OperationalEntry[];
+}
+
+function formatOperationalPriceText(row: ProductRow): string {
+  if (row.priceMin === null) return '';
+  const stored = row.priceText.trim();
+  if (stored && !/^(sorğu|dm)/i.test(stored)) return stored;
+  const max = row.priceMax ?? row.priceMin;
+  return row.priceMin === max ? `${row.priceMin} azn` : `${row.priceMin}–${max} azn`;
+}
+
+/** Maps a DB product row into a zero-cost, zero-PII operational snapshot entry. */
+export function toOperationalEntry(row: ProductRow): OperationalEntry {
+  const isPriced = row.priceMin !== null;
+  return {
+    id: row.id,
+    source: row.source,
+    status: row.status,
+    price_azn: formatOperationalPriceText(row),
+    price_min_azn: row.priceMin,
+    price_max_azn: isPriced ? (row.priceMax ?? row.priceMin) : null,
+    is_priced: isPriced,
+    in_stock_baku: row.fulfillmentMode === 'baku_stock' && row.bakuStockQty > 0,
+    fulfillment_mode: row.fulfillmentMode,
+    baku_stock_qty: row.bakuStockQty,
+    source_country: row.sourceCountry,
+    cargo_class: row.cargoClass,
+    weight_grams: row.weightGrams,
+    updated_at: row.updatedAt,
+  };
+}
+
+export function buildOperationalSnapshot(rows: ProductRow[], now: Date = new Date()): OperationalSnapshot {
+  const entries = rows.map(toOperationalEntry);
+  return {
+    generated_at: now.toISOString(),
+    source: 'irzano-turso-operational',
+    total_products: entries.length,
+    entries,
+  };
+}
+
+/**
+ * Safely merges Turso Zone-A operational truth (price + Baku stock) into a vault `product.json`
+ * object without modifying Zone-B knowledge fields (`enriched_summary_*`, `key_actives`, media, etc.).
+ */
+export function applyOperationalEntryToProductJson(
+  productJson: Record<string, unknown>,
+  entry: OperationalEntry,
+): { changed: boolean; next: Record<string, unknown> } {
+  const next: Record<string, unknown> = { ...productJson };
+  let changed = false;
+
+  const updates: Record<string, unknown> = {
+    price_azn: entry.price_azn,
+    price_min_azn: entry.price_min_azn,
+    price_max_azn: entry.price_max_azn,
+    is_priced: entry.is_priced,
+    in_stock_baku: entry.in_stock_baku,
+  };
+
+  for (const [k, v] of Object.entries(updates)) {
+    if (next[k] !== v) {
+      next[k] = v;
+      changed = true;
+    }
+  }
+  return { changed, next };
+}
