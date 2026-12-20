@@ -102,7 +102,23 @@ export const POST: APIRoute = async (ctx) => {
         const parsed = localeSchema.safeParse(value('locale'));
         if (!parsed.success) return err('profil', 'invalid');
         await setLocalePref(user.id, parsed.data);
-        return ok('profil', 'profile');
+        const chosen = parsed.data;
+        if (chosen === 'az' || chosen === 'ru' || chosen === 'en') {
+          cookies.set('irzano_lang', chosen, {
+            path: '/',
+            sameSite: 'lax',
+            secure: import.meta.env.PROD,
+            httpOnly: false,
+            maxAge: 60 * 60 * 24 * 365,
+          });
+        } else {
+          cookies.delete('irzano_lang', { path: '/' });
+        }
+        const targetLang = chosen === 'az' || chosen === 'ru' || chosen === 'en' ? chosen : lang;
+        const targetUrl = localePath(targetLang, '/account/profil') + '?ok=locale';
+        return wantsJson
+          ? Response.json({ success: true, code: 'locale', lang: targetLang, redirect: targetUrl }, { headers })
+          : redirect(targetUrl, 303);
       }
 
       case 'notify-save': {

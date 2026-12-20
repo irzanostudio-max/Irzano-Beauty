@@ -84,9 +84,12 @@ export async function crop(file: File, dialog: HTMLDialogElement) {
         xhr.upload.onprogress = (e) => {
           if (e.lengthComputable) progress.value = (100 * e.loaded) / e.total;
         };
-        xhr.onerror = xhr.ontimeout = xhr.onabort = () => reject(Error('upload'));
-        xhr.onload = () =>
-          xhr.status === 200 && xhr.response?.success ? resolve(xhr.response.url) : reject(Error('response'));
+        xhr.onerror = xhr.ontimeout = xhr.onabort = () => reject(Object.assign(Error('network'), { status: 0, code: 'network' }));
+        xhr.onload = () => {
+          if (xhr.status === 200 && xhr.response?.success) return resolve(xhr.response.url);
+          const code = String(xhr.response?.error ?? 'unavailable');
+          reject(Object.assign(Error(code), { status: xhr.status, code }));
+        };
         xhr.send(form);
       });
     },

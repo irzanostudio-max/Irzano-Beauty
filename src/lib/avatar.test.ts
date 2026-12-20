@@ -3,7 +3,7 @@ import { avatarUrl, initials } from './avatar';
 
 describe('avatarUrl', () => {
   test('returns the media path for a stored key', () => {
-    expect(avatarUrl('avatars/abc-1234.webp')).toBe('/api/account/avatar');
+    expect(avatarUrl('avatars/abc-1234.webp')).toBe('/api/account/avatar?v=abc-1234');
   });
 
   test('returns empty string when there is no avatar', () => {

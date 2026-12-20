@@ -90,17 +90,303 @@
     @keyframes acct-backdrop-in { from { opacity: 0; } }
   }
 
-  .acct-photo-confirm { width: min(400px, calc(100vw - 24px)); }
+  .acct-photo-confirm { width: min(420px, calc(100vw - 24px)); }
   .acct-photo-confirm img { border-radius: 50%; object-fit: cover; margin: auto; }
-  .acct-photo-confirm .acct-modal__body { text-align: center; }
+  .acct-photo-confirm .acct-modal__body { text-align: center; justify-items: center; }
+
+  /* Circular avatar crop mask preview */
+  .acct-crop-stage {
+    position: relative;
+    width: min(280px, 72vw);
+    height: min(280px, 72vw);
+    border-radius: 50%;
+    overflow: hidden;
+    background: #141913;
+    box-shadow: 0 12px 32px rgb(16 20 14 / 22%);
+    touch-action: none;
+    cursor: grab;
+  }
+  .acct-crop-stage:active { cursor: grabbing; }
+  .acct-crop-stage canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    display: block;
+    border-radius: 50%;
+  }
+  .acct-crop-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid rgb(217 195 152 / 82%);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%);
+    pointer-events: none;
+  }
+  .acct-crop-zoom {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: min(280px, 100%);
+    font-size: 0.84rem;
+    color: var(--muted);
+  }
+  .acct-crop-zoom input[type='range'] { flex: 1; accent-color: var(--gold, #786037); min-height: 28px; }
+
+  /* Drag-and-drop highlight on photo row */
+  .acct-photo { position: relative; transition: border-color 240ms var(--ease-enter), background-color 240ms var(--ease-enter); border-radius: var(--acc-r-lg, 14px); }
+  .acct-photo.is-dragover {
+    background: color-mix(in srgb, var(--gold, #9a804f) 10%, transparent);
+    outline: 2px dashed var(--gold, #9a804f);
+    outline-offset: 6px;
+  }
+  .acct-photo.is-dragover::after {
+    content: attr(data-drop-label);
+    position: absolute;
+    inset: -6px;
+    display: grid;
+    place-items: center;
+    background: rgb(248 243 235 / 88%);
+    backdrop-filter: blur(4px);
+    border-radius: inherit;
+    font: 600 0.95rem var(--font-text);
+    color: var(--forest, #10120c);
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Studio-Emerald live camera viewfinder modal (higher specificity than base .acct-modal__surface) */
+  dialog.acct-modal.acct-cam { width: min(440px, calc(100vw - 24px)); }
+  dialog.acct-modal.acct-cam .acct-modal__surface.acct-cam__surface {
+    background: linear-gradient(180deg, #101610 0%, #172017 100%);
+    color: #f8f3eb;
+    border: 1px solid rgb(217 195 152 / 42%);
+    box-shadow: 0 28px 80px rgb(0 0 0 / 55%);
+  }
+  dialog.acct-modal.acct-cam .acct-modal__head {
+    border-bottom: 1px solid rgb(217 195 152 / 20%);
+  }
+  dialog.acct-modal.acct-cam .acc-h3,
+  dialog.acct-modal.acct-cam #camera-modal-title { color: #f8f3eb; }
+  dialog.acct-modal.acct-cam .acct-modal__close { color: rgb(248 243 235 / 86%); }
+  dialog.acct-modal.acct-cam .acct-modal__close:hover { background: rgb(255 255 255 / 12%); color: #fff; }
+  .acct-cam__body { padding-block: 18px 14px; justify-items: center; }
+  .acct-cam__stage {
+    position: relative;
+    width: min(300px, 76vw);
+    height: min(300px, 76vw);
+    border-radius: 50%;
+    overflow: hidden;
+    background: #080b08;
+    border: 2px solid rgb(217 195 152 / 55%);
+    box-shadow: 0 20px 52px rgb(0 0 0 / 55%);
+    display: grid;
+    place-items: center;
+  }
+  .acct-cam__stage video,
+  .acct-cam__stage canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .acct-cam__stage video[data-mirror='1'] { transform: scaleX(-1); }
+  .acct-cam__ring {
+    position: absolute;
+    inset: 12px;
+    border-radius: 50%;
+    border: 1px dashed rgb(217 195 152 / 46%);
+    pointer-events: none;
+  }
+  .acct-cam__flash {
+    position: absolute;
+    inset: 0;
+    background: #fff;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .acct-cam__flash.is-flashing { animation: cam-flash 260ms ease-out; }
+  @keyframes cam-flash { from { opacity: 0.78; } to { opacity: 0; } }
+  .acct-cam__msg {
+    position: relative;
+    z-index: 2;
+    max-width: 230px;
+    text-align: center;
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgb(10 14 10 / 82%);
+    color: #f8f3eb;
+    font-size: 0.85rem;
+    line-height: 1.48;
+  }
+  .acct-cam__msg[hidden] { display: none; }
+  .acct-cam__fallback { display: flex; justify-content: center; margin-top: 4px; }
+  dialog.acct-modal.acct-cam .acct-cam__fallback .acc-btn {
+    background: transparent;
+    color: #f8f3eb;
+    border: 1px solid rgb(217 195 152 / 62%);
+  }
+  dialog.acct-modal.acct-cam .acct-cam__fallback .acc-btn:hover {
+    background: rgb(217 195 152 / 14%);
+    border-color: #d9c398;
+  }
+  dialog.acct-modal.acct-cam .acct-modal__foot.acct-cam__foot {
+    justify-content: center;
+    background: rgb(0 0 0 / 16%);
+    border-top: 1px solid rgb(217 195 152 / 20%);
+  }
+  .acct-cam__live-bar,
+  .acct-cam__review-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    width: 100%;
+  }
+  .acct-cam__live-bar[hidden],
+  .acct-cam__review-bar[hidden] { display: none; }
+  .acct-cam__shutter {
+    width: 66px;
+    height: 66px;
+    border-radius: 50%;
+    padding: 5px;
+    border: 2px solid #d9c398;
+    background: transparent;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: transform 160ms var(--ease-enter), box-shadow 220ms var(--ease-enter), opacity 180ms ease;
+  }
+  .acct-cam__shutter span {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #fbf2e4, #dec69a);
+    display: block;
+  }
+  .acct-cam__shutter:hover:not(:disabled) { transform: scale(1.06); box-shadow: 0 0 0 6px rgb(217 195 152 / 18%); }
+  .acct-cam__shutter:active:not(:disabled) { transform: scale(0.95); }
+  .acct-cam__shutter:disabled { opacity: 0.36; cursor: not-allowed; }
+  .acct-cam__icon-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid rgb(217 195 152 / 42%);
+    background: rgb(255 255 255 / 8%);
+    color: #f8f3eb;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background-color 180ms ease, transform 240ms var(--ease-enter);
+  }
+  .acct-cam__icon-btn:hover { background: rgb(255 255 255 / 16%); transform: rotate(90deg); }
+  dialog.acct-modal.acct-cam .acct-cam__foot .acc-btn--quiet { color: #efe4cf; background: transparent; border-color: transparent; }
+  dialog.acct-modal.acct-cam .acct-cam__foot .acc-btn--quiet:hover { color: #fff; background: rgb(255 255 255 / 10%); }
+  dialog.acct-modal.acct-cam .acct-cam__review-bar .acc-btn--ghost { color: #f8f3eb; background: transparent; border-color: rgb(217 195 152 / 55%); }
+  dialog.acct-modal.acct-cam .acct-cam__review-bar .acc-btn:not(.acc-btn--ghost) { background: linear-gradient(135deg, #fbf2e4, #dfc697); color: #10120c; border-color: transparent; }
 
   /* Mobile: full-screen sheet; footer stays reachable above the keyboard. */
   @media (max-width: 560px) {
-    .acct-modal:not(.acct-photo-confirm) { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; }
-    .acct-modal:not(.acct-photo-confirm) .acct-modal__surface { height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
+    .acct-modal:not(.acct-photo-confirm):not(.acct-cam) { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; }
+    .acct-modal:not(.acct-photo-confirm):not(.acct-cam) .acct-modal__surface { height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
     .acct-modal__body { flex: 1 1 auto; align-content: start; }
-    .acct-modal__foot .acc-btn { flex: 1; padding-inline: 8px; }
+    .acct-modal:not(.acct-cam) .acct-modal__foot .acc-btn { flex: 1; padding-inline: 8px; }
     .acct-modal__grid { grid-template-columns: minmax(0, 1fr); }
     .acct-modal__foot { position: sticky; bottom: 0; padding: 14px 12px max(14px, env(safe-area-inset-bottom)); gap: 8px; flex-wrap: wrap; }
   }
+}
+
+/* Unlayered overrides so camera & circular crop always win over account.css base skin */
+.acct .acct-crop-stage {
+  position: relative;
+  width: min(280px, 72vw);
+  height: min(280px, 72vw);
+  border-radius: 50%;
+  overflow: hidden;
+  background: #141913;
+  box-shadow: 0 12px 32px rgb(16 20 14 / 22%);
+  touch-action: none;
+  cursor: grab;
+}
+.acct .acct-crop-stage:active { cursor: grabbing; }
+.acct .acct-crop-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  display: block;
+  border-radius: 50%;
+}
+.acct .acct-crop-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgb(217 195 152 / 86%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 26%);
+  pointer-events: none;
+}
+
+.acct dialog.acct-modal.acct-cam .acct-modal__surface.acct-cam__surface {
+  background: linear-gradient(180deg, #101610 0%, #172017 100%);
+  color: #f8f3eb;
+  border: 1px solid rgb(217 195 152 / 46%);
+  box-shadow: 0 28px 80px rgb(0 0 0 / 56%);
+}
+.acct dialog.acct-modal.acct-cam .acct-modal__head {
+  border-bottom: 1px solid rgb(217 195 152 / 22%);
+}
+.acct dialog.acct-modal.acct-cam .acc-h3,
+.acct dialog.acct-modal.acct-cam #camera-modal-title {
+  color: #f8f3eb;
+}
+.acct dialog.acct-modal.acct-cam .acct-modal__close {
+  color: rgb(248 243 235 / 88%);
+}
+.acct dialog.acct-modal.acct-cam .acct-modal__close:hover {
+  background: rgb(255 255 255 / 12%);
+  color: #ffffff;
+}
+.acct dialog.acct-modal.acct-cam .acct-modal__close:focus-visible {
+  outline: 2px solid #d9c398;
+  outline-offset: 2px;
+}
+.acct dialog.acct-modal.acct-cam .acct-cam__fallback .acc-btn {
+  background: transparent;
+  color: #f8f3eb;
+  border: 1px solid rgb(217 195 152 / 68%);
+}
+.acct dialog.acct-modal.acct-cam .acct-cam__fallback .acc-btn:hover {
+  background: rgb(217 195 152 / 14%);
+  border-color: #d9c398;
+}
+.acct dialog.acct-modal.acct-cam .acct-modal__foot.acct-cam__foot {
+  justify-content: center;
+  background: rgb(0 0 0 / 22%);
+  border-top: 1px solid rgb(217 195 152 / 22%);
+}
+.acct dialog.acct-modal.acct-cam .acct-cam__foot .acc-btn--quiet {
+  flex: 0 0 auto;
+  color: #f2e8d4;
+  background: transparent;
+  border-color: transparent;
+}
+.acct dialog.acct-modal.acct-cam .acct-cam__foot .acc-btn--quiet:hover {
+  color: #ffffff;
+  background: rgb(255 255 255 / 12%);
+}
+.acct dialog.acct-modal.acct-cam .acct-cam__review-bar .acc-btn--ghost {
+  color: #f8f3eb;
+  background: transparent;
+  border-color: rgb(217 195 152 / 60%);
+}
+.acct dialog.acct-modal.acct-cam .acct-cam__review-bar .acc-btn:not(.acc-btn--ghost) {
+  background: linear-gradient(135deg, #fbf2e4, #dfc697);
+  color: #10120c;
+  border-color: transparent;
 }

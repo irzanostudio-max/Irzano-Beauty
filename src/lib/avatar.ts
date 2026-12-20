@@ -1,7 +1,9 @@
 
-/** Served URL for a stored avatar key, or '' when the customer has no photo. */
+/** Served URL for a stored avatar key (with short cache-busting version), or '' when empty. */
 export function avatarUrl(key: string): string {
-  return key.startsWith('avatars/') ? '/api/account/avatar' : '';
+  if (!key.startsWith('avatars/')) return '';
+  const v = key.replace(/^avatars\/|\.webp$/g, '').slice(0, 8);
+  return v ? `/api/account/avatar?v=${v}` : '/api/account/avatar';
 }
 
 /** Up to two uppercase initials from the best available name, falling back to the email local part. */

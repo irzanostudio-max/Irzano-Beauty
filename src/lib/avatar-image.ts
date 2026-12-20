@@ -8,8 +8,13 @@ export const AVATAR_SIZE = 320;
 
 const SHARP_LIMIT = { limitInputPixels: 32_000_000 } as const;
 
+export function normalizeAvatarMime(type: string): string {
+  const lower = type.trim().toLowerCase();
+  return lower === 'image/jpg' ? 'image/jpeg' : lower;
+}
+
 export function isAvatarType(type: string): boolean {
-  return (AVATAR_TYPES as readonly string[]).includes(type);
+  return (AVATAR_TYPES as readonly string[]).includes(normalizeAvatarMime(type));
 }
 
 /**
@@ -17,8 +22,9 @@ export function isAvatarType(type: string): boolean {
  * spoofed non-raster payloads; `rotate()` bakes EXIF orientation and drops the metadata with it.
  */
 export async function processAvatar(input: Buffer, mime?: string): Promise<Buffer> {
+  const normalized = mime ? normalizeAvatarMime(mime) : undefined;
   const meta = await sharp(input, SHARP_LIMIT).metadata();
-  if ((meta.pages ?? 1) > 1 || (mime && mime !== "image/" + meta.format) || !meta.format || !AVATAR_FORMATS.has(meta.format)) {
+  if ((meta.pages ?? 1) > 1 || (normalized && normalized !== 'image/' + meta.format) || !meta.format || !AVATAR_FORMATS.has(meta.format)) {
     throw new Error(`unsupported avatar format: ${meta.format ?? 'unknown'}`);
   }
   return sharp(input, SHARP_LIMIT)

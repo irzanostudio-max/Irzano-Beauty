@@ -27,19 +27,28 @@ document.querySelectorAll<HTMLElement>('[data-autosubmit]').forEach((control) =>
   });
 });
 
-/* ---- Avatar upload / remove ---- */
+/* ---- Avatar upload / remove / live camera ---- */
 function avatarViews(): HTMLElement[] {
   return Array.from(document.querySelectorAll<HTMLElement>('[data-avatar-view]'));
 }
-function statusEls(): HTMLElement[] {
-  return Array.from(document.querySelectorAll<HTMLElement>('[data-avatar-status]'));
-}
-function setStatus(text: string, state: '' | 'busy' | 'error') {
-  statusEls().forEach((el) => {
+function setStatus(text: string, state: '' | 'busy' | 'error', scope: 'page' | 'crop' | 'modal' | 'all' = 'all') {
+  const selector = scope === 'all' ? '[data-avatar-status]' : `[data-avatar-status="${scope}"]`;
+  document.querySelectorAll<HTMLElement>(selector).forEach((el) => {
     el.textContent = text;
     if (state) el.dataset.state = state;
     else delete el.dataset.state;
   });
+}
+function avatarErrorMessage(err: unknown): string {
+  const e = err as { status?: number; code?: string } | null;
+  const code = e?.code ?? '';
+  const status = e?.status ?? 0;
+  if (status === 401 || code === 'unauthorized') return a.avatarAuthRequired;
+  if (status === 413 || code === 'size') return a.avatarTooLarge;
+  if (status === 415 || code === 'type') return a.avatarBadType;
+  if (code === 'storage_private_required') return a.avatarStoragePrivate;
+  if (code === 'storage_unconfigured') return a.avatarStorageConfig;
+  return a.avatarFailed;
 }
 function paintAvatar(url: string) {
   avatarViews().forEach((view) => {
@@ -47,7 +56,9 @@ function paintAvatar(url: string) {
       ? 52
       : view.classList.contains('acct-avatar-edit__view')
         ? 76
-        : 84;
+        : view.classList.contains('member-avatar')
+          ? 30
+          : 84;
     view.textContent = view.dataset.initials ?? '·';
     if (url) {
       const image = new Image(size, size);
@@ -65,51 +76,220 @@ const removeButtons = () => Array.from(document.querySelectorAll<HTMLButtonEleme
 const preview = document.querySelector<HTMLDialogElement>('[data-photo-confirm]');
 if (fileInput && preview) {
   const save = preview.querySelector<HTMLButtonElement>('[data-save-photo]')!;
-  const cancel = preview.querySelector<HTMLButtonElement>('[data-cancel-photo]')!;
+  const cancelBtns = Array.from(preview.querySelectorAll<HTMLButtonElement>('[data-cancel-photo]'));
   const progress = preview.querySelector('progress')!;
   const range = preview.querySelector('input')!;
-  const camera = document.querySelector<HTMLInputElement>('[data-camera]')!;
+  const cropStage = preview.querySelector<HTMLElement>('[data-crop-stage]');
+  const cameraFallbackInput = document.querySelector<HTMLInputElement>('[data-camera]');
+  const camDialog = document.querySelector<HTMLDialogElement>('[data-camera-modal]');
   let busy = false;
   let removalRequested = false;
   let candidate: Awaited<ReturnType<typeof import('./avatar-crop').crop>> | null = null;
+
   async function choose(file: File | null) {
     if (busy || preview!.open) return;
-    if (file && !AVATAR_TYPES.includes(file.type)) return setStatus(a.avatarBadType, 'error');
-    if (file && file.size > AVATAR_MAX) return setStatus(a.avatarTooLarge, 'error');
+    if (file && file.type === 'image/jpg') {
+      file = new File([file], file.name, { type: 'image/jpeg' });
+    }
+    if (file && !AVATAR_TYPES.includes(file.type)) {
+      const scope = document.querySelector<HTMLDialogElement>('[data-edit-profile]')?.open ? 'modal' : 'page';
+      return setStatus(a.avatarBadType, 'error', scope);
+    }
+    if (file && file.size > AVATAR_MAX) {
+      const scope = document.querySelector<HTMLDialogElement>('[data-edit-profile]')?.open ? 'modal' : 'page';
+      return setStatus(a.avatarTooLarge, 'error', scope);
+    }
     busy = true;
     try {
       removalRequested = file === null;
       candidate = file ? await (await import('./avatar-crop')).crop(file, preview!) : null;
+      if (cropStage) cropStage.hidden = !file;
       preview!.querySelector('canvas')!.hidden = !file;
       range.parentElement!.hidden = !file;
       save.textContent = file ? a.save : a.removePhoto;
-      setStatus(file ? a.photoHint : a.removePhoto, '');
+      setStatus(file ? a.cropHint : a.removePhoto, '', 'crop');
       openDialog(preview, {
         allowNested: true,
-        initialFocus: cancel,
+        initialFocus: cancelBtns[0] ?? null,
         hasUnsavedChanges: () => busy,
         onBeforeClose: () => {
           removalRequested = false;
           candidate?.dispose();
           candidate = null;
-          setStatus(a.photoHint, '');
+          setStatus(a.cropHint, '', 'crop');
         },
       });
     } catch {
-      setStatus(a.avatarFailed, 'error');
+      const scope = document.querySelector<HTMLDialogElement>('[data-edit-profile]')?.open ? 'modal' : 'page';
+      setStatus(a.avatarFailed, 'error', scope);
     } finally {
       busy = false;
     }
   }
-  cancel.onclick = () => {
-    if (!busy) closeDialog(preview);
-  };
+
+  cancelBtns.forEach((btn) => {
+    btn.onclick = () => {
+      if (!busy) closeDialog(preview);
+    };
+  });
   document
     .querySelectorAll<HTMLElement>('[data-avatar-pick]')
     .forEach((btn) => (btn.onclick = () => fileInput.click()));
-  document.querySelectorAll<HTMLElement>('[data-open-camera]').forEach((btn) => (btn.onclick = () => camera.click()));
+
+  // Live WebRTC camera viewfinder modal with strict stream cleanup & graceful fallback
+  if (camDialog) {
+    const video = camDialog.querySelector<HTMLVideoElement>('[data-camera-video]')!;
+    const shotCanvas = camDialog.querySelector<HTMLCanvasElement>('[data-camera-shot]')!;
+    const flashEl = camDialog.querySelector<HTMLElement>('[data-camera-flash]')!;
+    const msgEl = camDialog.querySelector<HTMLElement>('[data-camera-msg]')!;
+    const fallbackWrap = camDialog.querySelector<HTMLElement>('[data-camera-fallback]')!;
+    const pickFileBtn = camDialog.querySelector<HTMLButtonElement>('[data-camera-pick-file]')!;
+    const liveBar = camDialog.querySelector<HTMLElement>('[data-camera-live-bar]')!;
+    const reviewBar = camDialog.querySelector<HTMLElement>('[data-camera-review-bar]')!;
+    const switchBtn = camDialog.querySelector<HTMLButtonElement>('[data-camera-switch]')!;
+    const captureBtn = camDialog.querySelector<HTMLButtonElement>('[data-camera-capture]')!;
+    const retakeBtn = camDialog.querySelector<HTMLButtonElement>('[data-camera-retake]')!;
+    const useBtn = camDialog.querySelector<HTMLButtonElement>('[data-camera-use]')!;
+    const closeBtns = Array.from(camDialog.querySelectorAll<HTMLButtonElement>('[data-camera-close]'));
+
+    let stream: MediaStream | null = null;
+    let facing: 'user' | 'environment' = 'user';
+    let capturedBlob: Blob | null = null;
+    let camSession = 0;
+
+    function stopStream() {
+      if (stream) {
+        stream.getTracks().forEach((track) => track.stop());
+        stream = null;
+      }
+      video.srcObject = null;
+    }
+
+    function showLiveState(ready: boolean, message = '', showFallback = false) {
+      video.hidden = !ready;
+      shotCanvas.hidden = true;
+      liveBar.hidden = false;
+      reviewBar.hidden = true;
+      captureBtn.disabled = !ready;
+      msgEl.textContent = message;
+      msgEl.hidden = !message;
+      fallbackWrap.hidden = !showFallback;
+    }
+
+    async function startCamera() {
+      const mySession = ++camSession;
+      stopStream();
+      capturedBlob = null;
+      showLiveState(false, a.cameraOpening, false);
+
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+        showLiveState(false, a.cameraUnavailable, true);
+        return;
+      }
+      try {
+        const nextStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: facing }, width: { ideal: 1080 }, height: { ideal: 1080 } },
+          audio: false,
+        });
+        if (mySession !== camSession || !camDialog!.open) {
+          nextStream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        stream = nextStream;
+        video.dataset.mirror = facing === 'user' ? '1' : '0';
+        video.srcObject = nextStream;
+        await video.play();
+        showLiveState(true);
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          const videoInputs = devices.filter((d) => d.kind === 'videoinput');
+          switchBtn.hidden = videoInputs.length < 2;
+        } catch {
+          switchBtn.hidden = true;
+        }
+      } catch (err) {
+        if (mySession !== camSession) return;
+        const name = err instanceof DOMException ? err.name : '';
+        const denied = name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError';
+        showLiveState(false, denied ? a.cameraDenied : a.cameraUnavailable, true);
+      }
+    }
+
+    function openCameraModal(trigger: HTMLElement) {
+      openDialog(camDialog, {
+        allowNested: true,
+        trigger,
+        initialFocus: captureBtn,
+        onBeforeClose: () => {
+          camSession++;
+          stopStream();
+          capturedBlob = null;
+        },
+      });
+      void startCamera();
+    }
+
+    document.querySelectorAll<HTMLElement>('[data-open-camera]').forEach((btn) => {
+      btn.onclick = () => openCameraModal(btn);
+    });
+    closeBtns.forEach((btn) => {
+      btn.onclick = () => closeDialog(camDialog);
+    });
+    switchBtn.onclick = () => {
+      facing = facing === 'user' ? 'environment' : 'user';
+      void startCamera();
+    };
+    pickFileBtn.onclick = () => {
+      closeDialog(camDialog, { immediate: true });
+      fileInput.click();
+    };
+    captureBtn.onclick = async () => {
+      if (!stream || video.videoWidth <= 0 || video.videoHeight <= 0) return;
+      const side = Math.min(video.videoWidth, video.videoHeight);
+      const sx = (video.videoWidth - side) / 2;
+      const sy = (video.videoHeight - side) / 2;
+      const ctx = shotCanvas.getContext('2d')!;
+      ctx.save();
+      ctx.clearRect(0, 0, shotCanvas.width, shotCanvas.height);
+      if (facing === 'user') {
+        ctx.translate(shotCanvas.width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(video, sx, sy, side, side, 0, 0, shotCanvas.width, shotCanvas.height);
+      ctx.restore();
+      flashEl.classList.remove('is-flashing');
+      void flashEl.offsetWidth;
+      flashEl.classList.add('is-flashing');
+      capturedBlob = await new Promise<Blob | null>((resolve) =>
+        shotCanvas.toBlob((b) => resolve(b), 'image/jpeg', 0.92),
+      );
+      if (!capturedBlob) return;
+      stopStream();
+      video.hidden = true;
+      shotCanvas.hidden = false;
+      msgEl.hidden = true;
+      liveBar.hidden = true;
+      reviewBar.hidden = false;
+      useBtn.focus();
+    };
+    retakeBtn.onclick = () => {
+      void startCamera();
+    };
+    useBtn.onclick = () => {
+      if (!capturedBlob) return;
+      const file = new File([capturedBlob], 'camera-portrait.jpg', { type: 'image/jpeg' });
+      closeDialog(camDialog, { immediate: true });
+      void choose(file);
+    };
+    window.addEventListener('pagehide', stopStream);
+  } else {
+    document.querySelectorAll<HTMLElement>('[data-open-camera]').forEach((btn) => {
+      btn.onclick = () => cameraFallbackInput?.click();
+    });
+  }
+
   removeButtons().forEach((btn) => (btn.onclick = () => void choose(null)));
-  for (const input of [fileInput, camera])
+  for (const input of [fileInput, cameraFallbackInput].filter((x): x is HTMLInputElement => !!x))
     input.onchange = () => {
       const file = input.files?.[0];
       input.value = '';
@@ -117,32 +297,52 @@ if (fileInput && preview) {
     };
   const zone = document.querySelector<HTMLElement>('[data-dropzone]')!;
   fileInput.dataset.ready = 'true';
-  zone.ondragover = (e) => e.preventDefault();
+  let dragDepth = 0;
+  zone.ondragenter = (e) => {
+    e.preventDefault();
+    dragDepth++;
+    zone.classList.add('is-dragover');
+  };
+  zone.ondragover = (e) => {
+    e.preventDefault();
+    zone.classList.add('is-dragover');
+  };
+  zone.ondragleave = () => {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) zone.classList.remove('is-dragover');
+  };
   zone.ondrop = (e) => {
     e.preventDefault();
+    dragDepth = 0;
+    zone.classList.remove('is-dragover');
     const file = e.dataTransfer?.files[0];
     if (file) void choose(file);
   };
   save.onclick = async () => {
     if (busy || !preview.open || (!candidate && !removalRequested)) return;
-    busy = save.disabled = cancel.disabled = range.disabled = true;
+    busy = save.disabled = range.disabled = true;
+    cancelBtns.forEach((b) => (b.disabled = true));
     preview.setAttribute('aria-busy', 'true');
     progress.hidden = !candidate;
     progress.value = 0;
+    setStatus(a.uploading, 'busy', 'crop');
     try {
       if (candidate) paintAvatar(await candidate.upload(progress));
       else {
         const res = await fetch('/api/account/avatar', { method: 'DELETE', signal: AbortSignal.timeout(30000) });
-        if (!res.ok) throw Error();
+        if (!res.ok) throw Object.assign(Error('unavailable'), { status: res.status });
         paintAvatar('');
       }
       removeButtons().forEach((b) => (b.hidden = !candidate));
+      setStatus(a.photoHint, '', 'page');
+      setStatus(a.photoHint, '', 'modal');
       closeDialog(preview);
       toast(a.saved, { type: 'success' });
-    } catch {
-      setStatus(a.avatarFailed, 'error');
+    } catch (err) {
+      setStatus(avatarErrorMessage(err), 'error', 'crop');
     } finally {
-      busy = save.disabled = cancel.disabled = range.disabled = false;
+      busy = save.disabled = range.disabled = false;
+      cancelBtns.forEach((b) => (b.disabled = false));
       progress.hidden = true;
       preview.removeAttribute('aria-busy');
     }
@@ -454,6 +654,10 @@ document.addEventListener('submit', async (e) => {
     }
     if (result.code === 'deleted') {
       location.replace((lang === 'az' ? '' : '/' + lang) + '/account?deleted=1');
+      return;
+    }
+    if (action === 'locale-save' && typeof result.redirect === 'string' && result.redirect.startsWith('/')) {
+      location.assign(result.redirect);
       return;
     }
     if (action === 'notify-save' || action === 'locale-save') {

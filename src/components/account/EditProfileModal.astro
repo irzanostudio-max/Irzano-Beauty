@@ -32,10 +32,11 @@ const displayEmail = user.email.replace(/^wa:/, '');
         </div>
         <div class="acct-avatar-edit__controls">
           <div class="acct-avatar-edit__buttons">
-            <button type="button" class="acc-btn acc-btn--ghost acc-btn--sm" data-avatar-pick>{a.changePhoto}</button>
+            <button type="button" class="acc-btn acc-btn--ghost acc-btn--sm" data-open-camera>{a.camera}</button>
+            <button type="button" class="acc-btn acc-btn--sm" data-avatar-pick>{a.changePhoto}</button>
             <button type="button" class="acc-btn acc-btn--quiet acc-btn--sm" data-avatar-remove hidden={!user.avatarKey}>{a.removePhoto}</button>
           </div>
-          <p class="acct-avatar-edit__hint" data-avatar-status aria-live="polite">{a.photoHint}</p>
+          <p class="acct-avatar-edit__hint" data-avatar-status="modal" aria-live="polite">{a.photoHint}</p>
         </div>
       </div>
 

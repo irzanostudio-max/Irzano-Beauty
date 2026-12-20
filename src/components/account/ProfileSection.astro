@@ -18,7 +18,7 @@ const isWhatsapp = user.email.startsWith('wa:');
 const params = Astro.url.searchParams;
 const okCode = params.get('ok');
 const errCode = params.get('err');
-const flashOk = okCode === 'profile' ? a.saved : okCode === 'avatar' ? a.saved : '';
+const flashOk = okCode === 'locale' ? a.localeSaved : okCode === 'profile' || okCode === 'avatar' ? a.saved : '';
 const flashErr = errCode === 'phone' ? a.invalidPhone : errCode ? a.unavailable : '';
 ---
 <Fragment>
@@ -28,7 +28,7 @@ const flashErr = errCode === 'phone' ? a.invalidPhone : errCode ? a.unavailable 
   <section class="acct-card acc-card" aria-labelledby="profile-heading">
 
 
-    <div class="acct-photo" data-dropzone>
+    <div class="acct-photo" data-dropzone data-drop-label={a.dropHint}>
       <div class="acct-portrait"><span class="acc-avatar acct-photo__avatar" data-avatar-view data-initials={mono} aria-hidden="true">
         {avatar ? <img src={avatar} alt="" width="84" height="84" /> : mono}
       </span>
@@ -37,22 +37,72 @@ const flashErr = errCode === 'phone' ? a.invalidPhone : errCode ? a.unavailable 
       </button></div>
       <div class="acct-photo__meta">
         <strong>{a.photo}</strong>
-        <small data-avatar-status aria-live="polite">{a.photoHint}</small>
+        <small data-avatar-status="page" aria-live="polite">{a.photoHint}</small>
       </div>
       <div class="acct-photo__actions">
-        <button type="button" class="acc-btn acc-btn--quiet" data-open-camera>{a.camera}</button>
-        <button type="button" class="acc-btn acc-btn--ghost acc-btn--sm" data-avatar-pick>{a.changePhoto}</button>
+        <button type="button" class="acc-btn acc-btn--ghost acc-btn--sm" data-open-camera>
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>
+          {a.camera}
+        </button>
+        <button type="button" class="acc-btn acc-btn--sm" data-avatar-pick>{a.changePhoto}</button>
         <button type="button" class="acc-btn acc-btn--quiet acc-btn--sm" data-avatar-remove hidden={!user.avatarKey}>{a.removePhoto}</button>
       </div>
     </div>
+
+    <dialog class="acct-modal acct-cam" data-camera-modal aria-labelledby="camera-modal-title">
+      <div class="acct-modal__surface acct-cam__surface">
+        <header class="acct-modal__head">
+          <h3 class="acc-h3" id="camera-modal-title">{a.cameraTitle}</h3>
+          <button type="button" class="acct-modal__close" data-camera-close aria-label={a.close}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </header>
+        <div class="acct-modal__body acct-cam__body">
+          <div class="acct-cam__stage" data-camera-stage>
+            <video autoplay playsinline muted data-camera-video></video>
+            <canvas width="720" height="720" data-camera-shot hidden></canvas>
+            <div class="acct-cam__ring" aria-hidden="true"></div>
+            <div class="acct-cam__flash" data-camera-flash aria-hidden="true"></div>
+            <p class="acct-cam__msg" data-camera-msg role="status" aria-live="polite">{a.cameraOpening}</p>
+          </div>
+          <div class="acct-cam__fallback" data-camera-fallback hidden>
+            <button type="button" class="acc-btn acc-btn--ghost acc-btn--sm" data-camera-pick-file>{a.cameraFallbackPick}</button>
+          </div>
+        </div>
+        <footer class="acct-modal__foot acct-cam__foot">
+          <div class="acct-cam__live-bar" data-camera-live-bar>
+            <button type="button" class="acct-cam__icon-btn" data-camera-switch aria-label={a.cameraSwitch} title={a.cameraSwitch} hidden>
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+            </button>
+            <button type="button" class="acct-cam__shutter" data-camera-capture aria-label={a.cameraCapture} disabled>
+              <span></span>
+            </button>
+            <button type="button" class="acc-btn acc-btn--quiet acc-btn--sm" data-camera-close>{a.cancel}</button>
+          </div>
+          <div class="acct-cam__review-bar" data-camera-review-bar hidden>
+            <button type="button" class="acc-btn acc-btn--ghost" data-camera-retake>{a.cameraRetake}</button>
+            <button type="button" class="acc-btn" data-camera-use>{a.cameraUse}</button>
+          </div>
+        </footer>
+      </div>
+    </dialog>
+
     <dialog class="acct-modal acct-photo-confirm" data-photo-confirm aria-labelledby="photo-confirm-title">
       <div class="acct-modal__surface">
-        <header class="acct-modal__head"><h3 class="acc-h3" id="photo-confirm-title">{a.photo}</h3></header>
+        <header class="acct-modal__head">
+          <h3 class="acc-h3" id="photo-confirm-title">{a.photo}</h3>
+          <button type="button" class="acct-modal__close" data-cancel-photo aria-label={a.close}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </header>
         <div class="acct-modal__body">
-          <canvas width="320" height="320" data-crop tabindex="0" aria-label={a.photo}></canvas>
-          <label data-zoom>{a.zoom}<input type="range" min="1" max="4" step=".01" value="1" /></label>
+          <div class="acct-crop-stage" data-crop-stage>
+            <canvas width="320" height="320" data-crop tabindex="0" aria-label={a.photo}></canvas>
+            <div class="acct-crop-ring" aria-hidden="true"></div>
+          </div>
+          <label class="acct-crop-zoom" data-zoom><span>{a.zoom}</span><input type="range" min="1" max="4" step=".01" value="1" /></label>
           <progress hidden max="100" value="0" aria-label={a.uploading}></progress>
-          <p role="status" data-avatar-status>{a.photoHint}</p>
+          <p class="acct-avatar-edit__hint" role="status" data-avatar-status="crop">{a.cropHint}</p>
         </div>
         <footer class="acct-modal__foot">
           <button type="button" class="acc-btn acc-btn--ghost" data-cancel-photo>{a.cancel}</button>
