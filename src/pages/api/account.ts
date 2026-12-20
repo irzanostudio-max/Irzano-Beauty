@@ -136,6 +136,9 @@ export const POST: APIRoute = async (ctx) => {
           line2: value('line2'),
           postal: value('postal'),
           notes: value('notes'),
+          latitude: value('latitude'),
+          longitude: value('longitude'),
+          placeName: value('placeName'),
           isDefault: bool('isDefault'),
         });
         if (!parsed.success) return err('unvanlarim', 'invalid');

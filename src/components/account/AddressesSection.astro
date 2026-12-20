@@ -3,8 +3,10 @@ import { account } from '../../i18n/account';
 import { AZ_CITIES } from '../../lib/az-regions';
 import { listAddresses } from '../../lib/customer-address';
 import type { CustomerProfile } from '../../lib/customer';
+import { AZ_LANDMARKS, buildStaticMiniMap, formatCoords } from '../../lib/geo';
 import type { Lang } from '../../lib/types';
 import AddressForm from './AddressForm.astro';
+import '../../styles/account-map.css';
 
 interface Props { lang: Lang; user: CustomerProfile }
 const { lang, user } = Astro.props;
@@ -14,70 +16,335 @@ const addresses = await listAddresses(user.id);
 const params = Astro.url.searchParams;
 const ok = params.get('ok');
 const err = params.get('err');
-const flashOk = ok === 'address' ? a.prefsSaved : ok === 'address-del' ? a.prefsSaved : ok === 'address-def' ? a.prefsSaved : '';
+const flashOk = ok === 'address' || ok === 'address-del' || ok === 'address-def' ? a.prefsSaved : '';
 const flashErr = err === 'invalid' ? a.required : err ? a.unavailable : '';
+const atLimit = addresses.length >= 20;
+
+const labelIcon = (label: string) => {
+  const low = label.trim().toLowerCase();
+  if (low === 'ev' || low === 'дом' || low === 'home') {
+    return '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/>';
+  }
+  if (low === 'iş' || low === 'работа' || low === 'work' || low === 'ofis' || low === 'офис') {
+    return '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 12h18"/>';
+  }
+  return '<path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/>';
+};
 ---
 <Fragment>
   {flashOk && <p class="acct-flash acct-flash--ok" role="status">{flashOk}</p>}
   {flashErr && <p class="acct-flash acct-flash--err" role="alert">{flashErr}</p>}
 
-  <section class="acct-card acc-card" aria-labelledby="addr-heading">
-    <header class="sr-only"><h2 class="acc-h3" id="addr-heading">{a.nav.addresses}</h2></header>
+  <section class="acct-card acc-card addr-panel" aria-labelledby="addr-heading">
+    <header class="addr-panel__head">
+      <div class="addr-panel__meta">
+        <span class="acc-eyebrow">{a.addressConciergeEyebrow}</span>
+        <h2 class="sr-only" id="addr-heading">{a.nav.addresses}</h2>
+        {addresses.length > 0 && (
+          <p class="addr-panel__count num">{addresses.length} / 20 · {a.savedAddressesCount}</p>
+        )}
+      </div>
+      <div class="addr-panel__cta">
+        <button
+          type="button"
+          class="acc-btn addr-add-btn"
+          data-addr-open
+          disabled={atLimit || undefined}
+          title={atLimit ? a.mapLimitReached : undefined}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11Z" />
+            <circle cx="12" cy="10" r="2.5" />
+          </svg>
+          <span>{a.addAddress}</span>
+        </button>
+      </div>
+    </header>
 
-    <details class="acct-disclosure">
-      <summary class="acc-btn acc-btn--ghost acct-disclosure__summary">{a.addAddress}</summary>
+    <details class="acct-disclosure addr-nojs-disclosure" data-no-js-only>
+      <summary class="acc-btn acc-btn--ghost acct-disclosure__summary">{a.mapFallbackManual}</summary>
       <div class="acct-disclosure__body"><AddressForm lang={lang} /></div>
     </details>
 
     {addresses.length === 0 ? (
-      <div class="acct-empty"><p>{a.noAddresses}</p></div>
+      <div class="addr-empty">
+        <div class="addr-empty__medallion" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none">
+            <circle cx="32" cy="32" r="29" stroke="currentColor" stroke-opacity="0.22" stroke-dasharray="2 4" />
+            <circle cx="32" cy="32" r="21" stroke="currentColor" stroke-opacity="0.32" />
+            <path d="M32 46s11-8.7 11-17a11 11 0 1 0-22 0c0 8.3 11 17 11 17Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+            <circle cx="32" cy="29" r="3.8" fill="#b6a16d" />
+          </svg>
+        </div>
+        <h3 class="acc-h3 addr-empty__title">{a.addressEmptyTitle}</h3>
+        <p class="addr-empty__body">{a.addressEmptyBody}</p>
+        <button type="button" class="acc-btn addr-empty__cta" data-addr-open>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3Z" />
+            <path d="M9 3v15" />
+            <path d="M15 6v15" />
+          </svg>
+          <span>{a.openMapAndAdd}</span>
+        </button>
+      </div>
     ) : (
-      <div class="acct-addr-grid">
-        {addresses.map((addr) => (
-          <article class="acct-addr acc-card" data-default={addr.isDefault || undefined}>
-            <div class="acct-addr__name">
-              {addr.label || addr.recipient}
-              {addr.isDefault && <span class="acc-chip acc-chip--ok">{a.isDefault}</span>}
-            </div>
-            <div class="acct-addr__body">
-              {addr.recipient && <div>{addr.recipient}</div>}
-              <div>{[addr.line1, addr.line2].filter(Boolean).join(', ')}</div>
-              <div>{[addr.region, addr.city, addr.postal].filter(Boolean).join(', ')}</div>
-              {addr.phone && <div class="num">{addr.phone}</div>}
-              {addr.notes && <div class="acc-muted">{addr.notes}</div>}
-            </div>
-            <div class="acct-addr__actions">
-              <button type="button" class="acc-btn acc-btn--ghost" data-edit-address={JSON.stringify(addr)} aria-label={a.edit+' · '+(addr.label||addr.line1)}>{a.edit}</button>
-              {!addr.isDefault && (
-                <form method="post" action="/api/account">
-                  <input type="hidden" name="lang" value={lang} />
-                  <input type="hidden" name="action" value="address-default" />
-                  <input type="hidden" name="id" value={addr.id} />
-                  <button type="submit" class="acc-btn acc-btn--quiet acc-btn--sm">{a.makeDefault}</button>
-                </form>
+      <div class="acct-addr-grid addr-grid">
+        {addresses.map((addr) => {
+          const hasCoords = addr.latitude !== null && addr.longitude !== null;
+          const mini = hasCoords ? buildStaticMiniMap(addr.latitude!, addr.longitude!, 15) : null;
+          const displayLabel = addr.label || addr.recipient;
+          return (
+            <article class="acct-addr acc-card addr-card" data-default={addr.isDefault || undefined}>
+              {mini && (
+                <button
+                  type="button"
+                  class="addr-card__map"
+                  data-edit-address={JSON.stringify(addr)}
+                  aria-label={`${a.mapViewOnMap} · ${displayLabel}`}
+                >
+                  <span
+                    class="addr-minimap"
+                    aria-hidden="true"
+                  >
+                    <span
+                      class="addr-minimap__grid"
+                      style={`width:${mini.widthPx}px;height:${mini.heightPx}px;margin-left:${mini.offsetLeftPx}px;margin-top:${mini.offsetTopPx}px;`}
+                    >
+                      {mini.tiles.map((t) => (
+                        <img
+                          src={t.url}
+                          alt=""
+                          width="256"
+                          height="256"
+                          loading="lazy"
+                          decoding="async"
+                          style={`left:${t.leftPx}px;top:${t.topPx}px;`}
+                        />
+                      ))}
+                    </span>
+                    <span class="addr-minimap__pin">
+                      <span class="addr-minimap__halo"></span>
+                      <span class="addr-minimap__drop">
+                        <span class="addr-minimap__core"></span>
+                      </span>
+                    </span>
+                  </span>
+                  <span class="addr-card__map-pill">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
+                      <circle cx="12" cy="12" r="2.2" />
+                    </svg>
+                    <span>{a.mapViewOnMap}</span>
+                  </span>
+                </button>
               )}
-              <details class="acct-disclosure acct-disclosure--danger">
-                <summary class="acc-btn acc-btn--quiet acc-btn--sm acct-disclosure__summary">{a.delete}</summary>
-                <div class="acct-disclosure__body acct-confirm">
-                  <span>{a.deleteAddressConfirm}</span>
-                  <form method="post" action="/api/account">
-                    <input type="hidden" name="lang" value={lang} />
-                    <input type="hidden" name="action" value="address-delete" />
-                    <input type="hidden" name="id" value={addr.id} />
-                    <button type="submit" class="acc-btn acc-btn--danger acc-btn--sm">{a.delete}</button>
-                  </form>
+
+              <div class="addr-card__content">
+                <div class="acct-addr__name addr-card__head">
+                  <span class="addr-card__label">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" set:html={labelIcon(addr.label)} />
+                    <span>{displayLabel}</span>
+                  </span>
+                  {addr.isDefault && <span class="acc-chip acc-chip--ok">{a.isDefault}</span>}
                 </div>
-              </details>
-            </div>
-          </article>
-        ))}
+
+                <div class="acct-addr__body addr-card__body">
+                  {addr.recipient && <div class="addr-card__recipient">{addr.recipient}</div>}
+                  <div class="addr-card__line">{[addr.line1, addr.line2].filter(Boolean).join(', ')}</div>
+                  <div class="addr-card__region">{[addr.region, addr.city, addr.postal].filter(Boolean).join(', ')}</div>
+                  {addr.phone && <div class="num addr-card__phone">{addr.phone}</div>}
+                  {hasCoords && (
+                    <div class="addr-card__coords num">{formatCoords(addr.latitude!, addr.longitude!)}</div>
+                  )}
+                  {addr.notes && <div class="acc-muted addr-card__notes">{addr.notes}</div>}
+                </div>
+
+                <div class="acct-addr__actions addr-card__actions">
+                  <button
+                    type="button"
+                    class="acc-btn acc-btn--ghost acc-btn--sm"
+                    data-edit-address={JSON.stringify(addr)}
+                    aria-label={`${a.edit} · ${addr.label || addr.line1}`}
+                  >
+                    {a.edit}
+                  </button>
+                  {!addr.isDefault && (
+                    <form method="post" action="/api/account">
+                      <input type="hidden" name="lang" value={lang} />
+                      <input type="hidden" name="action" value="address-default" />
+                      <input type="hidden" name="id" value={addr.id} />
+                      <button type="submit" class="acc-btn acc-btn--quiet acc-btn--sm">{a.makeDefault}</button>
+                    </form>
+                  )}
+                  <details class="acct-disclosure acct-disclosure--danger">
+                    <summary class="acc-btn acc-btn--quiet acc-btn--sm acct-disclosure__summary">{a.delete}</summary>
+                    <div class="acct-disclosure__body acct-confirm">
+                      <span>{a.deleteAddressConfirm}</span>
+                      <form method="post" action="/api/account">
+                        <input type="hidden" name="lang" value={lang} />
+                        <input type="hidden" name="action" value="address-delete" />
+                        <input type="hidden" name="id" value={addr.id} />
+                        <button type="submit" class="acc-btn acc-btn--danger acc-btn--sm">{a.delete}</button>
+                      </form>
+                    </div>
+                  </details>
+                </div>
+              </div>
+            </article>
+          );
+        })}
       </div>
     )}
   </section>
 
   <datalist id="az-cities">{AZ_CITIES.map((c) => <option value={c.label[lang]} />)}</datalist>
-  <dialog class="acct-modal" data-address-editor aria-labelledby="edit-address-title">
-    <div class="acct-modal__surface"><header class="acct-modal__head"><h3 id="edit-address-title">{a.edit}</h3><button class="acct-modal__close" data-cancel-address aria-label={a.close}>×</button></header>
-    <div class="acct-modal__body"><AddressForm lang={lang}/></div></div>
+
+  <dialog
+    class="acct-modal addr-studio-modal"
+    data-address-editor
+    data-default-recipient={user.firstName || user.lastName ? `${user.firstName} ${user.lastName}`.trim() : user.name}
+    data-default-phone={user.phone || ''}
+    aria-labelledby="addr-modal-title"
+  >
+    <div class="acct-modal__surface addr-studio" data-addr-map-shell data-map-expanded="false">
+      <div class="addr-studio__grid">
+        <!-- Left Pane: Interactive Luxury Map -->
+        <div class="addr-map-pane">
+          <div class="addr-map-canvas" data-addr-map-canvas aria-label={a.openMapAndAdd}></div>
+
+          <!-- Sculpted Fixed Center Pin -->
+          <div class="addr-center-pin" data-addr-center-pin aria-hidden="true">
+            <div class="addr-center-pin__head">
+              <div class="addr-center-pin__inner"></div>
+            </div>
+            <div class="addr-center-pin__stem"></div>
+            <div class="addr-center-pin__shadow"></div>
+            <div class="addr-center-pin__ripple"></div>
+          </div>
+
+          <!-- Floating Frosted Search Bar + Explicit Search Button -->
+          <div class="addr-map-search-wrap">
+            <form class="addr-map-search" data-addr-map-search-form role="search" autocomplete="off">
+              <span class="addr-map-search__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
+              </span>
+              <input
+                type="search"
+                class="addr-map-search__input"
+                data-addr-map-search-input
+                placeholder={a.mapSearchPlaceholder}
+                aria-label={a.mapSearchPlaceholder}
+                aria-autocomplete="list"
+                aria-controls="addr-map-results-list"
+                aria-expanded="false"
+                maxlength="120"
+              />
+              <button
+                type="button"
+                class="addr-map-search__clear"
+                data-addr-map-search-clear
+                aria-label={a.mapSearchClear}
+                hidden
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 6 12 12M18 6 6 18" />
+                </svg>
+              </button>
+              <button type="submit" class="addr-map-search__btn" data-addr-map-search-btn>
+                {a.mapSearchAction}
+              </button>
+            </form>
+
+            <ul
+              id="addr-map-results-list"
+              class="addr-map-results"
+              data-addr-map-results
+              role="listbox"
+              hidden
+            ></ul>
+
+            <div class="addr-landmarks" data-addr-map-landmarks aria-label={a.mapQuickAreas}>
+              {AZ_LANDMARKS.map((lm) => (
+                <button
+                  type="button"
+                  class="addr-landmark"
+                  data-addr-map-landmark={JSON.stringify({ lat: lm.lat, lon: lm.lon, zoom: lm.zoom, label: lm.label[lang] })}
+                >
+                  {lm.label[lang]}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <!-- Floating Right Controls -->
+          <div class="addr-map-controls">
+            <button type="button" class="addr-map-ctrl" data-addr-map-zoom-in aria-label={a.mapZoomIn} title={a.mapZoomIn}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            </button>
+            <button type="button" class="addr-map-ctrl" data-addr-map-zoom-out aria-label={a.mapZoomOut} title={a.mapZoomOut}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+            </button>
+            <button type="button" class="addr-map-ctrl addr-map-ctrl--accent" data-addr-map-locate aria-label={a.mapLocate} title={a.mapLocate}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="7" />
+                <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+                <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+              </svg>
+            </button>
+            <button type="button" class="addr-map-ctrl" data-addr-map-style aria-label={a.mapStyleMinimal} title={a.mapStyleMinimal} aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m12 3 9 5-9 5-9-5 9-5Z" />
+                <path d="m3 12 9 5 9-5" />
+                <path d="m3 16 9 5 9-5" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Floating Bottom Live Pin Summary Card -->
+          <div class="addr-map-card" data-addr-map-status="idle" role="status" aria-live="polite">
+            <div class="addr-map-card__top">
+              <span class="addr-map-card__chip" data-addr-map-chip>
+                <span class="addr-map-card__dot" aria-hidden="true"></span>
+                <span data-addr-map-chip-text>{a.mapDragHint}</span>
+              </span>
+              <span class="addr-map-card__coords num" data-addr-map-coords>40.3777° N, 49.8515° E</span>
+              <button type="button" class="addr-map-expand-pill" data-addr-map-expand aria-label={a.mapExpand} title={a.mapExpand} aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                </svg>
+              </button>
+            </div>
+            <div class="addr-map-card__title" data-addr-map-title>{a.mapReadyHint}</div>
+            <div class="addr-map-card__sub" data-addr-map-subtitle></div>
+          </div>
+
+          <!-- Mobile-only close pill directly over top map -->
+          <button type="button" class="addr-map-mobile-close" data-cancel-address aria-label={a.close}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          </button>
+        </div>
+
+        <!-- Right Pane: Refined Address Form -->
+        <div class="addr-form-pane">
+          <header class="addr-form-pane__head">
+            <div>
+              <span class="acc-eyebrow">{a.addressConciergeEyebrow}</span>
+              <h3 class="acc-h3 addr-form-pane__title" id="addr-modal-title" data-addr-studio-title>{a.addAddress}</h3>
+            </div>
+            <button type="button" class="acct-modal__close" data-cancel-address aria-label={a.close}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                <path d="m6 6 12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </header>
+
+          <AddressForm lang={lang} inModal={true} />
+        </div>
+      </div>
+    </div>
   </dialog>
 </Fragment>

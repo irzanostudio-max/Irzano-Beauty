@@ -13,10 +13,22 @@ export interface CustomerAddress {
   line2: string;
   postal: string;
   notes: string;
+  latitude: number | null;
+  longitude: number | null;
+  placeName: string;
   isDefault: boolean;
 }
 
+function toCoord(value: unknown, min: number, max: number): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= min && n <= max ? n : null;
+}
+
 function toAddress(row: Record<string, unknown>): CustomerAddress {
+  const latitude = toCoord(row.latitude, -90, 90);
+  const longitude = toCoord(row.longitude, -180, 180);
+  const hasPair = latitude !== null && longitude !== null;
   return {
     id: String(row.id),
     label: String(row.label ?? ''),
@@ -28,6 +40,9 @@ function toAddress(row: Record<string, unknown>): CustomerAddress {
     line2: String(row.line2 ?? ''),
     postal: String(row.postal ?? ''),
     notes: String(row.notes ?? ''),
+    latitude: hasPair ? latitude : null,
+    longitude: hasPair ? longitude : null,
+    placeName: String(row.place_name ?? ''),
     isDefault: row.is_default === 1,
   };
 }
@@ -73,13 +88,18 @@ export async function createAddress(
     if (makeDefault) {
       await tx.execute({ sql: 'UPDATE customer_addresses SET is_default=0 WHERE customer_id=?', args: [customerId] });
     }
+    const hasCoords = input.latitude !== null && input.longitude !== null;
     await tx.execute({
       sql: `INSERT INTO customer_addresses
-        (id,customer_id,label,recipient,phone,region,city,line1,line2,postal,notes,is_default,created_at,updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        (id,customer_id,label,recipient,phone,region,city,line1,line2,postal,notes,latitude,longitude,place_name,is_default,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       args: [
         id, customerId, input.label, input.recipient, phone, input.region, input.city,
-        input.line1, input.line2, input.postal, input.notes, makeDefault ? 1 : 0, now, now,
+        input.line1, input.line2, input.postal, input.notes,
+        hasCoords ? input.latitude : null,
+        hasCoords ? input.longitude : null,
+        input.placeName,
+        makeDefault ? 1 : 0, now, now,
       ],
     });
     const [row] = (
@@ -107,13 +127,19 @@ export async function updateAddress(
   const stmts = [];
   if (makeDefault && !existing.isDefault)
     stmts.push({ sql: 'UPDATE customer_addresses SET is_default=0 WHERE customer_id=?', args: [customerId] });
+  const hasCoords = input.latitude !== null && input.longitude !== null;
   stmts.push({
     sql: `UPDATE customer_addresses SET label=?,recipient=?,phone=?,region=?,city=?,line1=?,line2=?,postal=?,notes=?,
+            latitude=?,longitude=?,place_name=?,
             is_default=CASE WHEN ? THEN 1 ELSE is_default END, updated_at=?
           WHERE id=? AND customer_id=?`,
     args: [
       input.label, input.recipient, phone, input.region, input.city, input.line1, input.line2,
-      input.postal, input.notes, makeDefault ? 1 : 0, now, id, customerId,
+      input.postal, input.notes,
+      hasCoords ? input.latitude : null,
+      hasCoords ? input.longitude : null,
+      input.placeName,
+      makeDefault ? 1 : 0, now, id, customerId,
     ],
   });
   await client.batch(stmts, 'write');

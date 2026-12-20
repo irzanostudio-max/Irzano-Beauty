@@ -1,0 +1,1312 @@
+/*
+ * Irzano Beauty Studio — Ultra-Premium Address Map Concierge & Saved Address Cards.
+ * Scoped under `.acct` to harmonize with Cormorant Variable display, Onest Variable UI,
+ * warm porcelain (#f8f3eb / #f7f5ef), deep olive-forest (#2c3926 / #18241a), and antique gold (#735b28 / #d9c398).
+ */
+
+/* ---------------- Panel header & empty state ---------------- */
+.acct .addr-panel {
+  display: grid;
+  gap: 20px;
+}
+
+.acct .addr-panel > header.addr-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 18px;
+  margin-bottom: 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--acc-line-soft);
+}
+
+.acct .addr-panel__meta {
+  display: grid;
+  gap: 4px;
+}
+
+.acct .addr-panel__count {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.acct .addr-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding-inline: 20px;
+  background: var(--acc-olive);
+  color: #f8f3eb;
+  border-color: var(--acc-olive);
+  box-shadow: 0 8px 20px -12px rgb(24 36 26 / 0.55);
+}
+
+.acct .addr-add-btn:hover {
+  background: #18241a;
+  border-color: #18241a;
+}
+
+.acct .addr-add-btn svg,
+.acct .addr-empty__cta svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+.acct .addr-nojs-disclosure {
+  margin-top: 0;
+}
+
+.acct .addr-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: clamp(32px, 5vw, 56px) 20px;
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse 68% 60% at 50% 0%, rgb(217 195 152 / 0.16), transparent 72%),
+    linear-gradient(180deg, rgb(248 243 235 / 0.72), rgb(241 234 224 / 0.45));
+  border: 1px solid var(--acc-line);
+}
+
+.acct .addr-empty__medallion {
+  width: 68px;
+  height: 68px;
+  display: grid;
+  place-items: center;
+  color: var(--acc-olive);
+  margin-bottom: 4px;
+}
+
+.acct .addr-empty__medallion svg {
+  width: 64px;
+  height: 64px;
+}
+
+.acct .addr-empty__title {
+  font-size: clamp(1.4rem, 1.2rem + 0.8vw, 1.75rem);
+  color: #18241a;
+}
+
+.acct .addr-empty__body {
+  margin: 0;
+  max-width: 44ch;
+  color: var(--muted);
+  font-size: 0.94rem;
+  line-height: 1.58;
+}
+
+.acct .addr-empty__cta {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 24px;
+  background: #18241a;
+  color: #f8f3eb;
+  border-color: #18241a;
+}
+
+.acct .addr-empty__cta:hover {
+  background: #2c3926;
+  border-color: #2c3926;
+}
+
+/* ---------------- Saved address cards with Retina mini-map ---------------- */
+.acct .addr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  gap: 18px;
+}
+
+.acct .addr-card {
+  padding: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #fffdf9;
+  border: 1px solid var(--acc-line);
+  transition: border-color 220ms var(--ease-enter), box-shadow 260ms var(--ease-enter), transform 220ms var(--ease-enter);
+}
+
+.acct .addr-card:hover {
+  border-color: color-mix(in srgb, var(--acc-olive) 36%, var(--acc-line));
+  box-shadow: 0 14px 36px -22px rgb(24 36 26 / 0.34);
+  transform: translateY(-1px);
+}
+
+.acct .addr-card[data-default] {
+  border-color: color-mix(in srgb, var(--acc-olive) 46%, var(--acc-line));
+  box-shadow: inset 0 2px 0 #735b28;
+}
+
+.acct .addr-card__map {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 148px;
+  min-height: 148px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--acc-line-soft);
+  background: #ebe4d8;
+  cursor: pointer;
+  overflow: hidden;
+  text-align: left;
+}
+
+.acct .addr-minimap {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.acct .addr-minimap__grid {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+  filter: sepia(0.16) hue-rotate(16deg) saturate(0.76) brightness(1.01) contrast(0.98);
+  transition: transform 420ms var(--ease-silk);
+}
+
+.acct .addr-card__map:hover .addr-minimap__grid {
+  transform: scale(1.03);
+}
+
+.acct .addr-minimap__grid img {
+  position: absolute;
+  width: 256px;
+  height: 256px;
+  max-width: none;
+  display: block;
+  object-fit: cover;
+}
+
+.acct .addr-minimap__pin {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.acct .addr-minimap__halo {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  margin-left: -17px;
+  margin-top: -17px;
+  border-radius: 50%;
+  background: rgb(44 57 38 / 0.16);
+  border: 1px solid rgb(115 91 40 / 0.42);
+}
+
+.acct .addr-minimap__drop {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  margin-top: -24px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: #18241a;
+  border: 2px solid #d9c398;
+  box-shadow: 0 6px 14px rgb(16 20 14 / 0.36);
+  display: grid;
+  place-items: center;
+}
+
+.acct .addr-minimap__core {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d9c398;
+}
+
+.acct .addr-card__map-pill {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgb(252 249 243 / 0.92);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgb(24 36 26 / 0.12);
+  color: #18241a;
+  font-size: 0.74rem;
+  font-weight: 500;
+  box-shadow: 0 4px 12px rgb(16 20 14 / 0.12);
+  transition: background 180ms ease, color 180ms ease;
+}
+
+.acct .addr-card__map-pill svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.acct .addr-card__map:hover .addr-card__map-pill {
+  background: #18241a;
+  color: #f8f3eb;
+}
+
+.acct .addr-card__content {
+  padding: 16px 18px 18px;
+  display: grid;
+  gap: 10px;
+}
+
+.acct .addr-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.acct .addr-card__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: #18241a;
+  font-size: 0.98rem;
+}
+
+.acct .addr-card__label svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--acc-gold);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+.acct .addr-card__body {
+  display: grid;
+  gap: 3px;
+  font-size: 0.89rem;
+  line-height: 1.48;
+  color: #46423a;
+}
+
+.acct .addr-card__recipient {
+  font-weight: 500;
+  color: #18241a;
+}
+
+.acct .addr-card__coords {
+  font-size: 0.75rem;
+  color: #735b28;
+  margin-top: 3px;
+  letter-spacing: 0.02em;
+}
+
+.acct .addr-card__notes {
+  font-size: 0.82rem;
+  margin-top: 2px;
+}
+
+.acct .addr-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding-top: 6px;
+  margin-top: 2px;
+  border-top: 1px solid var(--acc-line-soft);
+}
+
+/* ---------------- Ultra-Premium Split Map Studio Modal ---------------- */
+.acct dialog.acct-modal.addr-studio-modal {
+  width: min(1100px, calc(100vw - 28px));
+  max-width: 1100px;
+  max-height: calc(100dvh - 32px);
+  border-radius: 20px;
+  padding: 0;
+  background: transparent;
+}
+
+.acct dialog.acct-modal.addr-studio-modal .addr-studio {
+  height: min(748px, calc(100dvh - 28px));
+  max-height: calc(100dvh - 28px);
+  border-radius: 20px;
+  border: 1px solid rgb(217 195 152 / 0.44);
+  background: #faf6ef;
+  box-shadow:
+    0 32px 96px -18px rgb(12 18 12 / 0.44),
+    0 0 0 1px rgb(255 255 255 / 0.48) inset;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.acct .addr-studio__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(350px, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+/* --- Left Map Pane --- */
+.acct .addr-map-pane {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: #e9e2d5;
+  overflow: hidden;
+  border-right: 1px solid rgb(24 36 26 / 0.1);
+}
+
+.acct .addr-map-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  background: #e9e2d5;
+}
+
+/* Bespoke warm porcelain & sage editorial grading for Esri World_Topo_Map tiles */
+.acct .addr-map-canvas .leaflet-tile-pane {
+  filter: sepia(0.18) hue-rotate(12deg) saturate(0.76) brightness(1.01) contrast(1.02);
+}
+
+.acct .addr-map-canvas.is-satellite .leaflet-tile-pane {
+  filter: saturate(0.95) contrast(1.03);
+}
+
+.acct .addr-map-canvas .leaflet-control-attribution {
+  background: rgb(250 246 239 / 0.78);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  color: #5b554b;
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 6px 0 0 0;
+  margin: 0;
+}
+
+.acct .addr-map-canvas .leaflet-control-attribution a {
+  color: #2c3926;
+}
+
+/* Subtle vignette edge framing for gallery polish */
+.acct .addr-map-pane::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  box-shadow:
+    inset 0 28px 42px -28px rgb(16 22 16 / 0.24),
+    inset 0 -36px 48px -30px rgb(16 22 16 / 0.28);
+}
+
+/* --- Sculpted Fixed Center Pin --- */
+.acct .addr-center-pin {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 820;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  will-change: transform;
+}
+
+.acct .addr-center-pin__head {
+  position: relative;
+  z-index: 3;
+  width: 38px;
+  height: 38px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: linear-gradient(145deg, #2c3926 0%, #141c13 100%);
+  border: 2.5px solid #d9c398;
+  box-shadow: 0 10px 22px rgb(16 20 14 / 0.42);
+  display: grid;
+  place-items: center;
+  transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 200ms ease;
+}
+
+.acct .addr-center-pin__inner {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff7e2, #d9c398 70%, #9a7d43);
+}
+
+.acct .addr-center-pin__stem {
+  width: 2.5px;
+  height: 8px;
+  margin-top: -1px;
+  border-radius: 0 0 2px 2px;
+  background: #141c13;
+  z-index: 2;
+  transition: height 180ms ease, opacity 180ms ease;
+}
+
+.acct .addr-center-pin__shadow {
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  width: 18px;
+  height: 6px;
+  margin-left: -9px;
+  border-radius: 50%;
+  background: rgb(16 22 16 / 0.34);
+  filter: blur(2px);
+  z-index: 1;
+  transition: transform 200ms ease, opacity 200ms ease;
+}
+
+.acct .addr-center-pin__ripple {
+  position: absolute;
+  bottom: -9px;
+  left: 50%;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  border-radius: 50%;
+  border: 2px solid #b69b61;
+  opacity: 0;
+  z-index: 0;
+}
+
+.acct .addr-center-pin.is-dragging .addr-center-pin__head {
+  transform: translateY(-14px) rotate(-45deg) scale(1.06);
+  box-shadow: 0 22px 30px rgb(16 20 14 / 0.28);
+}
+
+.acct .addr-center-pin.is-dragging .addr-center-pin__stem {
+  height: 12px;
+  opacity: 0.72;
+}
+
+.acct .addr-center-pin.is-dragging .addr-center-pin__shadow {
+  transform: scale(1.45);
+  opacity: 0.2;
+}
+
+.acct .addr-center-pin.is-dropping .addr-center-pin__ripple {
+  animation: addr-pin-ripple 650ms var(--ease-enter) forwards;
+}
+
+@keyframes addr-pin-ripple {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.7);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(3.4);
+  }
+}
+
+/* --- Floating Glass Search Bar & Explicit Search Button --- */
+.acct .addr-map-search-wrap {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 70px;
+  z-index: 900;
+  display: grid;
+  gap: 8px;
+}
+
+.acct .addr-map-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 50px;
+  padding: 5px 5px 5px 14px;
+  border-radius: 14px;
+  background: rgb(252 249 243 / 0.94);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  backdrop-filter: blur(14px) saturate(120%);
+  border: 1px solid rgb(24 36 26 / 0.14);
+  box-shadow:
+    0 14px 36px -14px rgb(16 22 16 / 0.34),
+    0 1px 0 rgb(255 255 255 / 0.8) inset;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.acct .addr-map-search:focus-within {
+  border-color: #2c3926;
+  box-shadow:
+    0 18px 42px -14px rgb(16 22 16 / 0.4),
+    0 0 0 3px rgb(44 57 38 / 0.14);
+}
+
+.acct .addr-map-search__icon {
+  display: grid;
+  place-items: center;
+  color: #735b28;
+  flex: none;
+}
+
+.acct .addr-map-search__icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+}
+
+.acct .addr-map-search__input {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  border: 0;
+  background: transparent;
+  color: #18241a;
+  font: 400 0.92rem/1.3 var(--font-text);
+  outline: none;
+  padding: 0 4px;
+}
+
+.acct .addr-map-search__input:focus,
+.acct .addr-map-search__input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.acct .addr-map-search__input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.acct .addr-map-search__input::placeholder {
+  color: #6f6a60;
+}
+
+.acct .addr-map-search__clear {
+  min-width: 34px;
+  min-height: 34px;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #655f55;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+
+.acct .addr-map-search__clear:hover {
+  background: rgb(24 36 26 / 0.08);
+  color: #18241a;
+}
+
+.acct .addr-map-search__clear svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.acct .addr-map-search__btn {
+  flex: none;
+  min-height: 38px;
+  min-width: 72px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: #18241a;
+  color: #f8f3eb;
+  font: 500 0.85rem/1 var(--font-text);
+  letter-spacing: 0.015em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background 180ms ease, transform 120ms ease;
+}
+
+.acct .addr-map-search__btn:hover {
+  background: #2c3926;
+}
+
+.acct .addr-map-search__btn:active {
+  transform: scale(0.97);
+}
+
+.acct .addr-map-search__btn[disabled] {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+/* Autocomplete results dropdown */
+.acct .addr-map-results {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgb(252 249 243 / 0.97);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgb(24 36 26 / 0.14);
+  box-shadow: 0 22px 48px -18px rgb(12 18 12 / 0.4);
+  max-height: 260px;
+  overflow-y: auto;
+  display: grid;
+  gap: 2px;
+}
+
+.acct .addr-map-result {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #18241a;
+  text-align: left;
+  cursor: pointer;
+  transition: background 140ms ease;
+}
+
+.acct .addr-map-result:hover,
+.acct .addr-map-result.is-active {
+  background: rgb(44 57 38 / 0.1);
+}
+
+.acct .addr-map-result svg {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  fill: none;
+  stroke: #735b28;
+  stroke-width: 1.8;
+}
+
+.acct .addr-map-result__title {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #18241a;
+}
+
+.acct .addr-map-result__sub {
+  display: block;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: #655f55;
+  margin-top: 1px;
+}
+
+.acct .addr-map-results__msg {
+  padding: 12px 14px;
+  font-size: 0.84rem;
+  color: #655f55;
+  text-align: center;
+}
+
+/* Quick landmark chips */
+.acct .addr-landmarks {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.acct .addr-landmarks::-webkit-scrollbar {
+  display: none;
+}
+
+.acct .addr-landmark {
+  flex: 0 0 auto;
+  min-height: 30px;
+  min-width: auto;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgb(24 36 26 / 0.12);
+  background: rgb(252 249 243 / 0.88);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #2c3926;
+  font: 500 0.76rem/1 var(--font-text);
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px -6px rgb(16 20 14 / 0.25);
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.acct .addr-landmark:hover {
+  background: #18241a;
+  color: #f8f3eb;
+  border-color: #18241a;
+}
+
+/* --- Right Floating Map Controls --- */
+.acct .addr-map-controls {
+  position: absolute;
+  top: 16px;
+  right: 14px;
+  z-index: 860;
+  display: grid;
+  gap: 8px;
+}
+
+.acct .addr-map-ctrl {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid rgb(24 36 26 / 0.14);
+  background: rgb(252 249 243 / 0.94);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: #18241a;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 10px 24px -12px rgb(16 22 16 / 0.36);
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease, transform 120ms ease;
+}
+
+.acct .addr-map-ctrl:hover {
+  background: #fffdf8;
+  border-color: #2c3926;
+}
+
+.acct .addr-map-ctrl:active {
+  transform: scale(0.95);
+}
+
+.acct .addr-map-ctrl--accent {
+  background: #18241a;
+  color: #f8f3eb;
+  border-color: #d9c398;
+}
+
+.acct .addr-map-ctrl--accent:hover {
+  background: #2c3926;
+}
+
+.acct .addr-map-ctrl[aria-pressed='true'] {
+  background: #2c3926;
+  color: #f8f3eb;
+}
+
+.acct .addr-map-ctrl.is-loading svg {
+  animation: addr-spin 1s linear infinite;
+}
+
+.acct .addr-map-ctrl svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.acct .addr-map-expand-pill {
+  display: none;
+}
+
+.acct .addr-map-ctrl--expand {
+  display: none;
+}
+
+@keyframes addr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* --- Bottom Floating Live Address Confirmation Card --- */
+.acct .addr-map-card {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 22px;
+  z-index: 840;
+  padding: 13px 16px;
+  border-radius: 14px;
+  background: rgb(252 249 243 / 0.94);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  backdrop-filter: blur(14px) saturate(120%);
+  border: 1px solid rgb(217 195 152 / 0.56);
+  box-shadow: 0 18px 40px -16px rgb(12 18 12 / 0.42);
+  display: grid;
+  gap: 3px;
+}
+
+.acct .addr-map-card__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.acct .addr-map-card__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #2c3926;
+}
+
+.acct .addr-map-card__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #b6a16d;
+  flex: none;
+}
+
+.acct .addr-map-card[data-addr-map-status='resolved'] .addr-map-card__dot {
+  background: #2f6b3d;
+  box-shadow: 0 0 0 3px rgb(47 107 61 / 0.18);
+}
+
+.acct .addr-map-card[data-addr-map-status='loading'] .addr-map-card__dot {
+  background: #735b28;
+  animation: addr-pulse 1s ease-in-out infinite;
+}
+
+.acct .addr-map-card[data-addr-map-status='error'] .addr-map-card__dot {
+  background: #8c2d19;
+}
+
+@keyframes addr-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.8); }
+}
+
+.acct .addr-map-card__coords {
+  font-size: 0.73rem;
+  color: #735b28;
+}
+
+.acct .addr-map-card__title {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: #18241a;
+  line-height: 1.3;
+}
+
+.acct .addr-map-card__sub {
+  font-size: 0.8rem;
+  color: #655f55;
+  line-height: 1.3;
+}
+
+.acct .addr-map-card__sub:empty {
+  display: none;
+}
+
+/* Mobile-only close pill over map */
+.acct .addr-map-mobile-close {
+  display: none;
+}
+
+/* --- Right Form Pane --- */
+.acct .addr-form-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: linear-gradient(180deg, #fffdf8 0%, #f8f4ec 100%);
+}
+
+.acct .addr-form-pane__head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 22px 11px;
+  border-bottom: 1px solid var(--acc-line-soft);
+}
+
+.acct .addr-form-pane__title {
+  margin-top: 2px;
+  font-size: clamp(1.45rem, 1.25rem + 0.7vw, 1.8rem);
+  color: #18241a;
+}
+
+.acct .addr-studio__form {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+}
+
+.acct .addr-studio__body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 13px 22px 14px;
+  display: grid;
+  align-content: start;
+  gap: 11px;
+}
+
+.acct .addr-studio__body .acct-form__grid {
+  gap: 10px 12px;
+}
+
+.acct .addr-pin-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgb(47 107 61 / 0.08);
+  border: 1px solid rgb(47 107 61 / 0.22);
+  font-size: 0.8rem;
+  color: #214e2c;
+}
+
+.acct .addr-pin-banner__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #2f6b3d;
+  flex: none;
+}
+
+.acct .addr-pin-banner__text {
+  font-weight: 500;
+  margin-right: auto;
+}
+
+.acct .addr-pin-banner__reset {
+  min-height: auto;
+  min-width: auto;
+  padding: 2px 6px;
+  border: 0;
+  background: transparent;
+  color: #214e2c;
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.acct .addr-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.acct .addr-preset {
+  min-height: 36px;
+  min-width: auto;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--acc-line-strong);
+  background: #fffdf9;
+  color: #2c3926;
+  font: 500 0.82rem/1 var(--font-text);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.acct .addr-preset svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.acct .addr-preset[aria-pressed='true'] {
+  background: #18241a;
+  color: #f8f3eb;
+  border-color: #18241a;
+}
+
+.acct .addr-studio__body .acc-field {
+  gap: 5px;
+}
+
+.acct .addr-studio__body .acc-field > span {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #5b554b;
+}
+
+.acct .addr-studio__body .acc-input {
+  min-height: 41px;
+  font-size: 0.91rem;
+  border-color: rgb(24 36 26 / 0.22);
+  background: #ffffff;
+}
+
+.acct .addr-studio__body .acc-input:focus,
+.acct .addr-studio__body .acc-input:focus-visible {
+  outline: none;
+  border-color: #2c3926;
+  box-shadow: 0 0 0 3px rgb(44 57 38 / 0.14);
+}
+
+.acct .addr-studio__body .addr-notes-input {
+  min-height: 54px;
+  padding-block: 8px;
+}
+
+.acct .addr-default-check {
+  min-height: 38px;
+  padding-top: 2px;
+}
+
+.acct .addr-studio__foot {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 22px 18px;
+  border-top: 1px solid var(--acc-line);
+  background: #f8f4ec;
+}
+
+.acct .addr-studio__save {
+  background: #18241a;
+  border-color: #18241a;
+  color: #f8f3eb;
+  min-width: 168px;
+}
+
+.acct .addr-studio__save:hover {
+  background: #2c3926;
+  border-color: #2c3926;
+}
+
+/* ---------------- Mobile Full-Screen Sheet (<= 900px) ---------------- */
+@media (max-width: 900px) {
+  .acct dialog.acct-modal.addr-studio-modal {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .acct dialog.acct-modal.addr-studio-modal .addr-studio {
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .acct .addr-studio__grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: 48dvh minmax(0, 1fr);
+  }
+
+  .acct .addr-studio[data-map-expanded='true'] .addr-studio__grid {
+    grid-template-rows: 78dvh minmax(0, 1fr);
+  }
+
+  .acct .addr-map-pane {
+    border-right: 0;
+    border-bottom: 1px solid rgb(24 36 26 / 0.14);
+  }
+
+  .acct .addr-map-search-wrap {
+    top: max(12px, env(safe-area-inset-top));
+    left: 12px;
+    right: 64px;
+  }
+
+  .acct .addr-map-search {
+    min-height: 44px;
+    padding-left: 11px;
+  }
+
+  .acct .addr-map-search__input {
+    font-size: 0.85rem;
+  }
+
+  .acct .addr-map-search__btn {
+    padding-inline: 12px;
+    min-width: 58px;
+    min-height: 34px;
+    font-size: 0.82rem;
+  }
+
+  .acct .addr-map-controls {
+    top: max(66px, calc(env(safe-area-inset-top) + 54px));
+    right: 12px;
+    gap: 5px;
+  }
+
+  .acct .addr-map-ctrl {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
+    border-radius: 10px;
+  }
+
+  .acct .addr-map-ctrl svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .acct .addr-map-card {
+    left: 10px;
+    right: 10px;
+    bottom: 18px;
+    padding: 9px 12px;
+  }
+
+  .acct .addr-map-card__top {
+    flex-wrap: nowrap;
+  }
+
+  .acct .addr-map-card__coords {
+    display: none;
+  }
+
+  .acct .addr-map-expand-pill {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    min-height: 28px;
+    margin-left: auto;
+    padding: 0;
+    border-radius: 8px;
+    border: 1px solid rgb(24 36 26 / 0.14);
+    background: rgb(255 255 255 / 0.85);
+    color: #18241a;
+    cursor: pointer;
+  }
+
+  .acct .addr-map-expand-pill svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .acct .addr-map-card__title {
+    font-size: 0.87rem;
+  }
+
+  .acct .addr-map-mobile-close {
+    position: absolute;
+    top: max(12px, env(safe-area-inset-top));
+    right: 12px;
+    z-index: 960;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 12px;
+    border: 1px solid rgb(24 36 26 / 0.16);
+    background: rgb(252 249 243 / 0.96);
+    color: #18241a;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 10px 24px -12px rgb(16 22 16 / 0.4);
+  }
+
+  .acct .addr-map-mobile-close svg {
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+
+  .acct .addr-form-pane__head {
+    padding: 12px 16px 10px;
+  }
+
+  .acct .addr-form-pane__head .acct-modal__close {
+    display: none;
+  }
+
+  .acct .addr-studio__body {
+    padding: 12px 16px 14px;
+  }
+
+  .acct .addr-studio__foot {
+    padding: 12px 16px max(14px, env(safe-area-inset-bottom));
+  }
+
+  .acct .addr-studio__foot .acc-btn {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    font-size: 0.88rem;
+    padding-inline: 12px;
+  }
+
+  .acct .addr-studio__foot .addr-studio__save {
+    flex: 1.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .acct .addr-center-pin__head,
+  .acct .addr-center-pin__stem,
+  .acct .addr-center-pin__shadow,
+  .acct .addr-center-pin__ripple,
+  .acct .addr-minimap__grid,
+  .acct .addr-card {
+    animation: none !important;
+    transition: none !important;
+  }
+}

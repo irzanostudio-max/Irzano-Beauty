@@ -3,27 +3,120 @@ import { account } from '../../i18n/account';
 import type { CustomerAddress } from '../../lib/customer-address';
 import type { Lang } from '../../lib/types';
 
-interface Props { lang: Lang; address?: CustomerAddress }
-const { lang, address: v } = Astro.props;
+interface Props {
+  lang: Lang;
+  address?: CustomerAddress;
+  /** Enables the ultra-luxury modal form ergonomics (quick label presets, pin status pill, compact sticky footer). */
+  inModal?: boolean;
+}
+const { lang, address: v, inModal = false } = Astro.props;
 const a = account(lang);
+const hasCoords = v?.latitude !== null && v?.latitude !== undefined && v?.longitude !== null && v?.longitude !== undefined;
+const presets = [
+  { key: 'home', label: a.mapPresetHome, icon: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/>' },
+  { key: 'work', label: a.mapPresetWork, icon: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 12h18"/>' },
+  { key: 'other', label: a.mapPresetOther, icon: '<path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/>' },
+];
 ---
-<form method="post" action="/api/account" class="acct-form">
+<form method="post" action="/api/account" class:list={['acct-form', { 'addr-studio__form': inModal }]} data-addr-form={inModal ? 'modal' : 'inline'}>
   <input type="hidden" name="lang" value={lang} />
   <input type="hidden" name="action" value="address-save" />
-  <input type="hidden" name="id" value={v?.id??""} />
-  <div class="acct-form__grid">
-    <label class="acc-field"><span>{a.addressLabel}</span><input class="acc-input" name="label" maxlength="40" value={v?.label ?? ''} /></label>
-    <label class="acc-field"><span>{a.recipient}</span><input class="acc-input" name="recipient" autocomplete="name" maxlength="80" required value={v?.recipient ?? ''} /></label>
-    <label class="acc-field"><span>{a.phone}</span><input class="acc-input" name="phone" autocomplete="tel" type="tel" inputmode="tel" maxlength="32" placeholder="+994 50 123 45 67" value={v?.phone ?? ''} /></label>
-    <label class="acc-field"><span>{a.city}</span><input class="acc-input" name="city" autocomplete="address-level2" list="az-cities" maxlength="60" required value={v?.city ?? ''} /></label>
-    <label class="acc-field"><span>{a.region}</span><input class="acc-input" name="region" autocomplete="address-level1" maxlength="60" value={v?.region ?? ''} /></label>
-    <label class="acc-field"><span>{a.postal}</span><input class="acc-input" name="postal" autocomplete="postal-code" maxlength="12" value={v?.postal ?? ''} /></label>
-    <label class="acc-field acct-form__full"><span>{a.line1}</span><input class="acc-input" name="line1" autocomplete="address-line1" maxlength="160" required value={v?.line1 ?? ''} /></label>
-    <label class="acc-field acct-form__full"><span>{a.line2}</span><input class="acc-input" name="line2" autocomplete="address-line2" maxlength="160" value={v?.line2 ?? ''} /></label>
-    <label class="acc-field acct-form__full"><span>{a.addressNotes}</span><textarea class="acc-input" name="notes" maxlength="300" rows="2">{v?.notes ?? ''}</textarea></label>
-    <label class="acct-check acct-form__full"><input type="checkbox" name="isDefault" value="1" checked={v?.isDefault || undefined} /><span>{a.makeDefault}</span></label>
-  </div>
-  <div class="acct-form__foot">
-    <button type="submit" class="acc-btn">{a.save}</button>
-  </div>
+  <input type="hidden" name="id" value={v?.id ?? ''} />
+  <input type="hidden" name="latitude" value={hasCoords ? String(v!.latitude) : ''} />
+  <input type="hidden" name="longitude" value={hasCoords ? String(v!.longitude) : ''} />
+  <input type="hidden" name="placeName" value={v?.placeName ?? ''} />
+
+  {inModal && (
+    <div class="addr-studio__body">
+      <div class="addr-pin-banner" data-addr-pin-badge hidden={!hasCoords}>
+        <span class="addr-pin-banner__dot" aria-hidden="true"></span>
+        <span class="addr-pin-banner__text">{a.mapPinBadge}</span>
+        <button type="button" class="addr-pin-banner__reset" data-addr-pin-reset>{a.mapPinReset}</button>
+      </div>
+
+      <div class="addr-presets" role="group" aria-label={a.addressLabel}>
+        {presets.map((p) => (
+          <button
+            type="button"
+            class="addr-preset"
+            data-addr-label-chip={p.label}
+            aria-pressed={(v?.label ?? '').toLowerCase() === p.label.toLowerCase() ? 'true' : 'false'}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" set:html={p.icon} />
+            <span>{p.label}</span>
+          </button>
+        ))}
+      </div>
+
+      <div class="acct-form__grid">
+        <label class="acc-field acct-form__full">
+          <span>{a.addressLabel}</span>
+          <input class="acc-input" name="label" maxlength="40" placeholder={a.mapPresetHome} value={v?.label ?? ''} />
+        </label>
+        <label class="acc-field">
+          <span>{a.recipient} *</span>
+          <input class="acc-input" name="recipient" autocomplete="name" maxlength="80" required value={v?.recipient ?? ''} />
+        </label>
+        <label class="acc-field">
+          <span>{a.phone}</span>
+          <input class="acc-input" name="phone" autocomplete="tel" type="tel" inputmode="tel" maxlength="32" placeholder="+994 50 123 45 67" value={v?.phone ?? ''} />
+        </label>
+        <label class="acc-field acct-form__full">
+          <span>{a.line1} *</span>
+          <input class="acc-input" name="line1" autocomplete="address-line1" maxlength="160" required placeholder={a.mapLine1Placeholder} value={v?.line1 ?? ''} />
+        </label>
+        <label class="acc-field">
+          <span>{a.city} *</span>
+          <input class="acc-input" name="city" autocomplete="address-level2" list="az-cities" maxlength="60" required value={v?.city ?? ''} />
+        </label>
+        <label class="acc-field">
+          <span>{a.region}</span>
+          <input class="acc-input" name="region" autocomplete="address-level1" maxlength="60" value={v?.region ?? ''} />
+        </label>
+        <label class="acc-field">
+          <span>{a.line2}</span>
+          <input class="acc-input" name="line2" autocomplete="address-line2" maxlength="160" placeholder={a.mapLine2Placeholder} value={v?.line2 ?? ''} />
+        </label>
+        <label class="acc-field">
+          <span>{a.postal}</span>
+          <input class="acc-input" name="postal" autocomplete="postal-code" maxlength="12" placeholder="AZ1000" value={v?.postal ?? ''} />
+        </label>
+        <label class="acc-field acct-form__full">
+          <span>{a.addressNotes}</span>
+          <textarea class="acc-input addr-notes-input" name="notes" maxlength="300" rows="2" placeholder={a.mapNotesPlaceholder}>{v?.notes ?? ''}</textarea>
+        </label>
+        <label class="acct-check acct-form__full addr-default-check">
+          <input type="checkbox" name="isDefault" value="1" checked={v?.isDefault || undefined} />
+          <span>{a.makeDefault}</span>
+        </label>
+      </div>
+    </div>
+  )}
+
+  {!inModal && (
+    <Fragment>
+      <div class="acct-form__grid">
+        <label class="acc-field"><span>{a.addressLabel}</span><input class="acc-input" name="label" maxlength="40" value={v?.label ?? ''} /></label>
+        <label class="acc-field"><span>{a.recipient}</span><input class="acc-input" name="recipient" autocomplete="name" maxlength="80" required value={v?.recipient ?? ''} /></label>
+        <label class="acc-field"><span>{a.phone}</span><input class="acc-input" name="phone" autocomplete="tel" type="tel" inputmode="tel" maxlength="32" placeholder="+994 50 123 45 67" value={v?.phone ?? ''} /></label>
+        <label class="acc-field"><span>{a.city}</span><input class="acc-input" name="city" autocomplete="address-level2" list="az-cities" maxlength="60" required value={v?.city ?? ''} /></label>
+        <label class="acc-field"><span>{a.region}</span><input class="acc-input" name="region" autocomplete="address-level1" maxlength="60" value={v?.region ?? ''} /></label>
+        <label class="acc-field"><span>{a.postal}</span><input class="acc-input" name="postal" autocomplete="postal-code" maxlength="12" value={v?.postal ?? ''} /></label>
+        <label class="acc-field acct-form__full"><span>{a.line1}</span><input class="acc-input" name="line1" autocomplete="address-line1" maxlength="160" required value={v?.line1 ?? ''} /></label>
+        <label class="acc-field acct-form__full"><span>{a.line2}</span><input class="acc-input" name="line2" autocomplete="address-line2" maxlength="160" value={v?.line2 ?? ''} /></label>
+        <label class="acc-field acct-form__full"><span>{a.addressNotes}</span><textarea class="acc-input" name="notes" maxlength="300" rows="2">{v?.notes ?? ''}</textarea></label>
+        <label class="acct-check acct-form__full"><input type="checkbox" name="isDefault" value="1" checked={v?.isDefault || undefined} /><span>{a.makeDefault}</span></label>
+      </div>
+      <div class="acct-form__foot">
+        <button type="submit" class="acc-btn">{a.save}</button>
+      </div>
+    </Fragment>
+  )}
+
+  {inModal && (
+    <footer class="addr-studio__foot">
+      <button type="button" class="acc-btn acc-btn--ghost" data-cancel-address>{a.cancel}</button>
+      <button type="submit" class="acc-btn addr-studio__save" data-addr-save-btn>{a.mapSaveAddress}</button>
+    </footer>
+  )}
 </form>

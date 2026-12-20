@@ -1,5 +1,6 @@
 import { openDialog, closeDialog } from './dialog';
 import { account } from '../i18n/account';
+import { initAddressMapConcierge, teardownAddressMap } from './address-map';
 import { toast } from './toast';
 
 /**
@@ -579,22 +580,7 @@ const errors: Record<string, string> = {
   rate_limit: a.later,
   confirm: a.deleteConfirmLabel,
 };
-document.addEventListener('click', (event) => {
-  const button = (event.target as HTMLElement).closest<HTMLElement>('[data-edit-address]');
-  const editor = document.querySelector<HTMLDialogElement>('[data-address-editor]');
-  if (!editor) return;
-  if ((event.target as HTMLElement).closest('[data-cancel-address]')) closeDialog(editor);
-  if (!button) return;
-  const addr = JSON.parse(button.dataset.editAddress!);
-  const form = editor.querySelector('form')!;
-  form.querySelector('[data-save-error]')?.remove();
-  for (const [key, value] of Object.entries(addr)) {
-    const field = form.elements.namedItem(key);
-    if (field instanceof HTMLInputElement && field.type === 'checkbox') field.checked = !!value;
-    else if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = String(value);
-  }
-  openDialog(editor, { trigger: button, initialFocus: editor.querySelector('[name=recipient]') });
-});
+initAddressMapConcierge();
 document.addEventListener('submit', async (e) => {
   const form = e.target;
   if (!(form instanceof HTMLFormElement) || !form.matches('.acct form[action="/api/account"]')) return;
@@ -647,7 +633,7 @@ document.addEventListener('submit', async (e) => {
         );
         invalid.closest('label')?.after(msg);
         queueMicrotask(() => invalid.focus());
-      } else form.append(msg);
+      } else (form.querySelector('.addr-studio__body') ?? form).append(msg);
       if (action === 'notify-save' || action === 'locale-save') form.reset();
       return;
     }
@@ -675,7 +661,10 @@ document.addEventListener('submit', async (e) => {
         return;
       }
       const editor = form.closest('dialog');
-      if (editor) closeDialog(editor, { immediate: true });
+      if (editor) {
+        teardownAddressMap();
+        closeDialog(editor, { immediate: true });
+      }
       current.replaceChildren(...next.childNodes);
       trackEmailChallenge();
       if (!current.querySelector('[name=code]')) {

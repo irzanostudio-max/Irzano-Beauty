@@ -57,9 +57,32 @@ test('account lifecycle uses a scoped challenge, rotates sessions and revokes af
     expect(await post(action, { locale: 'ru', order: 'on' }), action).toMatchObject({ success: true });
   expect(await post('sessions-revoke', { ref: 'missing' })).toMatchObject({ success: false });
   expect(
-    await post('address-save', { recipient: 'Ayla', city: 'Baku', line1: 'Example 3', postal: 'AZ1000' }),
+    await post('address-save', {
+      recipient: 'Ayla',
+      city: 'Bakı',
+      region: 'Nəsimi rayonu',
+      line1: '28 May küçəsi, 78G',
+      postal: 'AZ1000',
+      latitude: '40.377203',
+      longitude: '49.851648',
+      placeName: '28 May küçəsi, 78G, Nəsimi rayonu, Bakı',
+    }),
   ).toMatchObject({ success: true });
-  const id = String((await client.execute('SELECT id FROM customer_addresses')).rows[0]?.id);
+  const savedAddr = (await client.execute('SELECT id, latitude, longitude, place_name FROM customer_addresses')).rows[0];
+  expect(savedAddr?.latitude).toBeCloseTo(40.377203, 5);
+  expect(savedAddr?.longitude).toBeCloseTo(49.851648, 5);
+  expect(String(savedAddr?.place_name)).toContain('28 May');
+  const id = String(savedAddr?.id);
+  // Half coordinate pair must be rejected cleanly.
+  expect(
+    await post('address-save', {
+      recipient: 'Ayla',
+      city: 'Bakı',
+      line1: 'Test 1',
+      latitude: '40.377',
+      longitude: '',
+    }),
+  ).toMatchObject({ success: false });
   for (const action of ['address-default', 'address-delete'])
     expect(await post(action, { id })).toMatchObject({ success: true });
   await client.execute(
