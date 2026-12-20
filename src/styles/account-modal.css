@@ -1,6 +1,5 @@
-/* Account editor, reference 06. */
+/* Account editor, reference 06. Scroll lock is centralized in global.css. */
 @layer base {
-  html:has(.acct-modal[open]) { overflow: hidden; }
 
   .acct-modal {
     margin: auto;

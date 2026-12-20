@@ -1,0 +1,501 @@
+/*
+ * Irzano Beauty Studio — Ultra-Premium Security Concierge (/account/tehlukesizlik).
+ * Harmonizes warm porcelain (#fffdf9 / #f7f3eb), deep forest-olive (#18241a / #2c3926),
+ * antique gold (#735b28 / #d9c398), and muted terracotta (#8c2d19) with Cormorant Variable
+ * display headings and crisp Onest Variable UI text.
+ */
+
+.acct .sec-stack {
+  display: grid;
+  gap: 20px;
+}
+
+.acct .sec-card {
+  padding: 0;
+  border-radius: 14px;
+  background: #fffdf9;
+  border: 1px solid var(--acc-line);
+  overflow: hidden;
+  transition: border-color 220ms var(--ease-enter);
+}
+
+.acct .sec-card:hover {
+  border-color: color-mix(in srgb, var(--acc-olive) 22%, var(--acc-line));
+}
+
+.acct .sec-card--danger {
+  background: linear-gradient(180deg, #fffcfb 0%, #faf3f1 100%);
+  border-color: rgb(140 45 25 / 0.22);
+  box-shadow: inset 0 2px 0 rgb(140 45 25 / 0.45);
+}
+
+.acct .sec-card--danger:hover {
+  border-color: rgb(140 45 25 / 0.34);
+}
+
+/* ---- Card Header ---- */
+.acct .sec-card > header.sec-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 0;
+  padding: 20px 24px 18px;
+  border-bottom: 1px solid var(--acc-line-soft);
+}
+
+.acct .sec-card--danger > header.sec-head {
+  border-bottom-color: rgb(140 45 25 / 0.12);
+}
+
+.acct .sec-icon {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: #f6f2e9;
+  border: 1px solid rgb(24 36 26 / 0.08);
+  color: #2c3926;
+  display: grid;
+  place-items: center;
+}
+
+.acct .sec-icon svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.acct .sec-icon--google {
+  background: #ffffff;
+  border-color: rgb(24 36 26 / 0.12);
+  box-shadow: 0 2px 6px -2px rgb(16 20 14 / 0.1);
+}
+
+.acct .sec-icon--danger {
+  background: #faece8;
+  border-color: rgb(140 45 25 / 0.18);
+  color: #8c2d19;
+}
+
+.acct .sec-head__text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.acct .sec-head__text .acc-h3 {
+  font-size: clamp(1.32rem, 1.18rem + 0.45vw, 1.52rem);
+  line-height: 1.15;
+  color: #18241a;
+  margin: 0;
+}
+
+.acct .sec-card--danger .sec-head__text .acc-h3 {
+  color: #6c241b;
+}
+
+.acct .sec-head__sub {
+  margin: 0;
+  font-size: 0.87rem;
+  line-height: 1.48;
+  color: #625d53;
+  max-width: 58ch;
+}
+
+.acct .sec-head__badge {
+  flex: none;
+  margin-left: auto;
+  align-self: center;
+}
+
+/* ---- Card Body ---- */
+.acct .sec-body {
+  padding: 20px 24px 22px;
+  display: grid;
+  gap: 18px;
+}
+
+/* ---- Inputs & Buttons inside Security ---- */
+.acct .sec-form {
+  display: grid;
+  gap: 14px;
+}
+
+.acct .sec-form__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.acct .sec-form__inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.acct .sec-form__inline .acc-field {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.acct .sec-form__inline .sec-btn {
+  flex: none;
+}
+
+.acct .sec-body .acc-field {
+  gap: 6px;
+}
+
+.acct .sec-body .acc-field > span {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #5b554b;
+  letter-spacing: 0.01em;
+}
+
+.acct .sec-body .acc-input {
+  min-height: 44px;
+  font-size: 0.94rem;
+  background: #ffffff;
+  border-color: rgb(24 36 26 / 0.22);
+  border-radius: 9px;
+}
+
+.acct .sec-body .acc-input:focus,
+.acct .sec-body .acc-input:focus-visible {
+  outline: none;
+  border-color: #2c3926;
+  box-shadow: 0 0 0 3px rgb(44 57 38 / 0.12);
+}
+
+.acct .sec-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding-top: 2px;
+}
+
+.acct .sec-btn {
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 9px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  width: auto;
+  justify-self: start;
+  white-space: nowrap;
+}
+
+.acct .sec-btn--primary {
+  background: #18241a;
+  color: #f8f3eb;
+  border-color: #18241a;
+}
+
+.acct .sec-btn--primary:hover {
+  background: #2c3926;
+  border-color: #2c3926;
+}
+
+.acct .sec-btn--google {
+  background: #18241a;
+  color: #f8f3eb;
+  border-color: #18241a;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 20px;
+}
+
+.acct .sec-btn--google:hover {
+  background: #2c3926;
+  border-color: #2c3926;
+}
+
+.acct .sec-btn--google svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  background: #ffffff;
+  border-radius: 50%;
+  padding: 2px;
+}
+
+/* ---- Current Email Readout Strip ---- */
+.acct .sec-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 13px 16px;
+  border-radius: 10px;
+  background: #f6f2e9;
+  border: 1px solid rgb(24 36 26 / 0.08);
+}
+
+.acct .sec-current__info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.acct .sec-current__label {
+  font-size: 0.74rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #735b28;
+}
+
+.acct .sec-current__value {
+  font-size: 0.98rem;
+  font-weight: 500;
+  color: #18241a;
+  overflow-wrap: anywhere;
+}
+
+.acct .sec-divider {
+  height: 1px;
+  border: 0;
+  margin: 0;
+  background: var(--acc-line-soft);
+}
+
+.acct .sec-note {
+  margin: 0;
+  font-size: 0.87rem;
+  line-height: 1.5;
+  color: #625d53;
+}
+
+/* ---- Google Connection Row ---- */
+.acct .sec-provider-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+}
+
+.acct .sec-provider-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  width: 100%;
+}
+
+.acct .sec-provider-form--compact {
+  width: auto;
+}
+
+.acct .sec-provider-form .acc-field {
+  flex: 1 1 240px;
+  max-width: 340px;
+}
+
+/* ---- Pending Email Box ---- */
+.acct .sec-pending {
+  padding: 18px;
+  border-radius: 12px;
+  background: #f5f2e6;
+  border: 1px solid rgb(182 161 109 / 0.45);
+  display: grid;
+  gap: 14px;
+}
+
+.acct .sec-pending p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: #2c3926;
+}
+
+/* ---- Active Sessions ---- */
+.acct .sec-sessions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.acct .sec-session {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+  padding: 14px 16px;
+  border-radius: 11px;
+  background: #f8f5ee;
+  border: 1px solid rgb(24 36 26 / 0.08);
+}
+
+.acct .sec-session[data-current] {
+  background: #f3f6ef;
+  border-color: rgb(47 107 61 / 0.22);
+}
+
+.acct .sec-session__icon {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid rgb(24 36 26 / 0.09);
+  color: #2c3926;
+  display: grid;
+  place-items: center;
+}
+
+.acct .sec-session__icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.acct .sec-session__dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #2f6b3d;
+  border: 2px solid #ffffff;
+}
+
+.acct .sec-session__main {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.acct .sec-session__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: #18241a;
+}
+
+.acct .sec-session__agent {
+  font-weight: 400;
+  color: #625d53;
+  font-size: 0.85rem;
+}
+
+.acct .sec-session__seen {
+  font-size: 0.82rem;
+  color: #625d53;
+}
+
+.acct .sec-session__right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.acct .sec-session__date {
+  font-size: 0.8rem;
+  color: #735b28;
+  white-space: nowrap;
+}
+
+/* ---- Danger Zone ---- */
+.acct .sec-danger-body {
+  padding: 18px 24px 22px;
+  display: grid;
+  gap: 14px;
+}
+
+.acct .sec-danger-disclosure {
+  margin: 0 !important;
+}
+
+.acct .sec-danger-disclosure > summary {
+  display: inline-flex;
+  list-style: none;
+  cursor: pointer;
+}
+
+.acct .sec-danger-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.acct .sec-danger-disclosure[open] > summary {
+  margin-bottom: 14px;
+}
+
+.acct .sec-danger-panel {
+  padding: 18px;
+  border-radius: 11px;
+  background: #ffffff;
+  border: 1px solid rgb(140 45 25 / 0.22);
+}
+
+/* ---- Mobile Responsive (<= 640px) ---- */
+@media (max-width: 640px) {
+  .acct .sec-card > header.sec-head {
+    padding: 16px 16px 14px;
+    flex-wrap: wrap;
+  }
+
+  .acct .sec-head__text {
+    flex: 1 1 calc(100% - 60px);
+  }
+
+  .acct .sec-head__badge {
+    margin-left: 56px;
+    margin-top: 2px;
+    align-self: flex-start;
+  }
+
+  .acct .sec-body,
+  .acct .sec-danger-body {
+    padding: 16px;
+  }
+
+  .acct .sec-form__row {
+    grid-template-columns: 1fr;
+  }
+
+  .acct .sec-form__inline .sec-btn,
+  .acct .sec-provider-form .sec-btn,
+  .acct .sec-btn--google {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .acct .sec-provider-form--compact {
+    width: 100%;
+  }
+
+  .acct .sec-provider-form .acc-field {
+    max-width: none;
+  }
+
+  .acct .sec-session__right {
+    margin-left: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+}

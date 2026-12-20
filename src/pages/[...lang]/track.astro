@@ -1,14 +1,15 @@
 ---
 import CustomsNotice from '../../components/CustomsNotice.astro';
+import ShipmentTracker from '../../components/ShipmentTracker.astro';
 import '../../styles/pages.css';
+import '../../styles/track-animated.css';
 import { guestTracking, orderCode } from '../../lib/tracking-input';
 import { actions } from '../../i18n/actions';
 import { discovery } from '../../i18n/discovery';
 import Base from '../../layouts/Base.astro';
 import { t } from '../../i18n/ui';
-import { SHIPMENT_STATUSES } from '../../lib/checkout';
 import { trackOrder, type TrackedOrderView } from '../../lib/orders-repo';
-import { formatAzn, formatRange, priceRange, summarizePricing } from '../../lib/price';
+import { formatRange, priceRange, summarizePricing } from '../../lib/price';
 import { resolveLang } from '../../lib/routes';
 
 export const prerender = false;
@@ -30,10 +31,20 @@ const order: TrackedOrderView | null = searched && code ? await trackOrder(code,
 const copy = actions(lang);
 const d = discovery(lang);
 
-const statusOrder = [...SHIPMENT_STATUSES];
 const statusLabel = (key: string) => (s.track.statuses as Record<string, string>)[key] ?? key;
-const statusHint = (key: string) => (s.track.statusHints as Record<string, string>)[key] ?? '';
-const parcelLabel = (key: string) => (s.checkout.parcelLabels as Record<string, string>)[key] ?? key;
+const carrierLabel = (company: string | null) =>
+  company === 'Baku_Local' ? s.track.bakuLocalCarrier : company ?? '';
+const EVENT_ICONS: Record<string, string> = {
+  received: '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/>',
+  pending_buy: '<path d="M6 7h12l1 13H5L6 7Z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/>',
+  bought_in_eu: '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M12 8v12M3 12h18"/>',
+  at_warehouse: '<path d="M3 10 12 4l9 6v10H3V10Z"/><path d="M9 20v-6h6v6"/>',
+  in_transit: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7Z"/>',
+  customs_ready: '<path d="M12 3 5 6v5c0 5 3.5 7.5 7 9 3.5-1.5 7-4 7-9V6l-7-3Z"/>',
+  at_baku_hub: '<path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/>',
+  out_for_delivery: '<path d="M3 7h11v10H3Z"/><path d="M14 10h4l3 3v4h-7Z"/><circle cx="7.5" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/>',
+  delivered: '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.4 2.4 4.8-5"/>',
+};
 const formatTime = (ts: number) =>
   new Date(ts).toLocaleString(lang === 'az' ? 'az-AZ' : lang === 'ru' ? 'ru-RU' : 'en-GB', {
     day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit',
@@ -126,67 +137,36 @@ const orderSummary = order
           </section>
         )}
 
-        <section class="shipments">
-          <h2>{s.track.shipmentsTitle}</h2>
-          {order.shipments.map((shp) => {
-            const idx = statusOrder.indexOf(shp.status as (typeof SHIPMENT_STATUSES)[number]);
-            const hint = statusHint(shp.status);
-            return (
-              <article class="shipment">
-                <div class="shipment__head">
-                  <h3>{parcelLabel(shp.parcelType)}</h3>
-                  <span class="num">{shp.etaText}</span>
-                </div>
-                {hint && <p class="shipment__status-hint">{hint}</p>}
-                <div class="shipment__facts">
-                  <span>{s.track.cargo}: <strong>{shp.cargoCompany || '—'}</strong></span>
-                  <span>{s.track.trackingId}: <strong class="num">{shp.cargoTrackingId || '—'}</strong>
-                    {shp.cargoTrackingId && <button type="button" class="btn btn--outline btn--small" data-copy-code={shp.cargoTrackingId} data-tracking>{copy.copy}</button>}</span>
-                  {shp.cargoFeeAzn > 0 && <span>{s.track.cargoFee}: <strong class="num">{formatAzn(shp.cargoFeeAzn)}</strong></span>}
-                </div>
-                {shp.status === 'customs_ready' && (
-                  <p class="shipment__customs">{s.track.customsAlert}</p>
-                )}
-                {(shp.batchCode || shp.receiptUrl) && (
-                  <aside class="passport">
-                    <span class="passport__title">{s.track.passportTitle}</span>
-                    <div class="passport__facts">
-                      {shp.batchCode && (
-                        <span>{s.track.batchCode}: <strong class="num">{shp.batchCode}</strong></span>
-                      )}
-                      {shp.receiptUrl && (shp.receiptUrl.startsWith('https://') || shp.receiptUrl.startsWith('/media/')) && (
-                        <a class="text-link" href={shp.receiptUrl} target="_blank" rel="noopener">
-                          {s.track.receiptLink} →
-                        </a>
-                      )}
-                    </div>
-                    <p>{s.track.passportNote}</p>
-                  </aside>
-                )}
-                <ol class="timeline">
-                  {statusOrder.map((st, i) => (
-                    <li class:list={['timeline__step', { 'is-done': idx > i, 'is-now': idx === i }]}>
-                      {statusLabel(st)}
-                    </li>
-                  ))}
-                </ol>
-              </article>
-            );
-          })}
+        <section class="track-shipments">
+          <header class="track-shipments__head">
+            <h2>{s.track.shipmentsTitle}</h2>
+            <span class="track-shipments__count num">{order.shipments.length}</span>
+          </header>
+          {order.shipments.map((shp) => (
+            <ShipmentTracker lang={lang} shipment={shp} copyLabel={copy.copy} />
+          ))}
         </section>
 
         {order.events.length > 0 && (
-          <section>
+          <section class="track-history">
             <h2>{s.track.history}</h2>
-            <ul class="track__events">
+            <ul class="track-feed">
               {order.events.map((ev) => (
-                <li>
-                  <div>
-                    <strong>{statusLabel(ev.type)}</strong>
-                    {ev.note && ` — ${ev.note}`}
-                    {ev.trackingId && ` (${ev.cargoCompany ? `${ev.cargoCompany}: ` : ''}${ev.trackingId})`}
+                <li class="track-feed__item">
+                  <span class="track-feed__node" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" set:html={EVENT_ICONS[ev.type] ?? EVENT_ICONS.received} />
+                  </span>
+                  <div class="track-feed__body">
+                    <strong class="track-feed__title">{statusLabel(ev.type)}</strong>
+                    {ev.note && <span class="track-feed__note">{ev.note}</span>}
+                    {ev.trackingId && (
+                      <span class="track-feed__tracking num">
+                        {ev.cargoCompany ? `${carrierLabel(ev.cargoCompany)}: ` : ''}
+                        {ev.trackingId}
+                      </span>
+                    )}
                   </div>
-                  <span class="num">{formatTime(ev.createdAt)}</span>
+                  <span class="track-feed__time num">{formatTime(ev.createdAt)}</span>
                 </li>
               ))}
             </ul>

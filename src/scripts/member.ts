@@ -9,6 +9,7 @@ const locale = lang === 'ru' || lang === 'en' ? lang : 'az';
 const feedback = actions(locale);
 let active = false;
 let saved = new Set<string>();
+const inFlight = new Set<string>();
 function paint() {
   document.querySelectorAll<HTMLButtonElement>('[data-fav]').forEach(button => {
     button.setAttribute('aria-pressed', String(saved.has(button.dataset.fav!)));
@@ -130,13 +131,17 @@ document.addEventListener('click', async event => {
   }
   const button = (event.target as Element).closest<HTMLButtonElement>('[data-fav]');
   if (!button) return;
+  const favId = button.dataset.fav!;
+  if (inFlight.has(favId)) return;
+  inFlight.add(favId);
   button.disabled = true;
   try {
     await ready;
-    await toggle(button.dataset.fav!, saved.has(button.dataset.fav!) ? 'remove' : 'save');
+    await toggle(favId, saved.has(favId) ? 'remove' : 'save');
   } catch {
     showError();
   } finally {
+    inFlight.delete(favId);
     button.disabled = false;
   }
 });

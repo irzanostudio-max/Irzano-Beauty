@@ -1,0 +1,343 @@
+---
+import type { ShipmentStatus } from '../lib/checkout';
+import { SHIPMENT_STATUSES } from '../lib/checkout';
+import { formatAzn } from '../lib/price';
+import { t } from '../i18n/ui';
+import type { Lang } from '../lib/types';
+
+interface ShipmentLike {
+  parcelType: string;
+  warehouse: string;
+  cargoCompany: string;
+  cargoTrackingId: string;
+  status: string;
+  cargoFeeAzn: number;
+  etaText: string;
+  batchCode?: string;
+  receiptUrl?: string;
+}
+
+interface Props {
+  lang: Lang;
+  shipment: ShipmentLike;
+  copyLabel: string;
+}
+
+const { lang, shipment: shp, copyLabel } = Astro.props;
+const s = t(lang);
+
+const ALL_STEPS: readonly ShipmentStatus[] = [...SHIPMENT_STATUSES];
+const BAKU_STEPS: readonly ShipmentStatus[] = ['at_baku_hub', 'out_for_delivery', 'delivered'];
+
+const isBakuStock = shp.parcelType === 'baku_stock' || shp.warehouse === 'BAKU';
+const rawStatus = shp.status as ShipmentStatus;
+const useExpressTrack = isBakuStock && BAKU_STEPS.includes(rawStatus);
+const steps = useExpressTrack ? BAKU_STEPS : ALL_STEPS;
+const activeIndex = Math.max(0, steps.indexOf(rawStatus));
+const pct = steps.length > 1 ? Math.round((activeIndex / (steps.length - 1)) * 100) : 100;
+
+const statusLabel = (key: string) => (s.track.statuses as Record<string, string>)[key] ?? key;
+const statusHint = (key: string) => (s.track.statusHints as Record<string, string>)[key] ?? '';
+const parcelLabel = (key: string) => (s.checkout.parcelLabels as Record<string, string>)[key] ?? key;
+
+const carrierDisplay =
+  shp.cargoCompany === 'Baku_Local'
+    ? s.track.bakuLocalCarrier
+    : shp.cargoCompany || '—';
+
+const routeBadge = isBakuStock
+  ? lang === 'ru'
+    ? 'Баку · В наличии'
+    : lang === 'en'
+      ? 'Baku · In stock'
+      : 'Bakı · Hazır stok'
+  : shp.warehouse === 'UK'
+    ? 'UK → BAK'
+    : 'EU → BAK';
+
+const STEP_ICONS: Record<string, string> = {
+  pending_buy: '<path d="M6 7h12l1 13H5L6 7Z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/>',
+  bought_in_eu: '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M12 8v12M3 12h18"/><path d="M12 8c-1.5-3-5-3-5-1s3.5 1 5 1Zm0 0c1.5-3 5-3 5-1s-3.5 1-5 1Z"/>',
+  at_warehouse: '<path d="M3 10 12 4l9 6v10H3V10Z"/><path d="M9 20v-6h6v6"/>',
+  in_transit: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7Z"/>',
+  customs_ready: '<path d="M12 3 5 6v5c0 5 3.5 7.5 7 9 3.5-1.5 7-4 7-9V6l-7-3Z"/><path d="m9 12 2 2 4-4"/>',
+  at_baku_hub: '<path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/>',
+  out_for_delivery: '<path d="M3 7h11v10H3Z"/><path d="M14 10h4l3 3v4h-7Z"/><circle cx="7.5" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/>',
+  delivered: '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.4 2.4 4.8-5"/>',
+};
+
+const currentStatusKey = steps[activeIndex] ?? 'pending_buy';
+const currentLabel = statusLabel(currentStatusKey);
+const currentHint = statusHint(currentStatusKey);
+const headlightId = `irzHeadlight_${shp.parcelType}_${Math.random().toString(36).slice(2, 8)}`;
+---
+<article class="shp-card" data-status={currentStatusKey}>
+  <header class="shp-card__header">
+    <div class="shp-card__title-group">
+      <div class="shp-card__badges">
+        <span class="shp-badge shp-badge--route">{routeBadge}</span>
+        {useExpressTrack && (
+          <span class="shp-badge shp-badge--express">
+            <span class="shp-badge__dot" aria-hidden="true"></span>
+            <span>{s.track.bakuExpressBadge}</span>
+          </span>
+        )}
+        <span class="shp-badge shp-badge--step num">
+          {s.track.stepLabelOf} {activeIndex + 1}/{steps.length}
+        </span>
+      </div>
+      <h3 class="shp-card__title">{parcelLabel(shp.parcelType)}</h3>
+    </div>
+
+    {shp.etaText && (
+      <span class="shp-eta num">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v5l3 2" />
+        </svg>
+        <span>{shp.etaText}</span>
+      </span>
+    )}
+  </header>
+
+  <!-- Kinetic Stage Theater: custom animated SVG micro-scene per shipment status -->
+  <div class="shp-stage" data-status={currentStatusKey}>
+    <div class="shp-stage__scene" aria-hidden="true">
+      {currentStatusKey === 'out_for_delivery' && (
+        <svg viewBox="0 0 220 110" fill="none">
+          <!-- Moving speed breeze lines -->
+          <line class="anim-van-breeze" x1="22" y1="44" x2="54" y2="44" stroke="#d9c398" stroke-width="1.6" stroke-linecap="round" opacity="0.6" />
+          <line class="anim-van-breeze anim-van-breeze--2" x1="14" y1="58" x2="48" y2="58" stroke="#d9c398" stroke-width="1.4" stroke-linecap="round" opacity="0.45" />
+          <!-- Moving dashed road -->
+          <line x1="10" y1="88" x2="210" y2="88" stroke="#d9c398" stroke-opacity="0.24" stroke-width="2" />
+          <line class="anim-van-road" x1="14" y1="88" x2="206" y2="88" stroke="#d9c398" stroke-width="2" stroke-linecap="round" />
+          <!-- Headlight cone -->
+          <polygon class="anim-van-glow" points="168,62 214,50 214,82 168,74" fill={`url(#${headlightId})`} />
+          <defs>
+            <linearGradient id={headlightId} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#f6e3b4" stop-opacity="0.46" />
+              <stop offset="100%" stop-color="#f6e3b4" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+          <!-- Animated courier van body -->
+          <g class="anim-van-body">
+            <rect x="64" y="34" width="68" height="40" rx="6" fill="#2c3926" stroke="#d9c398" stroke-width="2" />
+            <path d="M132 45h22l15 15v14h-37V45Z" fill="#233020" stroke="#d9c398" stroke-width="2" stroke-linejoin="round" />
+            <path d="M138 50h13l9 9h-22v-9Z" fill="#d9c398" fill-opacity="0.26" stroke="#d9c398" stroke-opacity="0.55" stroke-width="1" />
+            <!-- Ribbon gift mark on cargo van side -->
+            <rect x="86" y="45" width="22" height="19" rx="3" fill="#d9c398" fill-opacity="0.16" stroke="#d9c398" stroke-width="1.3" />
+            <line x1="97" y1="45" x2="97" y2="64" stroke="#d9c398" stroke-width="1.3" />
+            <line x1="86" y1="54" x2="108" y2="54" stroke="#d9c398" stroke-width="1.3" />
+            <!-- Headlight -->
+            <circle cx="167" cy="67" r="3" fill="#fff0c2" />
+            <!-- Wheels -->
+            <g class="anim-van-wheel">
+              <circle cx="88" cy="76" r="10" fill="#101610" stroke="#d9c398" stroke-width="2.2" />
+              <line x1="88" y1="69" x2="88" y2="83" stroke="#d9c398" stroke-width="1.3" />
+              <line x1="81" y1="76" x2="95" y2="76" stroke="#d9c398" stroke-width="1.3" />
+              <circle cx="88" cy="76" r="2.5" fill="#d9c398" />
+            </g>
+            <g class="anim-van-wheel">
+              <circle cx="148" cy="76" r="10" fill="#101610" stroke="#d9c398" stroke-width="2.2" />
+              <line x1="148" y1="69" x2="148" y2="83" stroke="#d9c398" stroke-width="1.3" />
+              <line x1="141" y1="76" x2="155" y2="76" stroke="#d9c398" stroke-width="1.3" />
+              <circle cx="148" cy="76" r="2.5" fill="#d9c398" />
+            </g>
+          </g>
+        </svg>
+      )}
+
+      {currentStatusKey === 'in_transit' && (
+        <svg viewBox="0 0 220 110" fill="none">
+          <!-- Soft drifting clouds -->
+          <ellipse class="anim-cloud" cx="56" cy="34" rx="22" ry="7" fill="#d9c398" fill-opacity="0.14" />
+          <ellipse class="anim-cloud anim-cloud--2" cx="164" cy="76" rx="26" ry="7" fill="#d9c398" fill-opacity="0.12" />
+          <!-- Flight dashed arc EU/UK -> Baku -->
+          <path class="anim-route-dash" d="M26 80 Q110 14 192 66" stroke="#d9c398" stroke-width="1.8" stroke-linecap="round" />
+          <circle cx="26" cy="80" r="4" fill="#d9c398" />
+          <circle cx="192" cy="66" r="5" fill="#87b884" stroke="#f8f3eb" stroke-width="1.5" />
+          <text x="26" y="96" fill="#d9c398" font-size="9" font-weight="600" text-anchor="middle" letter-spacing="1">{shp.warehouse === 'UK' ? 'UK' : 'EU'}</text>
+          <text x="192" y="84" fill="#87b884" font-size="9" font-weight="600" text-anchor="middle" letter-spacing="1">BAK</text>
+          <!-- Animated cargo airplane -->
+          <g class="anim-plane-fly">
+            <path d="M90 54l34-12 6 3-17 14 8 10-5 3-12-9-11 8-4-2 5-10-8-4 4-1Z" fill="#fff7e2" stroke="#d9c398" stroke-width="1.2" stroke-linejoin="round" />
+          </g>
+        </svg>
+      )}
+
+      {currentStatusKey === 'at_baku_hub' && (
+        <svg viewBox="0 0 220 110" fill="none">
+          <!-- Concentric radar ripples -->
+          <circle class="anim-hub-ripple" cx="110" cy="76" r="24" stroke="#87b884" stroke-width="1.8" opacity="0.6" />
+          <circle class="anim-hub-ripple anim-hub-ripple--2" cx="110" cy="76" r="24" stroke="#d9c398" stroke-width="1.6" opacity="0.6" />
+          <circle class="anim-hub-ripple anim-hub-ripple--3" cx="110" cy="76" r="24" stroke="#87b884" stroke-width="1.2" opacity="0.5" />
+          <!-- Ground pad -->
+          <ellipse cx="110" cy="84" rx="44" ry="8" fill="#d9c398" fill-opacity="0.14" stroke="#d9c398" stroke-opacity="0.35" stroke-width="1" />
+          <!-- Floating gift parcel inside hub pin halo -->
+          <g class="anim-parcel-bob">
+            <rect x="86" y="34" width="48" height="38" rx="6" fill="#2c3926" stroke="#d9c398" stroke-width="2" />
+            <path d="M82 44h56v8H82v-8Z" fill="#18241a" stroke="#d9c398" stroke-width="1.6" />
+            <line x1="110" y1="34" x2="110" y2="72" stroke="#d9c398" stroke-width="2" />
+            <path d="M110 34c-6-10-16-8-14-2 1 4 8 3 14 2Zm0 0c6-10 16-8 14-2-1 4-8 3-14 2Z" stroke="#d9c398" stroke-width="1.8" stroke-linejoin="round" fill="#d9c398" fill-opacity="0.22" />
+          </g>
+          <!-- Sparkles -->
+          <circle class="anim-sparkle" cx="62" cy="34" r="2.5" fill="#d9c398" />
+          <circle class="anim-sparkle anim-sparkle--2" cx="158" cy="30" r="3" fill="#87b884" />
+          <circle class="anim-sparkle anim-sparkle--3" cx="152" cy="60" r="2" fill="#d9c398" />
+        </svg>
+      )}
+
+      {currentStatusKey === 'customs_ready' && (
+        <svg viewBox="0 0 220 110" fill="none">
+          <g class="anim-shield-pulse">
+            <path d="M110 16 74 30v26c0 22 15 34 36 42 21-8 36-20 36-42V30l-36-14Z" fill="#2b2616" stroke="#d9c398" stroke-width="2.2" stroke-linejoin="round" />
+            <path d="M110 26 84 36v20c0 16 10 25 26 32 16-7 26-16 26-32V36l-26-10Z" fill="#d9c398" fill-opacity="0.08" />
+          </g>
+          <path d="M97 56l8 8 18-18" stroke="#f0d394" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+          <rect class="anim-scan-beam" x="68" y="54" width="84" height="3" rx="1.5" fill="#f0d394" />
+        </svg>
+      )}
+
+      {currentStatusKey === 'at_warehouse' && (
+        <svg viewBox="0 0 220 110" fill="none">
+          <path d="M46 86V42l64-24 64 24v44H46Z" fill="#202c21" stroke="#d9c398" stroke-width="2" stroke-linejoin="round" />
+          <rect x="68" y="54" width="24" height="22" rx="3" fill="#2c3926" stroke="#d9c398" stroke-width="1.5" />
+          <rect x="98" y="58" width="24" height="18" rx="3" fill="#2c3926" stroke="#d9c398" stroke-width="1.5" />
+          <rect x="128" y="50" width="24" height="26" rx="3" fill="#2c3926" stroke="#d9c398" stroke-width="1.5" />
+          <circle class="anim-shelf-dot" cx="80" cy="65" r="2.5" fill="#87b884" />
+          <circle class="anim-shelf-dot anim-shelf-dot--2" cx="110" cy="67" r="2.5" fill="#d9c398" />
+          <circle class="anim-shelf-dot anim-shelf-dot--3" cx="140" cy="63" r="2.5" fill="#87b884" />
+          <rect class="anim-scan-beam" x="56" y="60" width="108" height="2.6" rx="1.3" fill="#d9c398" />
+        </svg>
+      )}
+
+      {currentStatusKey === 'bought_in_eu' && (
+        <svg viewBox="0 0 220 110" fill="none">
+          <g class="anim-parcel-bob">
+            <rect x="82" y="34" width="56" height="46" rx="7" fill="#2c3926" stroke="#d9c398" stroke-width="2" />
+            <line x1="110" y1="34" x2="110" y2="80" stroke="#d9c398" stroke-width="2" />
+            <line x1="82" y1="54" x2="138" y2="54" stroke="#d9c398" stroke-width="2" />
+            <path d="M110 34c-6-11-18-8-15-2 1 4 9 3 15 2Zm0 0c6-11 18-8 15-2-1 4-9 3-15 2Z" stroke="#d9c398" stroke-width="2" fill="#d9c398" fill-opacity="0.22" />
+          </g>
+          <circle cx="152" cy="70" r="14" fill="#18241a" stroke="#87b884" stroke-width="2" />
+          <path class="anim-check-draw" d="m145 70 5 5 9-10" stroke="#87b884" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      )}
+
+      {currentStatusKey === 'pending_buy' && (
+        <svg viewBox="0 0 220 110" fill="none">
+          <g class="anim-bag-sway">
+            <path d="M84 38h52l5 44H79l5-44Z" fill="#2c3926" stroke="#d9c398" stroke-width="2" stroke-linejoin="round" />
+            <path d="M96 38v-6a14 14 0 0 1 28 0v6" stroke="#d9c398" stroke-width="2.2" stroke-linecap="round" />
+            <circle cx="110" cy="58" r="4" fill="#d9c398" />
+          </g>
+          <circle class="anim-sparkle" cx="60" cy="40" r="2.8" fill="#d9c398" />
+          <circle class="anim-sparkle anim-sparkle--2" cx="162" cy="36" r="3" fill="#d9c398" />
+          <circle class="anim-sparkle anim-sparkle--3" cx="158" cy="68" r="2" fill="#87b884" />
+        </svg>
+      )}
+
+      {currentStatusKey === 'delivered' && (
+        <svg viewBox="0 0 220 110" fill="none">
+          <circle class="anim-hub-ripple" cx="110" cy="56" r="26" stroke="#87b884" stroke-width="1.6" opacity="0.55" />
+          <circle class="anim-hub-ripple anim-hub-ripple--2" cx="110" cy="56" r="26" stroke="#d9c398" stroke-width="1.4" opacity="0.5" />
+          <g class="anim-seal-pop">
+            <circle cx="110" cy="56" r="28" fill="#1e4d30" stroke="#d9c398" stroke-width="2.6" />
+            <path class="anim-check-draw" d="m97 56 9 9 18-19" stroke="#fff7e2" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+          <circle class="anim-petal" cx="66" cy="54" r="3" fill="#d9c398" />
+          <circle class="anim-petal anim-petal--2" cx="156" cy="50" r="3.2" fill="#87b884" />
+          <circle class="anim-petal anim-petal--3" cx="76" cy="36" r="2.2" fill="#87b884" />
+          <circle class="anim-petal anim-petal--4" cx="146" cy="70" r="2.6" fill="#d9c398" />
+        </svg>
+      )}
+    </div>
+
+    <div class="shp-stage__copy">
+      <span class="shp-stage__eyebrow">
+        <span class="shp-badge__dot" aria-hidden="true"></span>
+        <span>{routeBadge}</span>
+      </span>
+      <h4 class="shp-stage__headline">{currentLabel}</h4>
+      {currentHint && <p class="shp-stage__hint">{currentHint}</p>}
+    </div>
+  </div>
+
+  <!-- Live Animated Route Railway -->
+  <div class="shp-track-wrap">
+    <ol class="shp-rail" style={`--steps:${steps.length};--pct:${pct}%;`}>
+      <div class="shp-rail__line" aria-hidden="true">
+        <span class="shp-rail__fill"></span>
+      </div>
+      {steps.map((st, i) => {
+        const isDone = i < activeIndex;
+        const isNow = i === activeIndex;
+        return (
+          <li
+            class:list={['shp-step', { 'is-done': isDone, 'is-now': isNow }]}
+            data-step-status={st}
+            aria-current={isNow ? 'step' : undefined}
+          >
+            <span class="shp-step__node" aria-hidden="true">
+              <svg viewBox="0 0 24 24" set:html={isDone ? '<path d="m5 12.5 4.5 4.5L19 7.5"/>' : STEP_ICONS[st] ?? STEP_ICONS.pending_buy} />
+            </span>
+            <span class="shp-step__label">{statusLabel(st)}</span>
+          </li>
+        );
+      })}
+    </ol>
+  </div>
+
+  {(shp.status === 'customs_ready' || shp.batchCode || shp.receiptUrl) && (
+    <div class="shp-card__alerts">
+      {shp.status === 'customs_ready' && (
+        <p class="shipment__customs">{s.track.customsAlert}</p>
+      )}
+      {(shp.batchCode || shp.receiptUrl) && (
+        <aside class="passport">
+          <span class="passport__title">{s.track.passportTitle}</span>
+          <div class="passport__facts">
+            {shp.batchCode && (
+              <span>{s.track.batchCode}: <strong class="num">{shp.batchCode}</strong></span>
+            )}
+            {shp.receiptUrl && (shp.receiptUrl.startsWith('https://') || shp.receiptUrl.startsWith('/media/')) && (
+              <a class="text-link" href={shp.receiptUrl} target="_blank" rel="noopener">
+                {s.track.receiptLink} →
+              </a>
+            )}
+          </div>
+          <p>{s.track.passportNote}</p>
+        </aside>
+      )}
+    </div>
+  )}
+
+  <footer class="shp-facts">
+    <span class="shp-facts__item">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 7h11v10H3Z" />
+        <path d="M14 10h4l3 3v4h-7Z" />
+        <circle cx="7.5" cy="17.5" r="2" />
+        <circle cx="17.5" cy="17.5" r="2" />
+      </svg>
+      <span>{s.track.cargo}: <strong>{carrierDisplay}</strong></span>
+    </span>
+    <span class="shp-facts__item">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="M7 9v6M11 9v6M15 9v6M18 9v6" />
+      </svg>
+      <span>{s.track.trackingId}: <strong class="num">{shp.cargoTrackingId || '—'}</strong></span>
+      {shp.cargoTrackingId && (
+        <button type="button" class="btn btn--outline btn--small" data-copy-code={shp.cargoTrackingId} data-tracking>
+          {copyLabel}
+        </button>
+      )}
+    </span>
+    {shp.cargoFeeAzn > 0 && (
+      <span class="shp-facts__item">
+        <span>{s.track.cargoFee}: <strong class="num">{formatAzn(shp.cargoFeeAzn)}</strong></span>
+      </span>
+    )}
+  </footer>
+</article>

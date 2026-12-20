@@ -234,11 +234,12 @@ function selectSearchResult(state: ActiveMapState, place: GeoPlace): void {
   });
 }
 
-async function runSearch(state: ActiveMapState, query: string, autoSelectTop = false): Promise<void> {
+async function runSearch(state: ActiveMapState, query: string, autoSelectTop = false, fromSubmit = false): Promise<void> {
   const trimmed = query.trim();
   const btn = state.dialog.querySelector<HTMLButtonElement>('[data-addr-map-search-btn]');
   if (trimmed.length < 2) {
     hideResults(state);
+    if (fromSubmit) toast(a.mapSearchShort, { type: 'warning', id: 'addr-map-search-msg' });
     return;
   }
 
@@ -263,6 +264,7 @@ async function runSearch(state: ActiveMapState, query: string, autoSelectTop = f
     const results = Array.isArray(data.results) ? data.results : [];
     if (results.length === 0) {
       renderResults(state, [], a.mapNoResults);
+      if (fromSubmit) toast(a.mapNoResults, { type: 'info', id: 'addr-map-search-msg' });
       return;
     }
     if (autoSelectTop) {
@@ -274,6 +276,7 @@ async function runSearch(state: ActiveMapState, query: string, autoSelectTop = f
     if (err instanceof DOMException && err.name === 'AbortError') return;
     if (state !== active) return;
     renderResults(state, [], a.mapSearchUnavailable);
+    if (fromSubmit) toast(a.mapSearchUnavailable, { type: 'error', id: 'addr-map-search-msg' });
   } finally {
     if (btn) {
       btn.disabled = false;
@@ -364,7 +367,7 @@ function bindDialogControls(state: ActiveMapState): void {
       return;
     }
     window.clearTimeout(active.searchTimer);
-    void runSearch(active, searchInput.value, true);
+    void runSearch(active, searchInput.value, true, true);
   });
 
   // Live debounced autocomplete
@@ -452,6 +455,7 @@ function bindDialogControls(state: ActiveMapState): void {
         if (!active || active.dialog !== dialog) return;
         const { latitude, longitude } = pos.coords;
         active.map.flyTo([latitude, longitude], 17, { animate: true, duration: 0.8 });
+        toast(a.mapLocated, { type: 'success', id: 'addr-map-locate' });
       },
       (err) => {
         locateBtn.classList.remove('is-loading');
@@ -473,6 +477,11 @@ function bindDialogControls(state: ActiveMapState): void {
     styleBtn.setAttribute('aria-pressed', nextStyle === 'satellite' ? 'true' : 'false');
     styleBtn.title = nextStyle === 'satellite' ? a.mapStyleEditorial : a.mapStyleMinimal;
     styleBtn.setAttribute('aria-label', styleBtn.title);
+    toast(nextStyle === 'satellite' ? a.mapStyleSwitchedSat : a.mapStyleSwitchedMap, {
+      type: 'info',
+      id: 'addr-map-style',
+      duration: 2400,
+    });
   });
 
   expandBtn?.addEventListener('click', () => {

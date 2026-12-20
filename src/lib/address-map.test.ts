@@ -144,4 +144,11 @@ describe('address map concierge helpers & security invariants', () => {
     expect(csp).not.toContain('nominatim.openstreetmap.org');
     expect(csp).not.toContain('photon.komoot.io');
   });
+
+  test('toast host stays permanently on document.body so dialog DOM swaps never destroy it', () => {
+    const toastSrc = readFileSync(resolve(process.cwd(), 'src/scripts/toast.ts'), 'utf8');
+    expect(toastSrc).toContain('region.parentElement !== document.body');
+    expect(toastSrc).not.toContain('parent.append(region)');
+    expect(toastSrc).toContain('created.dataset.toastHost');
+  });
 });

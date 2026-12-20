@@ -39,6 +39,7 @@
   }
 }
 .boutique-header.is-away:not(:focus-within):not(:has(details[open])) { transform: translateY(-155%); }
+body:has(.acct) .boutique-header.is-away { transform: none; }
 .boutique-header:has(details[open]) { transform: none; }
 .boutique-header .site-header__mark img {
   width: clamp(108px, 8.2vw, 142px);
@@ -168,10 +169,10 @@
 .header-drop__panel a:hover { background-color: rgb(239 225 201 / 8%); }
 .header-drop__panel a[aria-current] { background-color: rgb(217 195 152 / 18%); }
 @media (prefers-reduced-motion: no-preference) {
-  .header-drop[open] > .header-drop__panel { animation: drop-in 260ms var(--ease-enter) both; transform-origin: top center; }
-  .boutique-header .menu[open] > .menu__panel { animation: drop-in 280ms var(--ease-enter) both; transform-origin: top right; }
-  .boutique-header .menu[open] > .menu__backdrop { animation: menu-fade 240ms var(--ease-enter) both; }
-  @keyframes drop-in { from { opacity: 0; transform: translateY(-10px) scale(0.975); } }
+  .header-drop[open] > .header-drop__panel { animation: drop-in 165ms var(--ease-enter) both; transform-origin: top center; }
+  .boutique-header .menu[open] > .menu__panel { animation: drop-in 180ms var(--ease-enter) both; transform-origin: top right; }
+  .boutique-header .menu[open] > .menu__backdrop { animation: menu-fade 160ms var(--ease-enter) both; }
+  @keyframes drop-in { from { opacity: 0; transform: translateY(-3px); } }
   @keyframes menu-fade { from { opacity: 0; } }
 }
 @media (max-width: 1499px) {

@@ -28,24 +28,27 @@ const flashErr = errCode === 'phone' ? a.invalidPhone : errCode ? a.unavailable 
   <section class="acct-card acc-card" aria-labelledby="profile-heading">
 
 
-    <div class="acct-photo" data-dropzone data-drop-label={a.dropHint}>
-      <div class="acct-portrait"><span class="acc-avatar acct-photo__avatar" data-avatar-view data-initials={mono} aria-hidden="true">
-        {avatar ? <img src={avatar} alt="" width="84" height="84" /> : mono}
-      </span>
-      <button type="button" data-avatar-pick class="acct-photo-badge" aria-label={a.changePhoto}>
-        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>
-      </button></div>
+    <div class="acct-photo acct-photo--refined" data-dropzone data-drop-label={a.dropHint}>
+      <div class="acct-portrait">
+        <span class="acc-avatar acct-photo__avatar" data-avatar-view data-initials={mono} aria-hidden="true">
+          {avatar ? <img src={avatar} alt="" width="88" height="88" /> : mono}
+        </span>
+      </div>
       <div class="acct-photo__meta">
         <strong>{a.photo}</strong>
         <small data-avatar-status="page" aria-live="polite">{a.photoHint}</small>
       </div>
       <div class="acct-photo__actions">
+        <button type="button" class="acc-btn acc-btn--ghost acc-btn--sm" data-avatar-pick>
+          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          {a.changePhoto}
+        </button>
         <button type="button" class="acc-btn acc-btn--ghost acc-btn--sm" data-open-camera>
-          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h2l1.6-2.4A1 1 0 0 1 9.4 3h5.2a1 1 0 0 1 .8.4L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="3.5"/></svg>
           {a.camera}
         </button>
-        <button type="button" class="acc-btn acc-btn--sm" data-avatar-pick>{a.changePhoto}</button>
-        <button type="button" class="acc-btn acc-btn--quiet acc-btn--sm" data-avatar-remove hidden={!user.avatarKey}>{a.removePhoto}</button>
+        <span class="acct-photo__sep" aria-hidden="true"></span>
+        <button type="button" class="acc-btn acc-btn--quiet acc-btn--sm acct-photo__remove" data-avatar-remove hidden={!user.avatarKey}>{a.removePhoto}</button>
       </div>
     </div>
 
@@ -113,9 +116,13 @@ const flashErr = errCode === 'phone' ? a.invalidPhone : errCode ? a.unavailable 
     <input type="file" data-camera hidden capture="user" accept="image/jpeg,image/png,image/webp"/>
     <input type="file" accept="image/jpeg,image/png,image/webp" data-avatar-input hidden />
 
-    <hr class="acc-rule-gold" />
-    <header><h3 class="acc-h3" id="profile-heading">{a.personalData}</h3>
-      <button type="button" class="acc-btn acc-btn--sm" data-open-edit aria-haspopup="dialog">✎ {a.edit}</button>
+    <hr class="acc-rule-gold acct-profile-rule" />
+    <header class="acct-profile-head">
+      <h3 class="acc-h3" id="profile-heading">{a.personalData}</h3>
+      <button type="button" class="acc-btn acc-btn--sm acct-profile-edit" data-open-edit aria-haspopup="dialog">
+        <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        <span>{a.edit}</span>
+      </button>
     </header>
 
     <div class="acct-rows">

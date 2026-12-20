@@ -1,5 +1,4 @@
 @layer base {
-  html:has(dialog.auth-panel[open]) { overflow:hidden; }
   .auth-panel { color:var(--ink); background:var(--bg); width:min(488px,100%); border:1px solid var(--line); padding:0; min-width:0; }
   dialog.auth-panel {
     margin: auto; max-width: calc(100vw - 24px); max-height: calc(100dvh - 28px);

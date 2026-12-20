@@ -1,7 +1,7 @@
 import { openDialog, closeDialog } from './dialog';
 import { account } from '../i18n/account';
 import { initAddressMapConcierge, teardownAddressMap } from './address-map';
-import { toast } from './toast';
+import { dismissToast, toast } from './toast';
 
 /**
  * Progressive enhancement for the account area: the profile edit dialog (layout 06), avatar
@@ -337,7 +337,7 @@ if (fileInput && preview) {
       setStatus(a.photoHint, '', 'page');
       setStatus(a.photoHint, '', 'modal');
       closeDialog(preview);
-      toast(a.saved, { type: 'success' });
+      toast(candidate ? a.avatarUpdated : a.avatarRemoved, { type: 'success' });
     } catch (err) {
       setStatus(avatarErrorMessage(err), 'error', 'crop');
     } finally {
@@ -603,12 +603,13 @@ document.addEventListener('submit', async (e) => {
     });
     const result = await res.json();
     if (!res.ok || !result.success) {
+      const errMessage =
+        action.startsWith('address') && result.error === 'invalid' ? a.required : errors[result.error] || a.saveFailed;
       const msg = document.createElement('p');
       msg.className = 'acc-error';
       msg.dataset.saveError = '';
       msg.role = 'alert';
-      msg.textContent =
-        action.startsWith('address') && result.error === 'invalid' ? a.required : errors[result.error] || a.saveFailed;
+      msg.textContent = errMessage;
       const inputName = (
         {
           wrong: 'currentPassword',
@@ -634,6 +635,7 @@ document.addEventListener('submit', async (e) => {
         invalid.closest('label')?.after(msg);
         queueMicrotask(() => invalid.focus());
       } else (form.querySelector('.addr-studio__body') ?? form).append(msg);
+      toast(errMessage, { type: 'error', id: 'acct-action-error' });
       if (action === 'notify-save' || action === 'locale-save') form.reset();
       return;
     }
@@ -676,9 +678,36 @@ document.addEventListener('submit', async (e) => {
       if (import.meta.env.DEV && result.devCode)
         current.querySelector('.acct-pending')?.append(document.createTextNode(result.devCode));
     }
-    toast(result.code === 'password' ? a.passwordSaved : result.code === 'email' ? a.emailChanged : a.saved, {
-      type: 'success',
-    });
+    const hadAddressId = Boolean(String(data.get('id') ?? '').trim());
+    const successMsg =
+      action === 'address-save'
+        ? hadAddressId
+          ? a.addressUpdated
+          : a.addressAdded
+        : action === 'address-delete'
+          ? a.addressDeleted
+          : action === 'address-default'
+            ? a.addressDefaultSet
+            : action === 'notify-save'
+              ? a.prefsSaved
+              : action === 'locale-save'
+                ? a.localeSaved
+                : action === 'password-save' || result.code === 'password'
+                  ? a.passwordSaved
+                  : action === 'email-start' || action === 'email-resend'
+                    ? a.emailSent
+                    : action === 'email-cancel'
+                      ? a.emailCancelled
+                      : result.code === 'email'
+                        ? a.emailChanged
+                        : action.startsWith('sessions-revoke')
+                          ? a.sessionsCleared
+                          : action === 'google-unlink'
+                            ? a.googleUnlinked
+                            : a.saved;
+    dismissToast('acct-action-error');
+    dismissToast('addr-map-search-msg');
+    toast(successMsg, { type: 'success', id: 'acct-action-ok' });
   } catch {
     if (action === 'notify-save' || action === 'locale-save') form.reset();
     toast(a.unavailable, { type: 'error' });

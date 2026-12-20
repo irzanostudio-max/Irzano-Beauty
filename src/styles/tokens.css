@@ -62,33 +62,33 @@
   --emerald-soft: color-mix(in srgb, #165335 12%, transparent);
   --emerald-ink: #f8f3eb;
 
-  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --ease-change: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-out: var(--ease-enter);
   --ease-soft: cubic-bezier(0.25, 0.9, 0.32, 1);
-  --ease-silk: cubic-bezier(0.19, 1, 0.22, 1);
-  --ease-spring: cubic-bezier(0.34, 1.48, 0.64, 1);
+  --ease-silk: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 
-  --t-press: 130ms;
-  --t-change: 240ms;
-  --t-toast-in: 300ms;
-  --t-toast-out: 200ms;
-  --t-dialog-in: 320ms;
-  --t-dialog-out: 200ms;
-  --t-sheet-in: 360ms;
-  --t-sheet-out: 220ms;
-  --t-page: 280ms;
-  --t-photo: 420ms;
-  --offset-small: 12px;
-  --offset-enter: 24px;
+  --t-press: 120ms;
+  --t-change: 160ms;
+  --t-toast-in: 210ms;
+  --t-toast-out: 170ms;
+  --t-dialog-in: 220ms;
+  --t-dialog-out: 170ms;
+  --t-sheet-in: 240ms;
+  --t-sheet-out: 180ms;
+  --t-page: 180ms;
+  --t-photo: 280ms;
+  --offset-small: 4px;
+  --offset-enter: 16px;
 
   --dur-press: var(--t-press);
   --dur-ui: var(--t-change);
   --dur-move: var(--t-dialog-in);
-  --dur-smooth: 380ms;
-  --dur-enter: 620ms;
-  --stagger: 65ms;
+  --dur-smooth: 240ms;
+  --dur-enter: 320ms;
+  --stagger: 40ms;
 
   color-scheme: light;
 }

@@ -61,7 +61,17 @@ let sticky: HTMLElement | null = null;
 let resizeObs: ResizeObserver | undefined;
 let autoSeq = 0;
 
-const host = () => document.querySelector<HTMLElement>('[data-toast-host]');
+const host = (): HTMLElement | null => {
+  if (typeof document === 'undefined') return null;
+  const existing = document.querySelector<HTMLElement>('[data-toast-host]');
+  if (existing && existing.isConnected) return existing;
+  if (!document.body) return null;
+  const created = document.createElement('div');
+  created.className = 'toast-region';
+  created.dataset.toastHost = '';
+  document.body.append(created);
+  return created;
+};
 const maxVisible = () => (window.matchMedia('(max-width: 768px)').matches ? 1 : 2);
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -81,14 +91,14 @@ function resolveLifetime(type: Kind, options: ToastOptions): { ms: number; persi
   return { ms: 3500, persistent: false };
 }
 
-function position(): void {
+function position(raiseTopLayer = false): void {
   const region = host();
   if (!region) return;
-  const parent =
-    [...modalOrder].reverse().find((dialog) => dialog.open && dialog.isConnected) ??
-    document.querySelector<HTMLDialogElement>('dialog:modal') ??
-    document.body;
-  if (region.parentElement !== parent) parent.append(region);
+  // Keep toast host permanently on document.body so replacing modal DOM (e.g. after saving
+  // an address or profile) can never detach or destroy the toast region.
+  if (region.parentElement !== document.body && document.body) {
+    document.body.append(region);
+  }
 
   const stickyRect = sticky?.classList.contains('is-visible') ? sticky.getBoundingClientRect() : null;
   const stickyH = stickyRect && stickyRect.height > 0 ? Math.ceil(stickyRect.height) : 0;
@@ -107,6 +117,9 @@ function position(): void {
       return;
     }
     region.popover = 'manual';
+    if (raiseTopLayer && region.matches(':popover-open')) {
+      try { region.hidePopover(); } catch { /* ignore */ }
+    }
     if (!region.matches(':popover-open')) {
       try { region.showPopover(); } catch { region.removeAttribute('popover'); }
     }
@@ -242,12 +255,9 @@ function createActiveToast(item: NoticeItem): ActiveToast {
       this.statusEl.setAttribute('role', type === 'error' ? 'alert' : 'status');
       const inModal = !!this.card.closest('dialog[open]');
       this.statusEl.setAttribute('aria-live', type === 'error' || inModal ? 'assertive' : 'polite');
-      // Populate on the next animation frame so screen readers reliably detect live-region updates.
-      this.statusEl.textContent = '';
-      const msg = next.message;
-      requestAnimationFrame(() => {
-        if (this.id === next.id && !this.closing) this.statusEl.textContent = msg;
-      });
+      // Populate immediately so visual/screenshot checks and quick interactions always see text;
+      // deferring an extra empty frame hid text during fast modal transitions.
+      this.statusEl.textContent = next.message;
 
       if (this.actionBtn) {
         this.actionBtn.remove();
@@ -277,7 +287,7 @@ function createActiveToast(item: NoticeItem): ActiveToast {
       this.bar.hidden = life.persistent;
       this.bar.style.transform = 'scaleX(1)';
       this.card.dataset.state = 'entering';
-      position();
+      position(true);
       this.resume();
     },
   };
@@ -353,7 +363,17 @@ function drain(): void {
   const region = host();
   if (!region) return;
   const cap = maxVisible();
-  while (visible.size < cap && pending.length) {
+  while (pending.length) {
+    // Evict the oldest visible toast when at capacity so fresh operation feedback is never
+    // stuck behind a lingering warning or persistent error (especially on mobile where cap = 1).
+    while (visible.size >= cap) {
+      const oldest = visible.values().next().value;
+      if (!oldest) break;
+      visible.delete(oldest.id);
+      window.clearTimeout(oldest.timer);
+      oldest.animation?.cancel();
+      oldest.card.remove();
+    }
     const item = pending.shift()!;
     const active = createActiveToast(item);
     visible.set(item.id, active);
@@ -402,7 +422,7 @@ function init(): void {
 export function mountFeedback(): void {
   if (mounted) return;
   mounted = true;
-  resizeObs = new ResizeObserver(position);
+  resizeObs = new ResizeObserver(() => position());
 
   const observer = new MutationObserver((records) => {
     for (const record of records) {
@@ -433,16 +453,17 @@ export function mountFeedback(): void {
     }
   });
 
-  window.visualViewport?.addEventListener('resize', position);
-  window.visualViewport?.addEventListener('scroll', position);
+  window.visualViewport?.addEventListener('resize', () => position());
+  window.visualViewport?.addEventListener('scroll', () => position());
   window.addEventListener('resize', () => {
     position();
     drain();
   });
-  window.addEventListener('irzano:sticky-change', position);
-  window.addEventListener('irzano:dialog-change', () => {
+  window.addEventListener('irzano:sticky-change', () => position());
+  window.addEventListener('irzano:dialog-change', (event) => {
+    const detail = (event as CustomEvent<{ open?: boolean }>).detail;
     watchTargets();
-    position();
+    position(Boolean(detail?.open));
   });
 
   document.addEventListener('astro:before-swap', () => {
