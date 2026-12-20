@@ -6,7 +6,6 @@ import { hashSessionToken, CUSTOMER_COOKIE, allowCustomerAttempts } from './cust
 import { notifyChange, clearChallenge, sendOtp, verifyOtp } from './customer-otp';
 import { photoKeys } from './reviews';
 import { getStorage } from './storage';
-import { avatarStorage } from './avatar-storage';
 import type { Lang } from './types';
 
 /**
@@ -303,16 +302,14 @@ export async function cancelEmailChange(id: string, cookies: AstroCookies) {
 
 export async function deleteAccount(id: string) {
   const tx = await client.transaction('write');
-  let avatar = '',
-    photos: string[] = [];
+  let photos: string[] = [];
   try {
-    const [r] = (await tx.execute({ sql: 'SELECT email,avatar_key FROM customers WHERE id=?', args: [id] })).rows;
+    const [r] = (await tx.execute({ sql: 'SELECT email FROM customers WHERE id=?', args: [id] })).rows;
     if (!r) return;
-    avatar = String(r.avatar_key || '');
     photos = (
       await tx.execute({ sql: 'SELECT photos_json,photo_key FROM reviews WHERE customer_id=?', args: [id] })
     ).rows.flatMap(photoKeys);
-    for (const table of ['reviews', 'favorites', 'customer_sessions', 'customer_addresses', 'customer_identities']) {
+    for (const table of ['customer_avatars', 'reviews', 'favorites', 'customer_sessions', 'customer_addresses', 'customer_identities']) {
       await tx.execute({ sql: 'DELETE FROM ' + table + ' WHERE customer_id=?', args: [id] });
     }
     await tx.execute({
@@ -334,9 +331,6 @@ export async function deleteAccount(id: string) {
   } finally {
     tx.close();
   }
-  const cleaned = await Promise.allSettled([
-    ...photos.map(async (key) => getStorage().del(key)),
-    ...(avatar ? [avatarStorage.del(avatar)] : []),
-  ]);
+  const cleaned = await Promise.allSettled(photos.map(async (key) => getStorage().del(key)));
   if (cleaned.some((r) => r.status === 'rejected')) console.warn('Customer media cleanup incomplete');
 }

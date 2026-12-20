@@ -224,11 +224,11 @@ const ukDryRule = bp.parcelRules.find((r) => r.type === 'uk_dry');
     </div>
 
     <div class="bl-lead">
-      <strong>Sadə dillə:</strong> Vebsayt tamamilə müstəqil işləyir — <strong>Obsidian</strong> yalnız şəxsi qeyd dəftəridir. Bütün məhsullar, qiymətlər, stok, müştəri hesabları və sifarişlər birbaşa <strong>Turso / libSQL</strong> bazasında və <strong>Vercel Blob</strong> media anbarında idarə olunur.
+      <strong>Sadə dillə:</strong> Vebsayt tamamilə müstəqil işləyir — <strong>Obsidian</strong> yalnız şəxsi qeyd dəftəridir. Bütün məhsullar, qiymətlər, stok, müştəri hesabları, sifarişlər, yüklənmiş media və şəxsi avatarlar 100% birbaşa <strong>Turso / libSQL</strong> bazasında idarə olunur.
     </div>
 
     <div class="bl-canvas-wrap">
-      <svg viewBox="0 0 1120 340" class="bl-svg" role="img" aria-label="Müstəqil Turso DB və Vercel Blob vebsayt memarlığı">
+      <svg viewBox="0 0 1120 340" class="bl-svg" role="img" aria-label="100% Turso DB vebsayt memarlığı">
         <defs>
           <marker id="m2Em" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#165335" /></marker>
           <marker id="m2Go" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#9a804f" /></marker>
@@ -276,8 +276,8 @@ const ukDryRule = bp.parcelRules.find((r) => r.type === 'uk_dry');
         <line x1="732" y1="230" x2="824" y2="230" stroke="#9a804f" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#m2Go)" />
         <rect x="830" y="186" width="266" height="100" fill="var(--l-surface)" stroke="#9a804f" stroke-width="1.8" />
         <text x="963" y="216" text-anchor="middle" fill="var(--l-ink)" font-size="14" font-weight="600">{bp.architecture.mediaStore}</text>
-        <text x="963" y="242" text-anchor="middle" fill="var(--l-muted)" font-size="12.5">WebP məhsul fotoları (public)</text>
-        <text x="963" y="264" text-anchor="middle" fill="var(--l-muted)" font-size="12.5">Şəxsi avatarlar (private signed read)</text>
+        <text x="963" y="242" text-anchor="middle" fill="var(--l-muted)" font-size="12.5">media_blobs · WebP məhsul &amp; rəy fotoları</text>
+        <text x="963" y="264" text-anchor="middle" fill="var(--l-muted)" font-size="12.5">customer_avatars · yalnız session ilə</text>
       </svg>
     </div>
 
@@ -288,7 +288,7 @@ const ukDryRule = bp.parcelRules.find((r) => r.type === 'uk_dry');
       </div>
       <div class="bl-key-card bl-key-card--gold">
         <div class="bl-key-card__label">Təhlükəsiz Media</div>
-        <div class="bl-key-card__text">Məhsul şəkilləri Sharp ilə WebP-yə çevrilir, müştəri avatarları isə şəxsi Blob yaddaşında qorunur.</div>
+        <div class="bl-key-card__text">Məhsul və rəy şəkilləri (media_blobs) və şəxsi avatarlar (customer_avatars) birbaşa Turso bazasında qorunur; Vercel Storage tələb olunmur.</div>
       </div>
       <div class="bl-key-card">
         <div class="bl-key-card__label">Etibarlı Keş</div>

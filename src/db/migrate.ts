@@ -51,7 +51,7 @@ export async function migrate(client: Client): Promise<void> {
 
 /** The tables migrate() creates; used by tests to guard against schema drift. */
 export const TABLES = [
-  'customers', 'customer_addresses', 'customer_otps', 'review_votes', 'customer_identities', 'customer_sessions', 'customer_limits', 'favorites', 'reviews',
+  'customers', 'customer_avatars', 'media_blobs', 'customer_addresses', 'customer_otps', 'review_votes', 'customer_identities', 'customer_sessions', 'customer_limits', 'favorites', 'reviews',
   'product_questions', 'product_alerts', 'order_notifications',
   'users', 'sessions', 'login_rate_limits', 'products', 'product_media',
   'orders', 'order_items', 'order_shipments', 'order_events', 'price_inquiries',

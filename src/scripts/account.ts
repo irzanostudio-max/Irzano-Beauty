@@ -46,8 +46,7 @@ function avatarErrorMessage(err: unknown): string {
   if (status === 401 || code === 'unauthorized') return a.avatarAuthRequired;
   if (status === 413 || code === 'size') return a.avatarTooLarge;
   if (status === 415 || code === 'type') return a.avatarBadType;
-  if (code === 'storage_private_required') return a.avatarStoragePrivate;
-  if (code === 'storage_unconfigured') return a.avatarStorageConfig;
+  if (status === 503 || code === 'unavailable') return a.avatarStorageUnavailable;
   return a.avatarFailed;
 }
 function paintAvatar(url: string) {

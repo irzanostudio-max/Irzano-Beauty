@@ -41,14 +41,8 @@ function browser() {
   return { post, cookies, customer: (action: string, data: Record<string, string> = {}) => post(action, data, auth) };
 }
 test('account lifecycle uses a scoped challenge, rotates sessions and revokes after recovery', async () => {
-  for (const key of [
-    'RESEND_API_KEY',
-    'AUTH_EMAIL_WEBHOOK_URL',
-    'BLOB_READ_WRITE_TOKEN',
-    'AVATAR_BLOB_READ_WRITE_TOKEN',
-  ])
-    vi.stubEnv(key, '');
-  vi.stubEnv('STORAGE_DRIVER', 'local');
+  for (const key of ['RESEND_API_KEY', 'AUTH_EMAIL_WEBHOOK_URL']) vi.stubEnv(key, '');
+  vi.stubEnv('STORAGE_DRIVER', 'turso');
   vi.stubEnv('TURSO_DATABASE_URL', 'file:local.db');
   vi.stubEnv('AUTH_DEV_OTP_PREVIEW', '1');
   const { post, cookies, customer } = browser();

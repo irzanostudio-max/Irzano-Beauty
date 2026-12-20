@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { isAvatarType, normalizeAvatarMime } from './avatar-image';
 import { avatarUrl } from './avatar';
 
-describe('/account/profil upgrades', () => {
+describe('/account/profil upgrades & 100% Turso storage invariant', () => {
   test('vercel.json allows same-origin camera permission for live viewfinder', () => {
     const cfg = JSON.parse(readFileSync(resolve(process.cwd(), 'vercel.json'), 'utf8'));
     const allHeaders = cfg.headers.find((h: { source: string }) => h.source === '/(.*)')?.headers ?? [];
@@ -41,7 +41,20 @@ describe('/account/profil upgrades', () => {
     expect(profileSrc).toContain('data-crop-stage');
     expect(accountJs).toContain('navigator.mediaDevices.getUserMedia');
     expect(accountJs).toContain('track.stop()');
-    expect(accountJs).toContain('storage_private_required');
-    expect(accountJs).toContain('storage_unconfigured');
+    expect(accountJs).toContain('avatarStorageUnavailable');
+  });
+
+  test('zero runtime dependency on Vercel Blob in avatar-storage, storage, and avatar API', () => {
+    for (const rel of [
+      'src/lib/avatar-storage.ts',
+      'src/lib/storage.ts',
+      'src/pages/api/account/avatar.ts',
+      'src/pages/media/u/[...key].ts',
+    ]) {
+      const content = readFileSync(resolve(process.cwd(), rel), 'utf8');
+      expect(content, rel).not.toContain('@vercel/blob');
+      expect(content, rel).not.toContain('BLOB_READ_WRITE_TOKEN');
+      expect(content, rel).not.toContain('AVATAR_BLOB_READ_WRITE_TOKEN');
+    }
   });
 });

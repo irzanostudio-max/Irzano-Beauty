@@ -3,7 +3,7 @@ import { composeDisplayName, maskedPhone } from '../../lib/customer-input';
 import type { APIRoute } from 'astro';
 import { customer, CUSTOMER_COOKIE, logout } from '../../lib/customer';
 import { addressErrors, addressSchema, localeSchema, normalizePhone, profileSchema } from '../../lib/customer-input';
-import { clearAvatar, setLocalePref, setNotifyPrefs, updateProfile } from '../../lib/customer-profile';
+import { setLocalePref, setNotifyPrefs, updateProfile } from '../../lib/customer-profile';
 import { createAddress, deleteAddress, setDefaultAddress, updateAddress } from '../../lib/customer-address';
 import {
   cancelEmailChange,
@@ -93,8 +93,7 @@ export const POST: APIRoute = async (ctx) => {
       }
 
       case 'avatar-remove': {
-        const removed = await clearAvatar(user.id);
-        if (removed) await avatarStorage.del(removed).catch(() => {});
+        await avatarStorage.delForCustomer(user.id);
         return ok('profil', 'avatar');
       }
 

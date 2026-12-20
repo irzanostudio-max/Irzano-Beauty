@@ -1,7 +1,6 @@
 import type { APIRoute } from 'astro';
 import { randomUUID } from 'node:crypto';
 import { customer } from '../../../lib/customer';
-import { clearAvatar, setAvatarKey } from '../../../lib/customer-profile';
 import { AVATAR_MAX_BYTES, isAvatarType, normalizeAvatarMime, processAvatar } from '../../../lib/avatar-image';
 import { avatarStorage } from '../../../lib/avatar-storage';
 
@@ -9,7 +8,7 @@ export const prerender = false;
 const headers = { 'Cache-Control': 'private, no-store', 'content-type': 'application/json; charset=utf-8' };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
 
-/** Uploads a new avatar. Old file is removed only AFTER the new key is persisted. */
+/** Uploads a new avatar directly into Turso (`customer_avatars`) atomically with `customers.avatar_key`. */
 export const POST: APIRoute = async ({ request, cookies }) => {
   const user = await customer(cookies);
   if (!user) return json({ success: false, error: 'unauthorized' }, 401);
@@ -40,22 +39,11 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
   const key = 'avatars/' + randomUUID() + '.webp';
   try {
-    await avatarStorage.put(key, webp);
-    const previous = await setAvatarKey(user.id, key);
-    if (previous) await avatarStorage.del(previous).catch(() => console.warn('Avatar cleanup failed'));
+    await avatarStorage.saveForCustomer(user.id, key, webp);
     const v = key.replace(/^avatars\/|\.webp$/g, '').slice(0, 8);
     return json({ success: true, url: `/api/account/avatar?v=${v}` });
   } catch (err) {
-    await avatarStorage.del(key).catch(() => {});
-    const code = err instanceof Error ? err.message : '';
-    if (code === 'storage_private_required') {
-      console.error('[avatar] Vercel Blob store must be configured as PRIVATE (AVATAR_BLOB_READ_WRITE_TOKEN).');
-      return json({ success: false, error: 'storage_private_required' }, 503);
-    }
-    if (code === 'storage_unconfigured') {
-      console.error('[avatar] Missing AVATAR_BLOB_READ_WRITE_TOKEN / BLOB_READ_WRITE_TOKEN.');
-      return json({ success: false, error: 'storage_unconfigured' }, 503);
-    }
+    console.error('[avatar] Turso save failed:', err instanceof Error ? err.message : 'unknown');
     return json({ success: false, error: 'unavailable' }, 503);
   }
 };
@@ -64,10 +52,10 @@ export const GET: APIRoute = async ({ cookies }) => {
   const user = await customer(cookies);
   if (!user) return json({ success: false }, 401);
   try {
-    const data = await avatarStorage.read(user.avatarKey);
-    return data
-      ? new Response(data, {
-          headers: { ...headers, 'content-type': 'image/webp', 'X-Content-Type-Options': 'nosniff' },
+    const hit = await avatarStorage.readForCustomer(user.id, user.avatarKey);
+    return hit
+      ? new Response(new Uint8Array(hit.bytes), {
+          headers: { ...headers, 'content-type': hit.contentType, 'X-Content-Type-Options': 'nosniff' },
         })
       : json({ success: false }, 404);
   } catch {
@@ -75,11 +63,10 @@ export const GET: APIRoute = async ({ cookies }) => {
   }
 };
 
-/** Removes the avatar (returns to initials fallback). */
+/** Removes the avatar atomically from Turso (returns to initials fallback). */
 export const DELETE: APIRoute = async ({ cookies }) => {
   const user = await customer(cookies);
   if (!user) return json({ success: false, error: 'unauthorized' }, 401);
-  const removed = await clearAvatar(user.id);
-  if (removed) await avatarStorage.del(removed).catch(() => {});
+  await avatarStorage.delForCustomer(user.id);
   return json({ success: true });
 };

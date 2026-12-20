@@ -4,7 +4,7 @@
   "author": "Irzano Beauty Studio",
   "private": true,
   "type": "module",
-  "description": "Irzano Beauty Studio: Hybrid Astro SSR storefront & cross-border EU/UK-to-Baku ordering platform backed by Turso (Drizzle) and Vercel Blob.",
+  "description": "Irzano Beauty Studio: Hybrid Astro SSR storefront & cross-border EU/UK-to-Baku ordering platform backed 100% by Turso (libSQL / Drizzle).",
   "scripts": {
     "db:seed": "node scripts/seed-db.mjs",
     "db:sync-content": "node scripts/seed-db.mjs --sync-content",

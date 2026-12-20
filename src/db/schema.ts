@@ -1,4 +1,4 @@
-import { index, uniqueIndex, foreignKey, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { blob, index, uniqueIndex, foreignKey, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 /** Two real people run the shop: the Baku owner and the Denmark sourcing partner. */
 export const users = sqliteTable('users', {
@@ -106,6 +106,24 @@ export const customers = sqliteTable('customers', {
   notifyMarketing: integer('notify_marketing').notNull().default(0),
   pendingEmailExpiresAt: integer('pending_email_expires_at').notNull().default(0),
   pendingEmail: text('pending_email').notNull().default(''),
+});
+
+export const customerAvatars = sqliteTable('customer_avatars', {
+  customerId: text('customer_id').primaryKey().references(() => customers.id, { onDelete: 'cascade' }),
+  key: text('key').notNull(),
+  contentType: text('content_type').notNull().default('image/webp'),
+  bytes: blob('bytes', { mode: 'buffer' }).notNull(),
+  size: integer('size').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const mediaBlobs = sqliteTable('media_blobs', {
+  key: text('key').primaryKey(),
+  contentType: text('content_type').notNull().default('image/webp'),
+  bytes: blob('bytes', { mode: 'buffer' }).notNull(),
+  size: integer('size').notNull(),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
 });
 
 export const customerAddresses = sqliteTable('customer_addresses', {

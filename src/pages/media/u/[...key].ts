@@ -1,26 +1,33 @@
+import { createHash } from 'node:crypto';
 import type { APIRoute } from 'astro';
-import { getStorage } from '../../../lib/storage';
+import { getStorage, isSafeMediaKey } from '../../../lib/storage';
 
 export const prerender = false;
 
-/** Serves admin-uploaded media under `/media/u/...` seamlessly from LocalStorageProvider or Vercel Blob. */
-export const GET: APIRoute = async ({ params }) => {
+/** Serves uploaded media under `/media/u/...` directly from Turso (`media_blobs`) with ETag caching. */
+export const GET: APIRoute = async ({ params, request }) => {
   const raw = params.key ?? '';
-  if (!raw || raw.includes('..')) {
+  const key = `u/${raw.replace(/^\/+/, '')}`;
+  if (!raw || !isSafeMediaKey(key)) {
     return new Response('Not found', { status: 404 });
   }
-  const key = `u/${raw.replace(/^\/+/, '')}`;
   try {
     const storage = getStorage();
     if (storage.getBytes) {
       const hit = await storage.getBytes(key);
       if (!hit) return new Response('Not found', { status: 404 });
+      const etag = `"${createHash('sha1').update(hit.data).digest('hex').slice(0, 20)}"`;
+      const baseHeaders = {
+        etag,
+        'cache-control': 'public, max-age=86400, stale-while-revalidate=2592000',
+        'X-Content-Type-Options': 'nosniff',
+      };
+      if (request.headers.get('if-none-match') === etag) {
+        return new Response(null, { status: 304, headers: baseHeaders });
+      }
       return new Response(new Uint8Array(hit.data), {
         status: 200,
-        headers: {
-          'content-type': hit.contentType,
-          'cache-control': 'public, max-age=86400, stale-while-revalidate=2592000',
-        },
+        headers: { ...baseHeaders, 'content-type': hit.contentType },
       });
     }
     if (storage.resolveUrl) {

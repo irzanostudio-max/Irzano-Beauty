@@ -444,7 +444,7 @@ export function buildBusinessBlueprint(catalog: LiveCatalog, settings: SiteSetti
       dbModeLabel: catalog.fromDb ? 'Turso DB Canlı Qoşulu' : 'Turso DB Gözləmə Rejimi',
       catalogLabel: 'Müstəqil Turso DB Memarlığı',
       databaseLabel: 'Turso / libSQL (Yeganə Həqiqət Mənbəyi)',
-      mediaStore: 'Vercel Blob (Məhsul & Şəxsi Avatar)',
+      mediaStore: 'Turso BLOB (media_blobs & customer_avatars)',
       accessLabel: 'RBAC (Cavid / Samira / Müştəri)',
     },
     settings: {

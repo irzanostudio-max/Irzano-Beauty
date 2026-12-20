@@ -1,9 +1,10 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { client, ensureReady } from '../db';
 
 /**
- * Where uploaded media bytes are persisted. Keys are media-relative paths like `u/<product>/<id>-640.webp`;
- * the served URL is always `/media/<key>` (see src/lib/media.ts `mediaUrl`), whatever the backend.
+ * Where uploaded media bytes are persisted. Keys are media-relative paths like `u/<product>/<id>-640.webp`
+ * or `u/reviews/<uuid>-640.webp`; the served URL is always `/media/<key>` (see src/lib/media.ts `mediaUrl`).
  */
 export interface StorageProvider {
   put(key: string, data: Buffer, contentType: string): Promise<void>;
@@ -23,9 +24,71 @@ export function derivativeKey(base: string, width: number): string {
   return `${base}-${width}.webp`;
 }
 
+/** Validates uploaded media keys to prevent path traversal or unexpected extensions. */
+export function isSafeMediaKey(key: string): boolean {
+  if (!key || key.length > 260) return false;
+  if (key.startsWith('/') || key.includes('..') || key.includes('\\')) return false;
+  return /^u\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\.(?:webp|png|jpe?g)$/.test(key);
+}
+
+function toBuffer(value: unknown): Buffer | null {
+  if (!value) return null;
+  if (Buffer.isBuffer(value)) return value;
+  if (value instanceof Uint8Array) return Buffer.from(value.buffer, value.byteOffset, value.byteLength);
+  if (value instanceof ArrayBuffer) return Buffer.from(value);
+  if (ArrayBuffer.isView(value)) return Buffer.from(value.buffer, value.byteOffset, value.byteLength);
+  return null;
+}
+
 /**
- * Dev / single-server backend: writes under `public/media`, which Astro serves at `/media/*`.
- * Works out of the box with no cloud credentials.
+ * Primary backend: stores all uploaded product and review media bytes directly in Turso / libSQL
+ * (`media_blobs` table). Zero external object storage, works identically locally and on Vercel.
+ */
+export class TursoStorageProvider implements StorageProvider {
+  async put(key: string, data: Buffer, contentType: string): Promise<void> {
+    if (!isSafeMediaKey(key)) throw new Error('storage key is invalid');
+    await ensureReady();
+    const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    const now = Date.now();
+    await client.execute({
+      sql: `INSERT INTO media_blobs (key, content_type, bytes, size, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(key) DO UPDATE SET
+              content_type = excluded.content_type,
+              bytes = excluded.bytes,
+              size = excluded.size,
+              updated_at = excluded.updated_at`,
+      args: [key, contentType || 'image/webp', bytes, bytes.byteLength, now, now],
+    });
+  }
+
+  async del(key: string): Promise<void> {
+    if (!isSafeMediaKey(key)) return;
+    await ensureReady();
+    await client.execute({ sql: 'DELETE FROM media_blobs WHERE key=?', args: [key] });
+  }
+
+  async getBytes(key: string): Promise<{ data: Buffer; contentType: string } | null> {
+    if (!isSafeMediaKey(key)) return null;
+    await ensureReady();
+    const [row] = (
+      await client.execute({
+        sql: 'SELECT content_type, bytes FROM media_blobs WHERE key=?',
+        args: [key],
+      })
+    ).rows;
+    if (!row) return null;
+    const data = toBuffer(row.bytes);
+    if (!data || data.byteLength === 0) return null;
+    return {
+      data,
+      contentType: String(row.content_type || (key.endsWith('.webp') ? 'image/webp' : 'application/octet-stream')),
+    };
+  }
+}
+
+/**
+ * Explicit local-disk backend (only selected when `STORAGE_DRIVER=local` outside Vercel, or directly in tests).
  */
 export class LocalStorageProvider implements StorageProvider {
   constructor(private readonly root: string = path.resolve(process.cwd(), 'public', 'media')) {}
@@ -57,80 +120,31 @@ export class LocalStorageProvider implements StorageProvider {
   }
 }
 
-/**
- * Vercel Blob backend: stores uploaded derivatives at `u/<product>/<id>-<w>.webp` using
- * `BLOB_READ_WRITE_TOKEN` so admin uploads persist across serverless invocations.
- */
-export class VercelBlobStorageProvider implements StorageProvider {
-  private readonly urlCache = new Map<string, string>();
-
-  constructor(private readonly token: string = process.env.BLOB_READ_WRITE_TOKEN?.trim() || '') {
-    if (!this.token) {
-      throw new Error('BLOB_READ_WRITE_TOKEN is required when using Vercel Blob storage.');
-    }
-  }
-
-  async put(key: string, data: Buffer, contentType: string): Promise<void> {
-    const { put } = await import('@vercel/blob');
-    const blob = await put(key, data, {
-      access: 'public',
-      addRandomSuffix: false,
-      allowOverwrite: true,
-      contentType,
-      token: this.token,
-    });
-    this.urlCache.set(key, blob.url);
-  }
-
-  async del(key: string): Promise<void> {
-    const { del, list } = await import('@vercel/blob');
-    const { blobs } = await list({ prefix: key, limit: 5, token: this.token });
-    const exact = blobs.filter((b) => b.pathname === key).map((b) => b.url);
-    if (exact.length > 0) await del(exact, { token: this.token });
-    this.urlCache.delete(key);
-  }
-
-  async resolveUrl(key: string): Promise<string | null> {
-    const hit = this.urlCache.get(key);
-    if (hit) return hit;
-    const { list } = await import('@vercel/blob');
-    const { blobs } = await list({ prefix: key, limit: 5, token: this.token });
-    const match = blobs.find((b) => b.pathname === key);
-    if (!match) return null;
-    this.urlCache.set(key, match.url);
-    return match.url;
-  }
-}
-
 let cached: StorageProvider | null = null;
 
 /**
- * Picks the backend from STORAGE_DRIVER (default "local"). On Vercel, automatically uses
- * VercelBlobStorageProvider when `BLOB_READ_WRITE_TOKEN` is set; otherwise refuses local disk.
+ * Picks the backend from STORAGE_DRIVER (default "turso").
+ * All uploaded media lives in Turso / libSQL by default on both local dev and Vercel Production.
  */
 export function getStorage(): StorageProvider {
   if (cached) return cached;
-  const driver = (process.env.STORAGE_DRIVER ?? 'local').toLowerCase();
-  if (driver === 'blob' || driver === 'vercel-blob') {
-    cached = new VercelBlobStorageProvider();
+  const driver = (process.env.STORAGE_DRIVER ?? 'turso').toLowerCase().trim() || 'turso';
+  if (driver === 'turso' || driver === 'db' || driver === 'libsql') {
+    cached = new TursoStorageProvider();
     return cached;
   }
   if (driver === 'local') {
     if (process.env.VERCEL) {
-      if (process.env.BLOB_READ_WRITE_TOKEN?.trim()) {
-        cached = new VercelBlobStorageProvider();
-        return cached;
-      }
       throw new Error(
         'Local media storage is unavailable on Vercel (read-only filesystem). ' +
-          'Add Vercel Blob (BLOB_READ_WRITE_TOKEN) in Vercel Storage before uploading.',
+          'Leave STORAGE_DRIVER unset (defaults to Turso database storage).',
       );
     }
     cached = new LocalStorageProvider();
     return cached;
   }
   throw new Error(
-    `STORAGE_DRIVER="${driver}" is not wired yet. Use "local" for dev, or "blob" with BLOB_READ_WRITE_TOKEN on Vercel.`,
+    `STORAGE_DRIVER="${driver}" is not supported. Use "turso" (default) for database storage or "local" for local disk.`,
   );
 }
 

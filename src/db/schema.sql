@@ -67,6 +67,22 @@ CREATE TABLE IF NOT EXISTS customers (
   notify_order INTEGER NOT NULL DEFAULT 1, notify_marketing INTEGER NOT NULL DEFAULT 0,
   pending_email TEXT NOT NULL DEFAULT '', pending_email_expires_at INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS customer_avatars (
+  customer_id TEXT PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE,
+  key TEXT NOT NULL,
+  content_type TEXT NOT NULL DEFAULT 'image/webp',
+  bytes BLOB NOT NULL,
+  size INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS media_blobs (
+  key TEXT PRIMARY KEY,
+  content_type TEXT NOT NULL DEFAULT 'image/webp',
+  bytes BLOB NOT NULL,
+  size INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS customer_addresses (
   id TEXT PRIMARY KEY,
   customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,

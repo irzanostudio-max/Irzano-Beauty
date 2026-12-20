@@ -79,7 +79,7 @@ describe('buildBusinessBlueprint', () => {
     expect(bp.stats.bakuStockCount).toBe(1);
     expect(bp.stats.euPreorderCount).toBe(5);
     expect(bp.stats.fromDb).toBe(true);
-    expect(bp.architecture.mediaStore).toContain('Vercel Blob');
+    expect(bp.architecture.mediaStore).toContain('Turso BLOB');
     expect(bp.architecture.accessLabel).toContain('RBAC');
     expect(bp.settings.customsFreeLimitUsd).toBe(500);
     expect(bp.settings.customsLimitAzn).toBe(875);
