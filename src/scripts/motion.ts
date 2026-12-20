@@ -4,7 +4,7 @@
 // - Smooth scroll-linked parallax depth ([data-parallax])
 // - Subtle champagne cursor spotlight ([data-spotlight]) on hover-capable devices
 // - Gentle magnetic pull ([data-magnetic]) on primary CTAs
-// - Smooth numeric count-up ([data-count]) for ledger metrics
+// - Smooth numeric count-up ([data-count-up]) for leaf ledger metrics (never touches elements with child DOM)
 // - Smart auto-hiding sticky header + luxury SSR route progress hairline
 // Strictly GPU-composited (transform, opacity, clip-path). Fully respects prefers-reduced-motion.
 
@@ -186,7 +186,9 @@ function magnetic(): void {
 /* ------------------------------------------------------------------ counters */
 
 function counters(): void {
-  const els = [...document.querySelectorAll<HTMLElement>('[data-count]')];
+  const els = [...document.querySelectorAll<HTMLElement>('[data-count-up]')].filter(
+    (el) => el.children.length === 0,
+  );
   if (!els.length || reduced || !('IntersectionObserver' in window)) return;
   const io = new IntersectionObserver(
     (entries) => {
