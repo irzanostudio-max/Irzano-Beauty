@@ -75,7 +75,7 @@ describe('buildLiveCatalog', () => {
 
 describe('buildCargoManifestCsv', () => {
   it('skips Baku stock parcels and neutralizes CSV formula prefixes', () => {
-    const order: OrderRow = {
+    const order: OrderRow = { claimable: 1,
       customerId: null,
       id: 'ord_1',
       code: 'IRZ-123456',

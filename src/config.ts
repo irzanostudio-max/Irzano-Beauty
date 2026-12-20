@@ -14,7 +14,14 @@ const DEFAULT_SITE_URL = 'https://irzano-beauty.vercel.app';
 
 /** Reads a build-time variable from .env (import.meta.env) or from the shell (process.env). */
 function buildEnv(name: string): string {
-  const fromVite = (import.meta.env as Record<string, string | undefined>)[name];
+  const publicValues: Record<string, string | undefined> = {
+    PUBLIC_WHATSAPP_NUMBER: import.meta.env.PUBLIC_WHATSAPP_NUMBER,
+    PUBLIC_CONSULT_WHATSAPP: import.meta.env.PUBLIC_CONSULT_WHATSAPP,
+    PUBLIC_SITE_URL: import.meta.env.PUBLIC_SITE_URL,
+    SITE_URL: import.meta.env.SITE_URL,
+    VERCEL_PROJECT_PRODUCTION_URL: import.meta.env.VERCEL_PROJECT_PRODUCTION_URL,
+  };
+  const fromVite = publicValues[name];
   const fromShell = typeof process !== 'undefined' ? process.env[name] : undefined;
   return (fromVite ?? fromShell ?? '').trim();
 }
@@ -39,20 +46,20 @@ export const SITE = {
   /** Absolute origin, no trailing slash. */
   url: siteUrl,
   /** The only real logo asset in the project. */
-  logo: '/favicon.svg',
+  logo: '/brand/app.png',
   instagram: (import.meta.env.PUBLIC_INSTAGRAM_HANDLE ?? 'irzano_beauty').replace(/^@/, ''),
 } as const;
 
 /**
  * Hand-picked listings for the home page, by Instagram post code.
- * Every one is a real vault listing; prices come from the vault, never from here.
+ * Every one is a real studio listing; prices come from the studio, never from here.
  */
 export const FEATURED = {
   /** Frames that pass between the two halves of the hero sentence. */
   heroReel: ['DfQPN-3jZCm', 'DemBpczjdW3', 'DeVHIS-jZHp', 'DdLglk_jUgg'],
   /**
    * "New in": the newest catalogue additions whose cover is a clean product photograph
-   * (newest first; infographic covers left out). Each is a real vault listing.
+   * (newest first; infographic covers left out). Each is a real studio listing.
    */
   newIn: ['DgK1kIPjV5i', 'Df_ti7dDQVP', 'Df9Iwz8Fqyx', 'Df2tqbajZXT', 'DfxS9I-DY_u', 'Dft82p9NVxN', 'DfsVI3tjVL7', 'DfmWhk_DWXx'],
   /** Chapters of the showcase, each on the darkest tone of its own photograph; a listing with a clip plays it. */

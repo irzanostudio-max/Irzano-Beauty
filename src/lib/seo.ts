@@ -1,4 +1,4 @@
-/** Structured data for search engines. Only verified vault facts go in; nothing is inferred. */
+/** Structured data for search engines. Only verified studio facts go in; nothing is inferred. */
 
 import { imageSrc } from './media';
 import type { Media } from './types';
@@ -22,7 +22,7 @@ export interface JsonLdProductInput {
   readonly cargoClass?: string;
 }
 
-/** A product plus every real picture it has, for the richest Product entity the vault supports. */
+/** A product plus every real picture it has, for the richest Product entity the studio supports. */
 export interface ProductLdInput extends Omit<JsonLdProductInput, 'image'> {
   /** Every real image path for this product, cover first. Never padded with stand-ins. */
   readonly images: readonly string[];
@@ -134,7 +134,7 @@ function offers(p: Omit<JsonLdProductInput, 'image'>, base: string): JsonLd | un
 }
 
 /**
- * The Product entity for one listing, carrying every real photograph the vault holds for it.
+ * The Product entity for one listing, carrying every real photograph the studio holds for it.
  * `siteUrl` may be '' — then paths stay relative rather than pointing at a guessed domain.
  */
 export function buildProductLd(p: ProductLdInput, siteUrl: string): JsonLd {

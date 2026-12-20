@@ -113,7 +113,7 @@ describe('buildProductLd', () => {
     expect(buildProductLd({ ...product, images: [] }, SITE_URL)).not.toHaveProperty('image');
   });
 
-  test('says InStock when the vault flags Baku stock', () => {
+  test('says InStock when the studio flags Baku stock', () => {
     expect(buildProductLd({ ...product, inStockBaku: true }, SITE_URL).offers).toMatchObject({
       availability: 'https://schema.org/InStock',
     });

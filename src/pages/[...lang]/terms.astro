@@ -1,0 +1,92 @@
+---
+import Base from '../../layouts/Base.astro';
+import { localePath, t } from '../../i18n/ui';
+import { resolveLang } from '../../lib/routes';
+export const prerender = false;
+const lang = resolveLang(Astro.params.lang);
+if (!lang) return new Response('Not found', {status:404});
+const content = {
+  az: {
+    title: 'İstifadə şərtləri',
+    lead: 'Bu şərtlər Irzano Beauty Studio mağazasından və müştəri hesabından istifadə qaydalarını müəyyən edir.',
+    sections: [
+      {
+        h: '1. Hesab təhlükəsizliyi',
+        p: 'Birdəfəlik giriş kodlarınızı (OTP) və şifrənizi məxfi saxlayın. Şübhəli aktivlik gördükdə aktiv sessiyaları hesabınızın təhlükəsizlik bölməsindən dərhal dayandırın və bizimlə əlaqə saxlayın.',
+      },
+      {
+        h: '2. Sifariş və qiymətlər',
+        p: 'Bütün qiymətlər Azərbaycan manatı (AZN) ilə göstərilir. Qiyməti “Sorğu ilə” qeyd olunan məhsullar üzrə yekun məbləğ təsdiq edilməmiş sifariş yaranmır. Beynəlxalq göndərişlər üçün karqo çəki haqqı Bakıda bağlama təhvil alınarkən birbaşa daşıyıcıya ödənilir.',
+      },
+      {
+        h: '3. Gömrük və çatdırılma',
+        p: 'Sifariş zamanı düzgün əlaqə və çatdırılma məlumatlarını daxil etmək alıcının məsuliyyətidir. Aylıq gömrük limiti və bəyan qaydaları (Smart Customs) haqqında ətraflı məlumat Siyasətlər bölməsində verilir.',
+      },
+    ],
+    contact: 'Əlaqə',
+  },
+  ru: {
+    title: 'Условия использования',
+    lead: 'Настоящие условия определяют правила использования магазина и личного кабинета Irzano Beauty Studio.',
+    sections: [
+      {
+        h: '1. Безопасность аккаунта',
+        p: 'Храните одноразовые коды входа (OTP) и пароль в тайне. При подозрении на несанкционированный доступ завершите активные сеансы в разделе безопасности и свяжитесь с нами.',
+      },
+      {
+        h: '2. Заказы и цены',
+        p: 'Все цены указаны в азербайджанских манатах (AZN). Для позиций с ценой «По запросу» заказ не оформляется до подтверждения стоимости. Для международных посылок доставка по весу оплачивается напрямую карго-компании при получении в Баку.',
+      },
+      {
+        h: '3. Таможня и доставка',
+        p: 'Покупатель несёт ответственность за корректность контактов и адреса доставки. Подробные условия таможенного лимита (Smart Customs), сроков и возвратов приведены в разделе политик.',
+      },
+    ],
+    contact: 'Контакты',
+  },
+  en: {
+    title: 'Terms of service',
+    lead: 'These terms outline the rules for using the Irzano Beauty Studio storefront and customer account.',
+    sections: [
+      {
+        h: '1. Account security',
+        p: 'Keep your one-time sign-in codes (OTP) and password confidential. If you notice unfamiliar activity, revoke active sessions in your security settings and contact us promptly.',
+      },
+      {
+        h: '2. Orders and pricing',
+        p: 'Displayed prices are in Azerbaijani manat (AZN). Items marked “Price on request” are never billed until confirmed with you. For international parcels, carrier weight fees are paid directly to the cargo provider upon collection in Baku.',
+      },
+      {
+        h: '3. Customs and delivery',
+        p: 'You are responsible for providing accurate contact and delivery details when ordering. Detailed shipping windows, Smart Customs limit rules and return policies are linked below.',
+      },
+    ],
+    contact: 'Contact',
+  },
+}[lang];
+---
+<Base lang={lang} title={content.title} description={content.lead}>
+  <article class="wrap policy-article">
+    <h1>{content.title}</h1>
+    <p class="policy-article__lead">{content.lead}</p>
+    {content.sections.map((sec) => (
+      <section class="policy-article__section">
+        <h2>{sec.h}</h2>
+        <p>{sec.p}</p>
+      </section>
+    ))}
+    <div class="policy-article__links">
+      <a href={localePath(lang, '/policies')}>{t(lang).policies.title}</a>
+      <a href={localePath(lang, '/contact')}>{content.contact}</a>
+    </div>
+  </article>
+</Base>
+<style>
+  .policy-article { max-width: 72ch; padding-block: clamp(2.5rem, 6vw, 5.5rem); line-height: 1.72; }
+  .policy-article h1 { font-size: clamp(2rem, 4vw, 3.2rem); margin-bottom: 1rem; }
+  .policy-article__lead { font-size: var(--step-lead); color: var(--muted); margin-bottom: 2rem; }
+  .policy-article__section { margin-block: 1.8rem; padding-top: 1.4rem; border-top: 1px solid var(--line); }
+  .policy-article__section h2 { font-size: 1.35rem; margin-bottom: 0.65rem; }
+  .policy-article__links { margin-top: 2.5rem; padding-top: 1.2rem; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 0.75rem 1.8rem; }
+  .policy-article__links a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; }
+</style>

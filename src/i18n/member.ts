@@ -5,6 +5,7 @@ export function member(lang: Lang) {
   return {
     title: tr('Hesabım','Мой профиль','My account'),
     intro: tr('Sevdiyiniz məhsulları saxlayın, sifarişlərinizi izləyin və alış təcrübənizi paylaşın.','Сохраняйте любимые средства, следите за заказами и делитесь впечатлениями.','Save your favourites, track orders and share your experience.'),
+    authAside: tr('Sevimlilərinizi saxlayın və sifarişlərinizi izləyin.','Сохраняйте избранное и следите за заказами.','Save your favourites and track your orders.'),
     login: tr('Daxil ol','Войти','Sign in'),
     register: tr('Qeydiyyat','Регистрация','Create account'),
     logout: tr('Çıxış','Выйти','Sign out'),

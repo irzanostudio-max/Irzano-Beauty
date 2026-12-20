@@ -1,0 +1,306 @@
+/* Account-specific aliases of the shared Irzano visual system. */
+@layer base {
+  .acct {
+
+    --acc-serif: var(--font-display);
+
+    --acc-r-xs: 8px;
+    --acc-r-sm: 8px;
+    --acc-r-md: 12px;
+    --acc-r-lg: 12px;
+    --acc-r-xl: 16px;
+    --acc-r-pill: 999px;
+
+    /* Surfaces — aliased onto the brand palette. */
+    --acc-page: var(--bg);
+    --acc-card: color-mix(in srgb, var(--bg) 54%, white); /* soft pearl */
+    --acc-inset: var(--surface);
+    --acc-forest: var(--forest);
+    --acc-forest-2: var(--forest-surface);
+    --acc-olive: var(--accent);
+    --acc-olive-deep: var(--deep);
+    --acc-ivory: var(--forest-ink);
+
+    /* Lines. */
+    --acc-line: color-mix(in srgb, var(--ink) 11%, transparent);
+    --acc-line-soft: color-mix(in srgb, var(--ink) 7%, transparent);
+    --acc-line-strong: color-mix(in srgb, var(--ink) 48%, transparent);
+    --acc-gold: var(--gold);
+    --acc-gold-line: color-mix(in srgb, var(--champagne) 42%, transparent);
+
+    --acc-shadow-card: none;
+    --acc-shadow-raise: 0 2px 6px color-mix(in srgb, var(--deep) 7%, transparent),
+      0 22px 50px -22px color-mix(in srgb, var(--deep) 36%, transparent);
+    --acc-shadow-modal: 0 24px 80px color-mix(in srgb, var(--deep) 18%, transparent),
+      0 4px 16px color-mix(in srgb, var(--deep) 8%, transparent);
+
+    --acc-glass-surface: rgb(250 246 239 / 0.97);
+    --acc-glass-border: rgb(255 255 255 / 0.55);
+    --acc-glass-overlay: rgb(10 12 8 / 0.48);
+
+    /* Status hues (contrast-tested on --acc-card). */
+    --acc-ok: #2f6b3d;
+    --acc-ok-soft: color-mix(in srgb, #2f6b3d 12%, transparent);
+    --acc-warn: #725617;
+    --acc-warn-soft: color-mix(in srgb, #8a6a1f 12%, transparent);
+    --acc-danger: var(--danger);
+    --acc-danger-soft: color-mix(in srgb, var(--danger) 10%, transparent);
+
+    --acc-h1: clamp(2.5rem, 1.9rem + 2.6vw, 3.25rem);
+    --acc-h2: clamp(1.75rem, 1.4rem + 1.5vw, 2.25rem);
+    --acc-h3: clamp(1.3rem, 1.15rem + 0.6vw, 1.5rem);
+
+    color: var(--ink);
+    font-family: var(--font-text);
+  }
+
+  /* ---- Display headings (serif) ---------------------------------------- */
+  .acct :is(.acc-h1, .acc-h2, .acc-h3) {
+    font-family: var(--acc-serif);
+    font-weight: 500;
+    font-optical-sizing: auto;
+    color: var(--ink);
+    margin: 0;
+    text-wrap: balance;
+  }
+  .acct .acc-h1 { font-size: var(--acc-h1); line-height: 1.04; letter-spacing: -0.01em; }
+  .acct .acc-h2 { font-size: var(--acc-h2); line-height: 1.1; letter-spacing: -0.008em; }
+  .acct .acc-h3 { font-size: var(--acc-h3); line-height: 1.16; letter-spacing: -0.004em; }
+
+  /* Eyebrow / small-caps label kept on the body face for legibility. */
+  .acct .acc-eyebrow {
+    font: 500 0.72rem/1.4 var(--font-text);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .acct .acc-muted { color: var(--muted); }
+
+  /* ---- Cards ----------------------------------------------------------- */
+  .acct .acc-card {
+    background: var(--acc-card);
+    border: 1px solid var(--acc-line);
+    border-radius: var(--acc-r-lg);
+    box-shadow: var(--acc-shadow-card);
+  }
+
+  /* ---- Fields ---------------------------------------------------------- */
+  .acct .acc-field { display: grid; gap: 7px; }
+  .acct .acc-field > span { font: 500 0.82rem/1.3 var(--font-text); color: var(--muted); }
+  .acct :is(.acc-input, input.acc-input, select.acc-input, textarea.acc-input) {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 14px;
+    font: 400 16px/1.4 var(--font-text);
+    color: var(--ink);
+    background: var(--acc-card);
+    border: 1px solid var(--acc-line-strong);
+    border-radius: var(--acc-r-sm);
+    transition: border-color var(--dur-ui) var(--ease-out),
+      box-shadow var(--dur-ui) var(--ease-out), background var(--dur-ui) var(--ease-out);
+  }
+  .acct textarea.acc-input { padding: 12px 14px; min-height: 96px; line-height: 1.5; resize: vertical; }
+  .acct .acc-input::placeholder { color: color-mix(in srgb, var(--muted) 78%, transparent); }
+  .acct .acc-input:hover { border-color: color-mix(in srgb, var(--ink) 30%, transparent); }
+  .acct .acc-input:focus-visible {
+    outline: none;
+    border-color: var(--acc-olive);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc-olive) 16%, transparent);
+  }
+  .acct .acc-input[aria-invalid='true'] {
+    border-color: var(--acc-danger);
+    box-shadow: 0 0 0 3px var(--acc-danger-soft);
+  }
+  .acct .acc-input:disabled { background: var(--acc-inset); color: var(--muted); cursor: not-allowed; }
+  .acct .acc-error { color: var(--acc-danger); font-size: 0.82rem; margin: 0; }
+
+  /* ---- Buttons --------------------------------------------------------- */
+  .acct .acc-btn {
+    --_bg: var(--acc-olive);
+    --_fg: var(--acc-ivory);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 48px;
+    min-width: 44px;
+    padding: 0 22px;
+    font: 500 0.95rem/1 var(--font-text);
+    letter-spacing: 0.005em;
+    color: var(--_fg);
+    background: var(--_bg);
+    border: 1px solid transparent;
+    border-radius: var(--acc-r-sm);
+    cursor: pointer;
+    text-decoration: none;
+    transition: background var(--dur-ui) var(--ease-out), border-color var(--dur-ui) var(--ease-out),
+      transform var(--dur-press) var(--ease-out), box-shadow var(--dur-ui) var(--ease-out);
+  }
+  .acct .acc-btn:hover { background: var(--acc-olive-deep); }
+  .acct .acc-btn:active { transform: translateY(1px); }
+  .acct .acc-btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc-olive) 30%, transparent);
+  }
+  .acct .acc-btn[disabled], .acct .acc-btn[aria-disabled='true'] {
+    background: color-mix(in srgb, var(--acc-olive) 12%, var(--acc-inset));
+    color: var(--acc-olive);
+    cursor: not-allowed;
+    transform: none;
+  }
+  .acct .acc-btn--ghost {
+    --_bg: transparent;
+    --_fg: var(--ink);
+    border-color: var(--acc-line-strong);
+  }
+  .acct .acc-btn--ghost:hover { --_bg: var(--acc-inset); background: var(--acc-inset); border-color: var(--acc-line-strong); }
+  .acct .acc-btn--quiet {
+    --_bg: transparent;
+    --_fg: var(--ink);
+    min-height: 44px;
+    padding: 0 14px;
+  }
+  .acct .acc-btn--quiet:hover { background: var(--acc-inset); }
+  .acct .acc-btn--danger { --_bg: transparent; --_fg: var(--acc-danger); border-color: color-mix(in srgb, var(--acc-danger) 40%, transparent); }
+  .acct .acc-btn--danger:hover { --_bg: var(--acc-danger-soft); background: var(--acc-danger-soft); }
+  .acct .acc-btn--sm { min-height: 44px; padding: 0 14px; font-size: 0.86rem; }
+  .acct [hidden] { display: none !important; }
+  .acct .acc-btn--block { width: 100%; }
+
+  .acct .acc-link {
+    color: var(--acc-olive);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+    text-decoration-color: color-mix(in srgb, var(--acc-olive) 40%, transparent);
+    cursor: pointer;
+  }
+  .acct .acc-link:hover { text-decoration-color: currentColor; }
+
+  /* ---- Status chips / verification ------------------------------------- */
+  .acct .acc-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: var(--acc-r-pill);
+    font: 500 0.74rem/1.3 var(--font-text);
+    letter-spacing: 0.02em;
+    border: 1px solid transparent;
+  }
+  .acct .acc-chip svg { width: 13px; height: 13px; flex: none; }
+  .acct .acc-chip--ok { color: var(--acc-ok); background: var(--acc-ok-soft); border-color: color-mix(in srgb, var(--acc-ok) 28%, transparent); }
+  .acct .acc-chip--warn { color: var(--acc-warn); background: var(--acc-warn-soft); border-color: color-mix(in srgb, var(--acc-warn) 28%, transparent); }
+  .acct .acc-chip--neutral { color: var(--muted); background: var(--acc-inset); border-color: var(--acc-line); }
+
+  /* A fine gold rule — the only place champagne is load-bearing. */
+  .acct .acc-rule-gold { height: 1px; border: 0; background: var(--acc-gold-line); margin: 0; }
+
+  /* ---- Avatar ---------------------------------------------------------- */
+  .acct .acc-avatar {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-radius: var(--acc-r-pill);
+    background: var(--acc-forest);
+    color: var(--acc-ivory);
+    font-family: var(--acc-serif);
+    font-weight: 500;
+    line-height: 1;
+    flex: none;
+    isolation: isolate;
+    border: 1px solid color-mix(in srgb, var(--champagne) 24%, transparent);
+  }
+  .acct .acc-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  /* ---- Reduced motion -------------------------------------------------- */
+  @media (prefers-reduced-motion: reduce) {
+    .acct * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+  }
+}
+
+@font-face{font-family:AccountFallback;src:local('Georgia');size-adjust:93%;ascent-override:99%;descent-override:26%;line-gap-override:0%}
+.acct{
+ --font-display:'Cormorant Variable',AccountFallback,'Onest Variable',serif;
+ --acc-forest:#111a12;--acc-forest-2:#18241a;--acc-olive:#2c3926;--acc-page:#f7f5ef;
+ --acc-warn:#634609;--acc-gold:#735b28;--acc-gold-line:#b6a16d;
+}
+body:has(.acct){background:#f7f5ef}
+.acct [hidden]{display:none!important}
+.acct :is(.acc-btn,.acc-link,.acct-crumb a,.acct-modal__close,.acct-inline-form__select,.acct-switch,.acct-check,.acct-nav__link,.acct-disclosure__summary,.auth-shell button,.acct-order a,.acct-tiles a,.recent button,.acct-card h2 a){
+ min-height:44px;min-width:44px;display:inline-flex;align-items:center;white-space:normal;line-height:1.3;
+}
+.acct .acc-btn{text-align:center;justify-content:center;overflow-wrap:normal;word-break:normal;max-width:100%}
+.acct input::placeholder{color:#605c54;opacity:1}
+.acct .acc-eyebrow{color:#695124}
+.acct .acct-dash__head{position:relative;isolation:isolate;gap:0;margin-bottom:22px}
+.acct-dash__head::before{content:'';position:absolute;inset:-18px calc((100% - 100vw)/2) 0;z-index:-1;background:linear-gradient(90deg,#f2eee6 calc(100% - 25rem),#f7f5ef77),url('/media/editorial/account-leaves.webp') right 35% / 25rem auto no-repeat;opacity:.55}
+.acct .acct-crumb{margin:0;gap:8px}
+.acct .acct-nav__link.is-active{background:#e1e5d5;color:#18241a;border-radius:9px}
+.acct .section-title{margin-bottom:16px}
+.acct .acct-photo{align-items:center;position:relative}
+.acct-photo__actions{flex-wrap:wrap}
+.acct .acct-card h2 a{display:flex;justify-content:space-between;text-decoration:none}
+.acct-photo__avatar{position:relative}
+.acct .acct-nav__link svg{width:20px;height:20px;flex:none}
+.acct #saved .grid-products{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,204px),1fr))}
+.acct #saved .card{max-width:360px}
+.acct .acct-modal{border-radius:16px;background:transparent;padding:0;overflow:hidden}
+.acct .acct-modal__surface{display:flex;flex-direction:column;max-height:90dvh;overflow:hidden}
+.acct .acct-modal__body{flex:1 1 auto;min-height:0;overflow:auto}
+.acct .acct-modal__foot{flex:none;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.acct .acct-modal[data-dialog-state=closing] .acct-modal__surface{animation:acct-out .15s ease-in forwards}
+@keyframes acct-out{to{opacity:0;transform:translateY(6px) scale(.985)}}
+.acct [data-crop]{display:block;max-width:min(100%,260px);height:auto;border-radius:50%;margin:0 auto;touch-action:none;cursor:grab}
+.acct [data-zoom]{display:grid;gap:4px}
+.acct [type=range]{width:100%;min-height:44px;accent-color:var(--acc-olive)}
+.acct .acct-session{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.acct .acct-session span{overflow-wrap:anywhere}
+.acct .acct-nav__name,.acct .acct-dash__content,.acct .acct-row__value,.acct .acct-form{min-width:0}
+.acct .acct-card{overflow-wrap:anywhere}
+@media(min-width:861px){.acct .acct-nav .account-menu{display:none}}
+@media(max-width:860px){
+ .acct .account-menu{width:100%;margin-block:4px}
+ .acct .account-menu[aria-expanded=false]:not([hidden]) ~ ul{display:none}
+ .acct .acct-nav__list{display:grid;overflow:visible;padding:0;gap:4px;grid-template-columns:1fr}
+ .acct .acct-nav__link{width:100%;justify-content:flex-start}
+ .acct .acct-nav__logout{padding:0;border:0}
+ .acct .acct-dash__grid{grid-template-columns:minmax(0,1fr)}
+ .acct .acct-form__grid{grid-template-columns:minmax(0,1fr)}
+ .acct .acct-modal__surface{max-height:95dvh}
+ body:has(.acct-modal[open]) .toast-region{bottom:calc(92px + env(safe-area-inset-bottom))}
+}
+@media(forced-colors:active){.acct :focus-visible{outline:3px solid Highlight!important}}
+@media(prefers-reduced-motion:reduce){.acct *,.acct ::before,.acct ::after{animation:none!important;transition:none!important}}
+
+html.js .acct [data-no-js-only]{display:none}
+.acct .acct-dash__content{align-content:start;gap:16px}
+.acct .acct-photo{padding-block:0 18px}
+.acct .acct-photo + header{padding-top:12px;margin-bottom:6px}
+.acct .acct-photo__actions{margin-inline-start:0}
+@media(min-width:520px){
+  .acct .acct-photo{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 22px}
+  .acct .acct-portrait{grid-row:span 2}
+  .acct .acct-photo__actions{align-self:start}
+  .acct .acct-photo__avatar{width:104px;height:104px}
+}
+@media(min-width:861px){
+  .acct .acct-row{padding-block:9px}
+  .acct .acct-card{padding:22px}
+}
+
+.acct .acct-portrait{flex:none}
+.acct .acct-pending{padding:18px;background:#f3f2e8;border-radius:14px;border:1px solid #d4d4bf;overflow-wrap:anywhere}
+.acct .acct-pending input[name=code]{letter-spacing:.32em;text-align:center;font-variant-numeric:tabular-nums}
+.acct .acct-pending [data-resend-time]{font-variant-numeric:tabular-nums}
+.acct .acct-pending [data-resend-time]:not(:empty){margin-inline-start:.4em}
+.acct .acct-modal__surface{background:linear-gradient(135deg,#fffdf8,#f7f5ef 68%,#f3efe5)}
+.acct .acct-avatar-edit{gap:22px}
+.acct .acct-modal__head h2{font-size:clamp(1.75rem,2.6vw,2.25rem);line-height:1.12}
+.acct .acct-modal__foot{border-top:1px solid #d9d2c3}
+.acct .acct-modal__email input{background:#f3f0e7}
+@media(max-width:420px){.acct .acct-pending{padding:12px}.acct .acct-pending .acct-form__foot>*{width:100%}}
+
+.acct .acct-crumb span[aria-hidden]{color:#5b604e}
+.acct .acc-btn--danger{color:#832d20;border-color:#963e30;background:#fffaf5}
+.acct .acc-btn--danger:hover{color:#6c241b;background:#f5e1d8}

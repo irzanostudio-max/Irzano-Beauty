@@ -19,18 +19,25 @@ interface Props {
   lang: Lang;
   sizes?: string;
   eager?: boolean;
+  featured?: boolean;
   rating?: { n: number; mean: number };
 }
 
-const { product, lang, sizes = '(max-width: 760px) 50vw, (max-width: 1100px) 33vw, 25vw', eager = false } = Astro.props;
-const rating = 'rating' in Astro.props ? Astro.props.rating : (await requestRatings(Astro.request,client,ensureReady)).get(product.id);
+const { product, lang, sizes = '(max-width: 760px) 50vw, (max-width: 1100px) 33vw, 25vw', eager = false, featured = false } = Astro.props;
+const rating = featured ? undefined : 'rating' in Astro.props ? Astro.props.rating : (await requestRatings(Astro.request,client,ensureReady)).get(product.id);
 const s = t(lang);
 const cover = coverImage(product);
 const range = priceRange(product);
 const price = formatRange(range);
 const { headline: name } = conciseCardTitle(product.name, product.brand);
 const studio = isStudioPresentation(product.id);
-const second = hoverImage(product);
+const second = featured ? undefined : hoverImage(product);
+// Extract short display names only when the live title still matches the curated item.
+const headline = featured ? name
+  .replace(/^Couture Mini Clutch Eyeshadow Palette.*$/, 'Couture Mini Clutch')
+  .replace(/^Paris Phyto-Cernes Éclat Eye Concealer & L'Orchidée Highlighter Blush$/, "Phyto-Cernes Éclat & L'Orchidée")
+  .replace(/^Eye Tint Long-Lasting Liquid Eyeshadow$/, 'Eye Tint')
+  .replace(/^Midnight Recovery Omega-Rich Cloud Cream$/, 'Midnight Recovery Cloud Cream') : name;
 const shortSpec = extractShortSpec(product, lang);
 const action = getCardAction(product);
 const singleVariant = hasSingleConfirmedVariant(product);
@@ -49,7 +56,9 @@ function getCardMeta(p: Product) {
   return hit;
 }
 
-const { searchText, goalsAttr, activesAttr } = getCardMeta(product);
+const { searchText, goalsAttr, activesAttr } = featured
+  ? { searchText: undefined, goalsAttr: undefined, activesAttr: undefined }
+  : getCardMeta(product);
 const productUrl = localePath(lang, `/product/${product.slug}`);
 
 const etaLabel = product.inStockBaku
@@ -62,9 +71,11 @@ const etaLabel = product.inStockBaku
 const deliveryAttr = productDeliverySpeed(product);
 ---
 <article
-  class="card"
+  class:list={['card', { 'card--featured': featured }]}
+  aria-label={`${product.brand}: ${name}`}
   data-card
   data-morph-root
+  data-spotlight
   data-id={product.id}
   data-category={product.category}
   data-brand={product.brandSlug}
@@ -81,7 +92,7 @@ const deliveryAttr = productDeliverySpeed(product);
   data-search={searchText}
 >
   <Heart lang={lang} id={product.id} />
-  <div class="pic card__pic">
+  <a class="pic card__pic" href={productUrl} data-morph tabindex="-1" aria-hidden="true">
     {cover && <Img image={cover} alt={`${product.brand}: ${name}`} sizes={sizes} eager={eager} placeholder={false} />}
     {second && (
       <img
@@ -96,14 +107,14 @@ const deliveryAttr = productDeliverySpeed(product);
         decoding="async"
       />
     )}
-    {product.inStockBaku && <span class="card__baku">{s.product.inBaku}</span>}
-  </div>
+    {!featured && product.inStockBaku && <span class="card__baku">{s.product.inBaku}</span>}
+  </a>
 
   <div class="card__body">
     <p class="card__brand">{product.brand}</p>
-    <h3 class="card__name"><a href={productUrl} data-morph>{name}</a></h3>
-    {shortSpec && <p class="card__spec">{shortSpec}</p>}
-    <p class:list={['card__origin', { 'card__origin--baku': product.inStockBaku }]}>
+    <h3 class="card__name"><a href={productUrl} data-morph title={featured ? name : undefined}>{headline}</a></h3>
+    {!featured && shortSpec && <p class="card__spec">{shortSpec}</p>}
+    <p class:list={['card__origin', {'sr-only': featured}, { 'card__origin--baku': product.inStockBaku }]}>
       <span>{etaLabel}</span>
     </p>
     {rating && rating.n > 0 && (
@@ -123,16 +134,22 @@ const deliveryAttr = productDeliverySpeed(product);
         data-variant={singleVariant && shortSpec ? shortSpec : ''}
         aria-label={`${s.product.add}: ${product.brand} ${name}`}
       >
-        <span data-flash>{s.product.addCompact}</span>
+        {featured && (
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4.5 8h15L21 20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1L4.5 8Z M8 9V7a4 4 0 0 1 8 0v2" />
+            <path class="card__check" d="m8.8 14.5 2.2 2.2 4.4-4.4"/>
+          </svg>
+        )}
+        <span class:list={{'sr-only': featured}} data-flash>{s.product.addCompact}</span>
       </button>
     )}
     {action === 'select_variant' && (
-      <a class="card__cta card__cta--inline card__cta--outline" href={productUrl} data-morph aria-label={`${s.product.selectVariant}: ${product.brand} ${name}`}>
+      <a class="card__cta card__cta--inline card__cta--outline" href={productUrl} data-morph aria-label={`${s.product.variantCompact} · ${s.product.selectVariant}: ${product.brand} ${name}`}>
         {s.product.variantCompact}
       </a>
     )}
     {action === 'ask_price' && (
-      <a class="card__cta card__cta--inline card__cta--outline" href={`${productUrl}#inquiry`} aria-label={`${s.product.askPrice}: ${product.brand} ${name}`}>
+      <a class="card__cta card__cta--inline card__cta--outline" href={`${productUrl}#inquiry`} aria-label={`${s.product.askCompact} · ${s.product.askPrice}: ${product.brand} ${name}`}>
         {s.product.askCompact}
       </a>
     )}
@@ -142,4 +159,53 @@ const deliveryAttr = productDeliverySpeed(product);
       </button>
     )}
   </div>
+  <div class="card__actions">
+    <button
+      type="button"
+      class="card__quick"
+      title={s.catalog.quickView}
+      data-quick-view={product.id}
+      aria-label={`${s.catalog.quickView}: ${product.brand} ${name}`}
+    >
+      {featured ? (
+        <svg viewBox="0 0 24 24" width="21" height="21" stroke-width="1.5" stroke="currentColor" fill="none" aria-hidden="true">
+          <path d="M2 12Q12 -3 22 12Q12 27 2 12Z" />
+          <circle cx="12" cy="12" r="3.4"/>
+        </svg>
+      ) : s.catalog.quickView}
+    </button>
+  </div>
 </article>
+<style is:global>
+  .card .card__pic { border-radius: 8px; }
+  .card .card__pic img { transition-duration: var(--t-photo); }
+  .card .card__brand { color: var(--muted); }
+  .card .card__quick { border-radius: 6px; }
+  .card .heart, .card--featured .card__quick {
+    width: 44px;
+    height: 44px;
+    cursor: pointer;
+    border-radius: 50%;
+    color: #fff9ed;
+    border: 2px solid transparent;
+    background: rgba(24, 21, 13, .58) padding-box;
+    transition: background var(--t-change) ease, color var(--t-change) ease;
+  }
+  .card .heart:is(:hover, [aria-pressed=true]), .card--featured .card__quick:hover {
+    background: var(--deep) padding-box;
+    color: #efe1c9;
+  }
+  .card .heart:focus-visible, .card--featured .card__quick:focus-visible {
+    outline: 2px solid #fff;
+    box-shadow: 0 0 0 5px var(--deep);
+  }
+  @media (max-width: 600px) {
+    .card .heart, .card--featured .card__quick {
+      border-width: 5px;
+      padding: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card:hover .card__pic img { transform: none !important; }
+  }
+</style>

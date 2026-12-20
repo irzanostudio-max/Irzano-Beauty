@@ -2,7 +2,7 @@ import sharp, { type OutputInfo } from 'sharp';
 
 /** Responsive widths written for every uploaded product image. */
 export const UPLOAD_WIDTHS = [640, 1280] as const;
-/** WebP quality for derivatives — matches scripts/sync-catalog.mjs. */
+/** WebP quality for generated image derivatives. */
 export const QUALITY = 76;
 /** Share of each edge cut away after trimming, to remove rounded phone-screenshot corners. */
 export const INSET = 0.025;

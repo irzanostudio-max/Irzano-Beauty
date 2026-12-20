@@ -52,7 +52,7 @@ beforeAll(async () => {
               weight_grams, created_at, updated_at
             ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       args: [
-        p.id, p.id, 'product', 'published', 'vault', 0, 'Medik8', p.name, p.name,
+        p.id, p.id, 'product', 'published', 'studio', 0, 'Medik8', p.name, p.name,
         '01_Skincare_Deri_Baximi', '', '100 azn', 100, 100, p.fulfillmentMode, 0, p.sourceCountry,
         p.cargoClass, 150, now, now,
       ],

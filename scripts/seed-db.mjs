@@ -107,7 +107,7 @@ async function seed(client) {
       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(id) DO NOTHING`,
       args: [
-        p.id, slug, p.type, 'published', 'vault', p.index ?? 0, p.brandKey, p.title ?? name, p.officialName ?? name,
+        p.id, slug, p.type, 'published', 'studio', p.index ?? 0, p.brandKey, p.title ?? name, p.officialName ?? name,
         p.category, p.subcategory ?? '', p.priceText ?? '', p.priceMin ?? null, p.priceMax ?? null,
         p.summary?.az ?? '', p.summary?.ru ?? '', p.summary?.en ?? '',
         keyActivesJson, benefitsJson,
@@ -143,14 +143,14 @@ async function seed(client) {
         });
       }
     } else if (syncContent) {
-      // Zone-B SSOT upsert: refreshes catalog knowledge fields while preserving DB operational edits (price, stock, costs).
+      // Refreshes catalog content fields from the seed file while preserving DB operational edits (price, stock, costs).
       const upd = await client.execute({
         sql: `UPDATE products SET
           brand_key = ?, title = ?, official_name = ?, category = ?, subcategory = ?,
           summary_az = ?, summary_ru = ?, summary_en = ?, key_actives_json = ?, benefits_json = ?,
           how_to_use = ?, target = ?, safety = ?, volume = ?, hook = ?, caption = ?,
           instagram_url = ?, posted_at = ?, updated_at = ?
-        WHERE id = ? AND source = 'vault' AND (
+        WHERE id = ? AND source IN ('studio', 'vault') AND (
           brand_key IS NOT ? OR title IS NOT ? OR official_name IS NOT ? OR category IS NOT ? OR subcategory IS NOT ? OR
           summary_az IS NOT ? OR summary_ru IS NOT ? OR summary_en IS NOT ? OR key_actives_json IS NOT ? OR benefits_json IS NOT ? OR
           how_to_use IS NOT ? OR target IS NOT ? OR safety IS NOT ? OR volume IS NOT ? OR hook IS NOT ? OR caption IS NOT ? OR

@@ -10,20 +10,21 @@ const {lang,inline=false} = Astro.props;
 const a = authText(lang);
 const m = member(lang);
 const Panel = inline ? 'section' : 'dialog';
-const names = { google:'Google' };
+const availableProviders = providers.filter(provider => config(provider, Astro.url.origin));
 const error = inline && Astro.url.searchParams.get('error');
 ---
 <Panel class="auth-panel" data-auth-modal={!inline || undefined} data-auth-inline={inline || undefined} aria-labelledby="auth-title">
   <div class="auth-shell">
     <header>
-      <h2 id="auth-title">{a.title}</h2>
+      <h2 id="auth-title"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 1 1 10 0v3"/></svg> <span>{a.title}</span></h2>
       {!inline && <button type="button" data-auth-close aria-label={t(lang).basket.close}>×</button>}
     </header>
+    {inline && <p class="auth-welcome">{a.welcome}</p>}
     <p class="auth-security">
       <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="8" width="12" height="10"/><path d="M6 8V6a4 4 0 0 1 8 0v2m-4 4v3"/></svg>
       {a.safe}
     </p>
-    <div class="auth-trust">
+    {!inline && <div class="auth-trust">
       <div>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1 2 4v5q0 6 8 10 8-4 8-10V4ZM6 9l3 3 5-5"/></svg>
         <strong>{a.original}</strong><span>{a.receipt}</span>
@@ -32,12 +33,18 @@ const error = inline && Astro.url.searchParams.get('error');
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7a8 8 0 1 1 0 7M2 2v6h6m2-3v6l4 2"/></svg>
         <strong>{a.returns}</strong><span>{a.sync}</span>
       </div>
-    </div>
+    </div>}
     {error && <p role="alert" data-flash-error>{error==='verify' ? a.verify : error==='limit' ? m.limit : error==='invalid' ? a.invalidPassword : a.providerError}</p>}
     <form method="post" action="/api/customer" data-auth-form novalidate>
       <input type="hidden" name="lang" value={lang} />
       <input type="hidden" name="action" value="login" />
-      <label>{a.email}
+      <input type="hidden" name="channel" value="email" />
+      <div class="channels" role="group" aria-label={a.title}>
+        <button type="button" data-channel="email" aria-pressed="true">{a.emailTab}</button>
+        <button type="button" data-channel="whatsapp" aria-pressed="false">WhatsApp</button>
+      </div>
+      <label data-phone-field hidden>{a.phone}<input type="tel" name="phone" autocomplete="tel" maxlength="32" placeholder="+994 50 123 45 67" required disabled /></label>
+      <label data-email-field>{a.email}
         <input type="email" name="email" maxlength="254" autocomplete="email" required placeholder="name@example.com" />
       </label>
       <div hidden data-otp>
@@ -51,11 +58,13 @@ const error = inline && Astro.url.searchParams.get('error');
         </div>
       </div>
       <label data-password hidden>{a.password}<input name="password" type="password" required disabled maxlength="128" autocomplete="current-password" /></label>
+      <label data-new-password hidden>{a.newPassword}<input name="newPassword" type="password" required disabled minlength="10" maxlength="128" autocomplete="new-password" /></label>
       <p role="alert" data-auth-error hidden></p>
-      <button class="btn" type="submit" data-auth-submit>{a.go}</button>
+      <button class="btn" type="submit" data-auth-submit>{a.go} →</button>
       <button data-mode type="button">{a.usePassword}</button>
+      <button data-forgot type="button" hidden>{a.forgot}</button>
     </form>
-    <noscript>
+    <noscript><p>{a.noJs}</p>
       <style>[data-auth-form]{display:none}</style>
       <form method="post" action="/api/customer">
         <input type="hidden" name="lang" value={lang} />
@@ -64,22 +73,24 @@ const error = inline && Astro.url.searchParams.get('error');
         <button class="btn" name="action" value="login">{m.login}</button>
       </form>
     </noscript>
-    <p class="auth-divider">{a.other}</p>
+    {availableProviders.length > 0 && <>
+    <p class="auth-divider">{a.or}</p>
     <div class="auth-networks">
-      {providers.map(provider => <form method="post" action={'/api/social/'+provider}>
+      {availableProviders.map(provider => <form method="post" action={'/api/social/'+provider}>
         <input type="hidden" name="lang" value={lang}/>
         <input type="hidden" name="next" value={localePath(lang,'/account')}/>
-        <button type="submit" data-provider={provider} data-unconfigured={!config(provider,Astro.url.origin) || undefined}>
+        <button type="submit" data-provider={provider}>
           <svg viewBox="0 0 18 18" aria-hidden="true">
             <path fill="#4285F4" d="M17.64 9.205c0-.638-.057-1.252-.164-1.841H9v3.482h4.844a4.14 4.14 0 0 1-1.796 2.716v2.26h2.909c1.702-1.567 2.683-3.875 2.683-6.617Z"/>
             <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.957-2.177l-2.909-2.261c-.806.54-1.837.86-3.048.86-2.344 0-4.329-1.583-5.04-3.71H.952v2.333A9 9 0 0 0 9 18Z"/>
             <path fill="#FBBC05" d="M3.96 10.712a5.41 5.41 0 0 1 0-3.424V4.955H.952a9.01 9.01 0 0 0 0 8.09Z"/>
             <path fill="#EA4335" d="M9 3.58c1.32 0 2.508.453 3.44 1.345l2.582-2.58C13.464.89 11.428 0 9 0A9 9 0 0 0 .952 4.955L3.96 7.288C4.671 5.16 6.656 3.58 9 3.58Z"/>
           </svg>
-          {names[provider]}
+          {a.google}
         </button>
       </form>)}
     </div>
-    <a class="auth-terms" href={localePath(lang,'/policies')}>{a.terms}</a>
+    </>}
+    <div class="auth-terms"><a href={localePath(lang,'/terms')}>{a.termsLink}</a> · <a href={localePath(lang,'/privacy')}>{a.privacyLink}</a></div>
   </div>
 </Panel>

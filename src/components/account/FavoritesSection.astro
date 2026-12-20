@@ -1,0 +1,33 @@
+---
+import '../../styles/cards.css';
+import { account } from '../../i18n/account';
+import { member } from '../../i18n/member';
+import { localePath } from '../../i18n/ui';
+import { favorites } from '../../lib/customer';
+import { getLiveCatalog } from '../../lib/live-catalog';
+import ProductCard from '../ProductCard.astro';
+import type { CustomerProfile } from '../../lib/customer';
+import type { Lang } from '../../lib/types';
+
+interface Props { lang: Lang; user: CustomerProfile }
+const { lang, user } = Astro.props;
+const a = account(lang);
+const m = member(lang);
+const saved = await favorites(user.id);
+const live = saved.length ? await getLiveCatalog() : null;
+const products = saved.flatMap((id) => live?.productById(id) ?? []);
+---
+<section class="acct-card acc-card" id="saved" aria-labelledby="favorites-heading">
+  <header><h2 class="acc-h3" id="favorites-heading">{a.nav.favorites} · <span data-saved-count>{products.length}</span></h2></header>
+  {products.length === 0 ? (
+    <div class="acct-empty" data-empty-saved>
+      <p>{m.hint}</p>
+      <a class="acc-btn" href={localePath(lang, '/catalog')}>{a.goCatalog}</a>
+    </div>
+  ) : (
+    <>
+      <p data-empty-saved hidden class="acct-card__sub">{m.hint}</p>
+      <div class="grid-products">{products.map((product) => <ProductCard product={product} lang={lang} />)}</div>
+    </>
+  )}
+</section>

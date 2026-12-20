@@ -46,18 +46,20 @@ const hasContent = Boolean(brightening || hydration || curatedFragrances.length 
 ---
 {hasContent && (
   <section class="ritual-atelier wrap" id="ritual-atelyesi" aria-labelledby="ritual-atelier-title" data-ritual-root>
-    <div class="ritual-bento">
+    <div class="ritual-bento" data-reveal-group>
       <div class="ritual-bento__left">
-        <header class="ritual-bento__intro">
+        <header class="ritual-bento__intro" data-reveal>
           <p class="ritual-atelier__eyebrow">{s.home.ritualEyebrow}</p>
-          <h2 class="ritual-atelier__title" id="ritual-atelier-title">{s.home.ritualBentoTitle}</h2>
+          <h2 class="ritual-atelier__title" id="ritual-atelier-title" data-lines>{s.home.ritualBentoTitle}</h2>
           <p class="ritual-atelier__lead">{s.home.ritualLead}</p>
         </header>
 
         <button
           type="button"
           class="bento-concierge"
-          data-ritual-open="brightening"
+          data-ritual-teaser
+          data-rise
+          data-spotlight
           aria-expanded="false"
           aria-controls="ritual-concierge-drawer"
         >
@@ -81,13 +83,17 @@ const hasContent = Boolean(brightening || hydration || curatedFragrances.length 
       </div>
 
       <div class="ritual-bento__pillars" role="group" aria-label={s.home.ritualBentoTitle}>
-        {PILLARS.map((pillar) => {
+        {PILLARS.map((pillar, i) => {
           const meta = s.home.ritualPillars[pillar.key];
           return (
             <button
               type="button"
               class="ritual-pillar"
               data-ritual-open={pillar.key}
+              data-rise
+              data-spotlight
+              style={`--i:${i + 1}`}
+              aria-pressed="false"
               aria-expanded="false"
               aria-controls="ritual-concierge-drawer"
             >
@@ -113,23 +119,7 @@ const hasContent = Boolean(brightening || hydration || curatedFragrances.length 
 
     <div class="concierge-drawer" id="ritual-concierge-drawer" data-ritual-drawer hidden>
       <div class="concierge-drawer__bar">
-        <div class="concierge-drawer__tabs" role="tablist" aria-label={s.home.ritualTitle}>
-          {PILLARS.map((pillar) => {
-            const meta = s.home.ritualPillars[pillar.key];
-            return (
-              <button
-                type="button"
-                role="tab"
-                class="concierge-drawer__tab"
-                data-ritual-tab={pillar.key}
-                aria-selected="false"
-              >
-                <span class="num" aria-hidden="true">{pillar.index}</span>
-                <span>{meta.title}</span>
-              </button>
-            );
-          })}
-        </div>
+        <p class="concierge-drawer__selected" data-ritual-selected></p>
         <div class="concierge-drawer__util">
           <a class="concierge-drawer__full" href={localePath(lang, '/routine')}>
             {s.home.ritualAll} <span aria-hidden="true">↗</span>
@@ -260,8 +250,9 @@ const hasContent = Boolean(brightening || hydration || curatedFragrances.length 
   const roots = document.querySelectorAll<HTMLElement>('[data-ritual-root]');
   for (const root of roots) {
     const drawer = root.querySelector<HTMLElement>('[data-ritual-drawer]');
+    const teaser = root.querySelector<HTMLButtonElement>('[data-ritual-teaser]');
     const triggers = [...root.querySelectorAll<HTMLButtonElement>('[data-ritual-open]')];
-    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-ritual-tab]')];
+    const selectedLabel = root.querySelector<HTMLElement>('[data-ritual-selected]');
     const panels = [...root.querySelectorAll<HTMLElement>('[data-ritual-panel]')];
     const closeBtn = root.querySelector<HTMLButtonElement>('[data-ritual-close]');
 
@@ -270,13 +261,13 @@ const hasContent = Boolean(brightening || hydration || curatedFragrances.length 
     const closeDrawer = () => {
       currentKey = null;
       if (drawer) drawer.hidden = true;
+      root.dataset.hasActive = '0';
+      if (selectedLabel) selectedLabel.textContent = '';
+      teaser?.setAttribute('aria-expanded', 'false');
       for (const btn of triggers) {
         btn.setAttribute('aria-expanded', 'false');
+        btn.setAttribute('aria-pressed', 'false');
         btn.dataset.active = '0';
-      }
-      for (const tab of tabs) {
-        tab.setAttribute('aria-selected', 'false');
-        tab.dataset.active = '0';
       }
       for (const panel of panels) {
         panel.hidden = true;
@@ -284,22 +275,47 @@ const hasContent = Boolean(brightening || hydration || curatedFragrances.length 
     };
 
     const openKey = (key: string) => {
+      const wasHidden = !drawer || drawer.hidden;
       currentKey = key;
-      if (drawer) drawer.hidden = false;
+      if (drawer) {
+        drawer.hidden = false;
+        if (wasHidden) {
+          drawer.classList.remove('is-unfolding');
+          void drawer.offsetWidth;
+          drawer.classList.add('is-unfolding');
+        }
+      }
+      root.dataset.hasActive = '1';
+      teaser?.setAttribute('aria-expanded', 'true');
+      let activeTitle = '';
       for (const btn of triggers) {
         const isMatch = btn.dataset.ritualOpen === key;
         btn.setAttribute('aria-expanded', isMatch ? 'true' : 'false');
+        btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
         btn.dataset.active = isMatch ? '1' : '0';
+        if (isMatch) {
+          activeTitle = btn.querySelector('.ritual-pillar__title')?.textContent?.trim() ?? '';
+        }
       }
-      for (const tab of tabs) {
-        const isMatch = tab.dataset.ritualTab === key;
-        tab.setAttribute('aria-selected', isMatch ? 'true' : 'false');
-        tab.dataset.active = isMatch ? '1' : '0';
-      }
+      if (selectedLabel) selectedLabel.textContent = activeTitle;
       for (const panel of panels) {
-        panel.hidden = panel.dataset.ritualPanel !== key;
+        const show = panel.dataset.ritualPanel === key;
+        panel.hidden = !show;
+        if (show) {
+          panel.classList.remove('is-panel-in');
+          void panel.offsetWidth;
+          panel.classList.add('is-panel-in');
+        }
       }
     };
+
+    teaser?.addEventListener('click', () => {
+      if (drawer && !drawer.hidden && currentKey) {
+        closeDrawer();
+      } else {
+        openKey(currentKey ?? 'brightening');
+      }
+    });
 
     for (const btn of triggers) {
       btn.addEventListener('click', () => {
@@ -310,13 +326,6 @@ const hasContent = Boolean(brightening || hydration || curatedFragrances.length 
           return;
         }
         openKey(key);
-      });
-    }
-
-    for (const tab of tabs) {
-      tab.addEventListener('click', () => {
-        const key = tab.dataset.ritualTab;
-        if (key) openKey(key);
       });
     }
 

@@ -3,7 +3,7 @@
 .rv h2{font-size:var(--step-head);margin-bottom:24px}
 .rv h3{font-size:var(--step-lead)}
 .rv small,.rv time,.rv-badge,.rv output{font-size:var(--step-small);color:var(--muted)}
-.rv :is(button,a,summary,select){min-height:44px;min-width:44px;cursor:pointer}
+.rv :is(button,a,summary,select){min-height:45px;min-width:45px;cursor:pointer}
 .rv a,.rv button{display:inline-flex;align-items:center;justify-content:center}
 .rv :is(a,button,select):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .rv-summary{display:grid;grid-template-columns:1fr 1.25fr;align-items:center;gap:var(--gutter);padding:clamp(18px,3vw,42px);background:var(--surface)}

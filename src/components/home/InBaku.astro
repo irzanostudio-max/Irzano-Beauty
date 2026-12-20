@@ -17,22 +17,24 @@ const isThree = products.length === 3;
 ---
 {products.length > 0 && (
   <section class="baku" aria-labelledby="baku-title">
-    <div class="baku__head">
-      <div>
-        <h2 class="baku__title" id="baku-title">{s.baku.heading}</h2>
+    <div class="baku__head" data-reveal-group>
+      <div data-reveal>
+        <h2 class="baku__title" id="baku-title" data-lines>{s.baku.heading}</h2>
         <p class="baku__text">{s.baku.text}</p>
       </div>
-      <a class="band__link" href={`${localePath(lang, '/catalog')}?baku=1`}>{s.baku.link}</a>
+      <a class="band__link" data-reveal style="--i:1" href={`${localePath(lang, '/catalog')}?baku=1`}>{s.baku.link}</a>
     </div>
 
     {isCompact ? (
-      <div class="baku__compact">
+      <div class="baku__compact" data-reveal-group>
         <div class="grid-products grid-products--compact">
-          {products.map((product) => (
-            <ProductCard product={product} lang={lang} sizes="(max-width: 760px) 50vw, 30vw" />
+          {products.map((product, i) => (
+            <div data-reveal style={`--i:${i}`}>
+              <ProductCard product={product} lang={lang} sizes="(max-width: 760px) 50vw, 30vw" />
+            </div>
           ))}
         </div>
-        <aside class="baku-aside">
+        <aside class="baku-aside" data-reveal style={`--i:${products.length}`} data-spotlight>
           <p class="baku-aside__eyebrow">BAKI · LOCAL HUB</p>
           <h3 class="baku-aside__title">{s.baku.asideTitle}</h3>
           <ul class="baku-aside__list">
@@ -49,9 +51,11 @@ const isThree = products.length === 3;
         </aside>
       </div>
     ) : (
-      <div class:list={['grid-products', { 'grid-products--three': isThree }]}>
-        {products.map((product) => (
-          <ProductCard product={product} lang={lang} sizes={isThree ? '(max-width: 760px) 50vw, 33vw' : '(max-width: 760px) 50vw, 25vw'} />
+      <div class:list={['grid-products', { 'grid-products--three': isThree }]} data-reveal-group>
+        {products.map((product, i) => (
+          <div data-reveal style={`--i:${i}`}>
+            <ProductCard product={product} lang={lang} sizes={isThree ? '(max-width: 760px) 50vw, 33vw' : '(max-width: 760px) 50vw, 25vw'} />
+          </div>
         ))}
       </div>
     )}

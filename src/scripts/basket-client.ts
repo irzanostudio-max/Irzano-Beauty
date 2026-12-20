@@ -1,4 +1,5 @@
 import { toast } from './toast';
+import { openDialog, closeDialog } from './dialog';
 import { actions } from '../i18n/actions';
 import {
   MAX_QTY,
@@ -125,7 +126,6 @@ function getFeedback() {
 let items = new Map<string, ClientItem>();
 let lines: BasketLine[] = readStorage();
 let loadFailed = false;
-let lastOpener: HTMLElement | null = null;
 
 function readStorage(): BasketLine[] {
   try {
@@ -687,7 +687,9 @@ function confirmAdd(ids: string[], button: HTMLElement | null, open: boolean): v
   const feedback = getFeedback();
   if (button) flashAdded(button);
   if (open) openDrawer(button);
+  window.dispatchEvent(new CustomEvent('irzano:basket-added', { detail: { id: ids[0], source: button } }));
   toast(ids.length === 1 ? feedback.added(productName(ids[0])) : feedback.bundle, {
+    id: 'basket-add',
     type: 'success',
     action: { label: feedback.view, run: () => openDrawer(button) },
   });
@@ -752,8 +754,7 @@ function flashAdded(button: HTMLElement): void {
 function openDrawer(opener?: HTMLElement | null): void {
   const dialog = getDialog();
   if (!dialog) return;
-  lastOpener = opener ?? (document.activeElement as HTMLElement | null);
-  if (!dialog.open) dialog.showModal();
+  openDialog(dialog, { trigger: opener });
 }
 
 function restoreFocus(key: string, action: string, index: number): void {
@@ -805,14 +806,17 @@ document.addEventListener('click', async (event) => {
     let next = lines;
     let added = 0;
     let skipped = 0;
-    for (const pid of reqIds) {
+    const details: {qty:number;note:string}[]=JSON.parse(reorderBtn.dataset.linesJson||'[]');
+    for (const [i,pid] of reqIds.entries()) {
+      const qty=details[i]?.qty ?? 1;
+      const note=details[i]?.note ?? '';
       const item = items.get(pid);
       if (!item || (item.fulfillmentMode === 'baku_stock' && !item.inStockBaku)) {
         skipped += 1;
         continue;
       }
-      if (!capped(pid, '', 1, next)) {
-        next = addLine(next, pid, 1);
+      if (!capped(pid, note, qty, next)) {
+        next = addLine(next, pid, qty, note);
         added += 1;
       }
     }
@@ -847,29 +851,39 @@ document.addEventListener('click', async (event) => {
 
   const variantBtn = target.closest<HTMLButtonElement>('[data-variant-val]');
   if (variantBtn) {
-    toast(feedback.variant, { type: 'info' });
     const val = variantBtn.dataset.variantVal ?? '';
     const pMin = variantBtn.dataset.priceMin;
     const pMax = variantBtn.dataset.priceMax;
-    const form = variantBtn.closest('.product__info')?.querySelector<HTMLFormElement>('[data-basket-form]');
+    const scope = variantBtn.closest<HTMLElement>('.product__info, [data-qv-modal], [data-variant-scope]') ?? document.body;
+    const form = scope.querySelector<HTMLFormElement>('[data-basket-form]');
     const noteInput = form?.querySelector<HTMLInputElement>('[data-pdp-note]');
     const hiddenNote = form?.querySelector<HTMLInputElement>('[data-pdp-variant-note]');
     const minInput = form?.querySelector<HTMLInputElement>('[data-pdp-price-min]');
     const maxInput = form?.querySelector<HTMLInputElement>('[data-pdp-price-max]');
-    const priceDisplay = document.querySelector<HTMLElement>('[data-pdp-price-display]');
+    const priceDisplay = scope.querySelector<HTMLElement>('[data-pdp-price-display]');
+    const stickyPrice = document.querySelector<HTMLElement>('[data-pdp-sticky-price]');
+    const selectedLabel = scope.querySelector<HTMLElement>('[data-variant-selected]');
+    const groupButtons = scope.querySelectorAll<HTMLButtonElement>('[data-variant-val]');
 
-    document.querySelectorAll<HTMLButtonElement>('[data-variant-val]').forEach((b) => {
+    groupButtons.forEach((b) => {
       b.setAttribute('aria-pressed', b === variantBtn ? 'true' : 'false');
     });
+    if (selectedLabel) selectedLabel.textContent = val;
     if (hiddenNote) hiddenNote.value = val;
     if (noteInput && val) noteInput.value = val;
     if (minInput) minInput.value = pMin ?? '';
     if (maxInput) maxInput.value = pMax ?? '';
-    if (priceDisplay && pMin) {
-      const lo = Number(pMin);
-      const hi = Number(pMax || pMin);
-      const formatted = formatRange({ min: lo, max: hi });
-      if (formatted) priceDisplay.textContent = formatted;
+
+    const structuredLo = pMin ? Number(pMin) : NaN;
+    const structuredHi = Number(pMax || pMin);
+    const structuredText =
+      pMin && Number.isFinite(structuredLo) && structuredLo > 0
+        ? formatRange({ min: structuredLo, max: Number.isFinite(structuredHi) && structuredHi > 0 ? structuredHi : structuredLo })
+        : null;
+    const resolvedText = structuredText ?? priceDisplay?.dataset.basePrice ?? null;
+    if (resolvedText) {
+      if (priceDisplay) priceDisplay.textContent = resolvedText;
+      if (stickyPrice && !scope.closest('[data-qv-modal]')) stickyPrice.textContent = resolvedText;
     }
     return;
   }
@@ -898,7 +912,7 @@ document.addEventListener('click', async (event) => {
       next = addLine(next, id, 1);
     }
     if (!commit(next)) return;
-    confirmAdd(ids, bundleBtn, true);
+    confirmAdd(ids, bundleBtn, false);
     trackEvent('routine_build', { meta: { count: ids.length }, fbqEvent: 'AddToCart', fbqPayload: { content_ids: ids, content_type: 'product' } });
     return;
   }
@@ -943,7 +957,7 @@ document.addEventListener('click', async (event) => {
     return;
   }
 
-  if (target.closest('[data-basket-close]') || target === dialog) dialog?.close();
+  if (target.closest('[data-basket-close]') || target === dialog) closeDialog(dialog);
 });
 
 document.addEventListener('change', (event) => {
@@ -1114,20 +1128,69 @@ document.addEventListener('submit', async (event) => {
   const submitBtn = event.submitter instanceof HTMLButtonElement ? event.submitter : form.querySelector<HTMLButtonElement>('button[type="submit"]');
   if (!await readyForAdd(submitBtn, [id]) || capped(id, note, qty)) return;
   if (!commit(addLine(lines, id, qty, note, unitPrice))) return;
-  confirmAdd([id], submitBtn, true);
+  confirmAdd([id], submitBtn, false);
   trackEvent('add_to_basket', { productId: id, meta: { qty }, fbqEvent: 'AddToCart', fbqPayload: { content_ids: [id], content_type: 'product' } });
 });
 
+let miniLeaveTimer = 0;
+let miniEscBound = false;
+function bindMiniBasket(): void {
+  if (!miniEscBound) {
+    miniEscBound = true;
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const w = document.querySelector<HTMLElement>('[data-header-basket]');
+      const p = w?.querySelector<HTMLElement>('[data-mini-rail]');
+      const l = w?.querySelector<HTMLElement>('[data-header-basket-link]');
+      if (!w || !p || p.hidden) return;
+      const isVisible = w.classList.contains('is-mini-open') || w.matches(':hover,:focus-within');
+      if (!isVisible) return;
+      e.preventDefault();
+      e.stopPropagation();
+      w.dataset.miniDismissed = '1';
+      w.classList.remove('is-mini-open');
+      if (l && w.contains(document.activeElement) && document.activeElement !== l) {
+        l.focus();
+      }
+    });
+  }
+  const wrap = document.querySelector<HTMLElement>('[data-header-basket]');
+  if (!wrap || wrap.dataset.miniBound === '1') return;
+  wrap.dataset.miniBound = '1';
+  const pop = wrap.querySelector<HTMLElement>('[data-mini-rail]');
+
+  wrap.addEventListener('mouseenter', () => {
+    window.clearTimeout(miniLeaveTimer);
+    delete wrap.dataset.miniDismissed;
+    if (pop && !pop.hidden) wrap.classList.add('is-mini-open');
+  });
+  wrap.addEventListener('mouseleave', () => {
+    window.clearTimeout(miniLeaveTimer);
+    miniLeaveTimer = window.setTimeout(() => {
+      wrap.classList.remove('is-mini-open');
+      delete wrap.dataset.miniDismissed;
+    }, 150);
+  });
+  wrap.addEventListener('focusin', () => {
+    window.clearTimeout(miniLeaveTimer);
+    delete wrap.dataset.miniDismissed;
+    if (pop && !pop.hidden) wrap.classList.add('is-mini-open');
+  });
+  wrap.addEventListener('focusout', () => {
+    queueMicrotask(() => {
+      if (!wrap.contains(document.activeElement)) {
+        wrap.classList.remove('is-mini-open');
+        delete wrap.dataset.miniDismissed;
+      }
+    });
+  });
+}
+
 function bindDrawer(): void {
+  bindMiniBasket();
   const dialog = getDialog();
   if (dialog && dialog.dataset.bound !== '1') {
     dialog.dataset.bound = '1';
-    dialog.addEventListener('close', () => {
-      if (lastOpener && document.contains(lastOpener)) {
-        lastOpener.focus();
-      }
-      lastOpener = null;
-    });
   }
 
   const listWrap = document.querySelector<HTMLElement>('[data-basket-lines]');

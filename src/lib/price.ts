@@ -31,7 +31,7 @@ export interface PricingSummary {
   readonly cargoNote: string;
 }
 
-/** The verified AZN price of a product as a range, or null when the vault has no price for it. */
+/** The verified AZN price of a product as a range, or null when the studio has no price for it. */
 export function priceRange(source: PriceSource): PriceRange | null {
   if (source.priceMin == null) return null;
   const other = source.priceMax ?? source.priceMin;

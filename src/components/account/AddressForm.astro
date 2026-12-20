@@ -1,0 +1,29 @@
+---
+import { account } from '../../i18n/account';
+import type { CustomerAddress } from '../../lib/customer-address';
+import type { Lang } from '../../lib/types';
+
+interface Props { lang: Lang; address?: CustomerAddress }
+const { lang, address: v } = Astro.props;
+const a = account(lang);
+---
+<form method="post" action="/api/account" class="acct-form">
+  <input type="hidden" name="lang" value={lang} />
+  <input type="hidden" name="action" value="address-save" />
+  <input type="hidden" name="id" value={v?.id??""} />
+  <div class="acct-form__grid">
+    <label class="acc-field"><span>{a.addressLabel}</span><input class="acc-input" name="label" maxlength="40" value={v?.label ?? ''} /></label>
+    <label class="acc-field"><span>{a.recipient}</span><input class="acc-input" name="recipient" autocomplete="name" maxlength="80" required value={v?.recipient ?? ''} /></label>
+    <label class="acc-field"><span>{a.phone}</span><input class="acc-input" name="phone" autocomplete="tel" type="tel" inputmode="tel" maxlength="32" placeholder="+994 50 123 45 67" value={v?.phone ?? ''} /></label>
+    <label class="acc-field"><span>{a.city}</span><input class="acc-input" name="city" autocomplete="address-level2" list="az-cities" maxlength="60" required value={v?.city ?? ''} /></label>
+    <label class="acc-field"><span>{a.region}</span><input class="acc-input" name="region" autocomplete="address-level1" maxlength="60" value={v?.region ?? ''} /></label>
+    <label class="acc-field"><span>{a.postal}</span><input class="acc-input" name="postal" autocomplete="postal-code" maxlength="12" value={v?.postal ?? ''} /></label>
+    <label class="acc-field acct-form__full"><span>{a.line1}</span><input class="acc-input" name="line1" autocomplete="address-line1" maxlength="160" required value={v?.line1 ?? ''} /></label>
+    <label class="acc-field acct-form__full"><span>{a.line2}</span><input class="acc-input" name="line2" autocomplete="address-line2" maxlength="160" value={v?.line2 ?? ''} /></label>
+    <label class="acc-field acct-form__full"><span>{a.addressNotes}</span><textarea class="acc-input" name="notes" maxlength="300" rows="2">{v?.notes ?? ''}</textarea></label>
+    <label class="acct-check acct-form__full"><input type="checkbox" name="isDefault" value="1" checked={v?.isDefault || undefined} /><span>{a.makeDefault}</span></label>
+  </div>
+  <div class="acct-form__foot">
+    <button type="submit" class="acc-btn">{a.save}</button>
+  </div>
+</form>

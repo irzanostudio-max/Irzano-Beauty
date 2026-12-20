@@ -45,7 +45,7 @@ const ukDryRule = bp.parcelRules.find((r) => r.type === 'uk_dry');
           <div class="bl-brand__title">Irzano Atelier · Canlı Biznes və Sistem Sxeması</div>
           <div class="bl-brand__sub">
             <strong class="num">{bp.stats.totalProducts}</strong> məhsul ·{' '}
-            <strong class="num">{bp.syncBridge.dbModeLabel}</strong> ·{' '}
+            <strong class="num">{bp.architecture.dbModeLabel}</strong> ·{' '}
             <strong class="num">${bp.settings.customsFreeLimitUsd} USD</strong> gömrük limiti ·{' '}
             Cavid (Bakı) &amp; Samira (Danimarka)
           </div>
@@ -55,7 +55,7 @@ const ukDryRule = bp.parcelRules.find((r) => r.type === 'uk_dry');
       <div class="bl-controls">
         <span id="bl-counter" class="bl-counter">01 / 11</span>
         <button id="bl-overview-open" type="button" class="bl-btn">Bütün Slaydlar</button>
-        <button id="bl-theme" type="button" class="bl-btn">Gecə · Obsidian</button>
+        <button id="bl-theme" type="button" class="bl-btn">Gecə · Studio</button>
         <button id="bl-print" type="button" class="bl-btn">PDF Çap</button>
         <button id="bl-fullscreen" type="button" class="bl-btn bl-btn--primary">Tam Ekran</button>
         {isOwner && (
@@ -68,7 +68,7 @@ const ukDryRule = bp.parcelRules.find((r) => r.type === 'uk_dry');
 
     <nav class="bl-pills" aria-label="Slayd keçidləri">
       <button type="button" data-goto="0" class="bl-pill is-active">01 · Biznes Modeli</button>
-      <button type="button" data-goto="1" class="bl-pill">02 · Obsidian ↔ Turso</button>
+      <button type="button" data-goto="1" class="bl-pill">02 · Studio kataloqu və Turso</button>
       <button type="button" data-goto="2" class="bl-pill">03 · Sifariş Ağacı</button>
       <button type="button" data-goto="3" class="bl-pill">04 · 4-Zolaqlı Proses</button>
       <button type="button" data-goto="4" class="bl-pill">05 · Samira &amp; PostNord</button>
@@ -209,125 +209,94 @@ const ukDryRule = bp.parcelRules.find((r) => r.type === 'uk_dry');
   </section>
 
   <!-- ========================================================= -->
-  <!-- SLIDE 02: SYSTEM ARCHITECTURE (OBSIDIAN <-> TURSO SYNC)   -->
+  <!-- SLIDE 02: STANDALONE TURSO ARCHITECTURE (NO OBSIDIAN)     -->
   <!-- ========================================================= -->
-  <section class="bl-slide" data-slide="1" data-title="02 · Memarlıq: Obsidian Vault ↔ Turso DB Sinxronizasiyası">
+  <section class="bl-slide" data-slide="1" data-title="02 · Müstəqil Turso DB Memarlığı">
     <div class="bl-slide__head">
       <div>
-        <div class="bl-eyebrow">SLAYD 02 · SİSTEM MEMARLIĞI VƏ SİNXRONİZASİYA AXINI</div>
-        <h2 class="bl-heading">Obsidian Vault ↔ Turso Canlı Baza (2-Zonalı Mənbə Sistemi)</h2>
+        <div class="bl-eyebrow">SLAYD 02 · SİSTEM MEMARLIĞI</div>
+        <h2 class="bl-heading">{bp.architecture.catalogLabel}</h2>
       </div>
       <div class="bl-controls">
-        <span class="bl-badge bl-badge--emerald">{bp.syncBridge.dbModeLabel}</span>
-        <span class="bl-badge bl-badge--gold">Sıfır Ziddiyyət Qorunması</span>
+        <span class="bl-badge bl-badge--emerald">{bp.architecture.dbModeLabel}</span>
+        <span class="bl-badge bl-badge--gold">Sıfır Obsidian Asılılığı</span>
       </div>
     </div>
 
     <div class="bl-lead">
-      <strong>Əsas məntiq:</strong> İki fərqli işi bir yerə qarışdırmırıq — <strong>Obsidian (Zona B)</strong> məhsul biliyini və fotoları qoruyur, <strong>Turso DB (Zona A)</strong> isə canlı qiymət, Bakı stoku və sifarişləri idarə edir. Hər iki tərəf xüsusi körpülərlə bir-birinin datasına zərər vermədən sinxronlaşır.
+      <strong>Sadə dillə:</strong> Vebsayt tamamilə müstəqil işləyir — <strong>Obsidian</strong> yalnız şəxsi qeyd dəftəridir. Bütün məhsullar, qiymətlər, stok, müştəri hesabları və sifarişlər birbaşa <strong>Turso / libSQL</strong> bazasında və <strong>Vercel Blob</strong> media anbarında idarə olunur.
     </div>
 
     <div class="bl-canvas-wrap">
-      <svg viewBox="0 0 1120 420" class="bl-svg" role="img" aria-label="Obsidian Vault və Turso bazası arasında iki-zonalı sinxronizasiya arxitekturası">
+      <svg viewBox="0 0 1120 340" class="bl-svg" role="img" aria-label="Müstəqil Turso DB və Vercel Blob vebsayt memarlığı">
         <defs>
           <marker id="m2Em" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#165335" /></marker>
-          <marker id="m2Go" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c9a96e" /></marker>
-          <marker id="m2Dk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0f1610" /></marker>
+          <marker id="m2Go" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#9a804f" /></marker>
         </defs>
 
-        <!-- LEFT ZONE B: OBSIDIAN VAULT -->
-        <rect x="16" y="16" width="346" height="278" fill="var(--l-surface)" stroke="#165335" stroke-width="2" />
-        <rect x="16" y="16" width="346" height="36" fill="#0f1610" />
-        <text x="189" y="39" text-anchor="middle" fill="#c9a96e" font-size="13" font-weight="600">ZONA B · OBSİDİAN VAULT (BİLİK MƏRKƏZİ)</text>
+        <!-- Admin Panel -->
+        <rect x="24" y="64" width="250" height="200" fill="var(--l-surface)" stroke="#9a804f" stroke-width="1.8" />
+        <rect x="24" y="64" width="250" height="34" fill="#9a804f" />
+        <text x="149" y="86" text-anchor="middle" fill="#ffffff" font-size="12.5" font-weight="600">1 · İDARƏETMƏ (/ADMIN)</text>
+        <text x="149" y="122" text-anchor="middle" fill="var(--l-ink)" font-size="14.5" font-weight="600">{bp.architecture.accessLabel}</text>
+        <text x="149" y="150" text-anchor="middle" fill="var(--l-muted)" font-size="12.5">• Cavid (owner): qiymət, stok, ixrac</text>
+        <text x="149" y="174" text-anchor="middle" fill="var(--l-muted)" font-size="12.5">• Samira (partner): alış &amp; qəbz</text>
+        <text x="149" y="198" text-anchor="middle" fill="var(--l-muted)" font-size="12.5">• Müştəri: sifariş, ünvan, avatar</text>
+        <rect x="52" y="218" width="194" height="28" fill="var(--l-gold-soft)" stroke="#9a804f" />
+        <text x="149" y="236" text-anchor="middle" fill="var(--l-gold)" font-size="12" font-weight="600">CSRF + Scrypt + RBAC Qapısı</text>
 
-        <rect x="34" y="68" width="310" height="58" fill="var(--l-mint)" stroke="#165335" />
-        <text x="50" y="92" fill="var(--l-emerald)" font-size="14" font-weight="600">1. Tam Məhsul Ensiklopediyası</text>
-        <text x="50" y="113" fill="var(--l-ink)" font-size="13">{bp.stats.totalProducts} Məhsul · {bp.stats.guidesCount} Bələdçi · {bp.stats.brandsCount} Brend</text>
+        <!-- Arrow 1 -->
+        <line x1="274" y1="164" x2="366" y2="164" stroke="#9a804f" stroke-width="2.2" marker-end="url(#m2Go)" marker-start="url(#m2Go)" />
+        <text x="320" y="148" text-anchor="middle" fill="var(--l-gold)" font-size="12" font-weight="600">Drizzle ORM</text>
 
-        <rect x="34" y="138" width="310" height="58" fill="var(--l-surface-2)" stroke="var(--l-border-strong)" />
-        <text x="50" y="162" fill="var(--l-ink)" font-size="14" font-weight="600">2. Tərkib, Təsvir &amp; Media</text>
-        <text x="50" y="183" fill="var(--l-muted)" font-size="13">AZ/RU/EN izahlar · Aktiv maddələr · Fotolar</text>
+        <!-- Turso DB -->
+        <rect x="372" y="42" width="360" height="244" fill="#0f1610" stroke="#c9a96e" stroke-width="2" />
+        <rect x="372" y="42" width="360" height="36" fill="#165335" />
+        <text x="552" y="65" text-anchor="middle" fill="#f8f5ee" font-size="12.5" font-weight="600">2 · YEGANƏ HƏQİQƏT MƏNBƏYİ (SSOT)</text>
+        <text x="552" y="106" text-anchor="middle" fill="#c9a96e" font-size="15.5" font-weight="600">{bp.architecture.databaseLabel}</text>
+        <text x="552" y="138" text-anchor="middle" fill="#f8f5ee" font-size="13">• products + product_media + FTS5 axtarış</text>
+        <text x="552" y="162" text-anchor="middle" fill="#f8f5ee" font-size="13">• orders, shipments, quotes, settings</text>
+        <text x="552" y="186" text-anchor="middle" fill="#f8f5ee" font-size="13">• customers, sessions, OTP, addresses</text>
+        <text x="552" y="210" text-anchor="middle" fill="#d2cbc0" font-size="12.5">• 30s in-process keş + stale-while-error</text>
+        <rect x="424" y="232" width="256" height="30" fill="#1a2114" stroke="#c9a96e" />
+        <text x="552" y="252" text-anchor="middle" fill="#c9a96e" font-size="12.5" font-weight="600">{bp.stats.totalProducts} məhsul · {bp.stats.guidesCount} bələdçi · {bp.stats.brandsCount} brend</text>
 
-        <rect x="34" y="208" width="310" height="68" fill="var(--l-gold-soft)" stroke="#9a804f" />
-        <text x="50" y="232" fill="var(--l-gold)" font-size="13.5" font-weight="600">3. İkili Yaddaş + Audit Qorunması</text>
-        <text x="50" y="252" fill="var(--l-ink)" font-size="12.5">Dublikat SKU təmizliyi &amp; 0 xətalı struktur</text>
-        <text x="50" y="268" fill="var(--l-muted)" font-size="12">(.md + product.json + catalog.json tam eyni)</text>
+        <!-- Arrow 2 -->
+        <line x1="732" y1="120" x2="824" y2="120" stroke="#165335" stroke-width="2.2" marker-end="url(#m2Em)" />
+        <text x="778" y="104" text-anchor="middle" fill="var(--l-emerald)" font-size="12" font-weight="600">SSR + API</text>
 
-        <!-- CENTER SYNC SHIELD -->
-        <rect x="410" y="26" width="300" height="258" fill="var(--l-gold-soft)" stroke="#c9a96e" stroke-width="2" />
-        <text x="560" y="54" text-anchor="middle" fill="var(--l-gold)" font-size="13" font-weight="600">QORUYUCU SİNXRON KÖRPÜSÜ</text>
+        <!-- Storefront -->
+        <rect x="830" y="42" width="266" height="128" fill="var(--l-mint)" stroke="#165335" stroke-width="1.8" />
+        <text x="963" y="72" text-anchor="middle" fill="var(--l-emerald)" font-size="14.5" font-weight="600">3 · Astro 7 Hybrid SSR</text>
+        <text x="963" y="98" text-anchor="middle" fill="var(--l-ink)" font-size="13">AZ / RU / EN Vitrini</text>
+        <text x="963" y="122" text-anchor="middle" fill="var(--l-muted)" font-size="12.5">Yalnız dərc edilmiş məhsullar</text>
+        <text x="963" y="144" text-anchor="middle" fill="var(--l-emerald-bright)" font-size="12" font-weight="600">View Transitions + SEO JSON-LD</text>
 
-        <!-- Arrow Left to Right (Content Push) -->
-        <line x1="362" y1="104" x2="404" y2="104" stroke="#165335" stroke-width="2.6" marker-end="url(#m2Em)" />
-        <rect x="428" y="72" width="264" height="72" fill="var(--l-surface)" stroke="#165335" stroke-width="1.6" />
-        <text x="560" y="96" text-anchor="middle" fill="var(--l-emerald)" font-size="13.5" font-weight="600">Bilik Sayta Ötürülür →</text>
-        <rect x="460" y="104" width="200" height="20" fill="#0f1610" />
-        <text x="560" y="118" text-anchor="middle" fill="#90d5af" font-size="12" font-weight="600">{bp.syncBridge.pushContentCommand}</text>
-        <text x="560" y="138" text-anchor="middle" fill="var(--l-muted)" font-size="12">Canlı qiymətə &amp; Bakı stokuna TOXUNMUR</text>
-        <line x1="710" y1="104" x2="752" y2="104" stroke="#165335" stroke-width="2.6" marker-end="url(#m2Em)" />
-
-        <line x1="432" y1="158" x2="688" y2="158" stroke="var(--l-gold-line)" stroke-dasharray="5,4" />
-
-        <!-- Arrow Right to Left (Operational Pull) -->
-        <line x1="756" y1="220" x2="714" y2="220" stroke="#c9a96e" stroke-width="2.6" marker-end="url(#m2Go)" />
-        <rect x="428" y="176" width="264" height="84" fill="#0f1610" stroke="#c9a96e" stroke-width="1.6" />
-        <text x="560" y="199" text-anchor="middle" fill="#c9a96e" font-size="13.5" font-weight="600">← Canlı Stok/Qiymət Qayıdır</text>
-        <rect x="468" y="208" width="184" height="20" fill="#1b281d" stroke="#c9a96e" />
-        <text x="560" y="222" text-anchor="middle" fill="#f8f5ee" font-size="12" font-weight="600">{bp.syncBridge.pullCommand}</text>
-        <text x="560" y="246" text-anchor="middle" fill="#90d5af" font-size="12">Maya (EUR/DKK) &amp; FİN məlumatı çıxarılmır!</text>
-        <line x1="408" y1="220" x2="366" y2="220" stroke="#c9a96e" stroke-width="2.6" marker-end="url(#m2Go)" />
-
-        <!-- RIGHT ZONE A: TURSO OPERATIONAL DB -->
-        <rect x="758" y="16" width="346" height="278" fill="#0f1610" stroke="#c9a96e" stroke-width="2" />
-        <rect x="758" y="16" width="346" height="36" fill="#2b3821" />
-        <text x="931" y="39" text-anchor="middle" fill="#f8f5ee" font-size="13" font-weight="600">ZONA A · TURSO BAZA &amp; İDARƏ PANELİ</text>
-
-        <rect x="776" y="68" width="310" height="58" fill="#162018" stroke="#90d5af" />
-        <text x="792" y="92" fill="#90d5af" font-size="14" font-weight="600">1. Cavid &amp; Samira Canlı Paneli</text>
-        <text x="792" y="113" fill="#f8f5ee" font-size="13">Yeni məhsul, qiymət AZN &amp; Bakı stoku ({bp.stats.bakuStockCount})</text>
-
-        <rect x="776" y="138" width="310" height="58" fill="#162018" stroke="rgba(201,169,110,0.48)" />
-        <text x="792" y="162" fill="#c9a96e" font-size="14" font-weight="600">2. Sifarişlər &amp; Məxfi Maliyyə</text>
-        <text x="792" y="183" fill="#d2cbc0" font-size="13">IRZ-XXXXXX · FİN · Maya yalnız Cavidə görünür</text>
-
-        <rect x="776" y="208" width="310" height="68" fill="#162018" stroke="rgba(201,169,110,0.48)" />
-        <text x="792" y="232" fill="#f8f5ee" font-size="13.5" font-weight="600">3. Sistem Parametrləri (Avto-Sinxron)</text>
-        <text x="792" y="252" fill="#d2cbc0" font-size="12.5">${bp.settings.customsFreeLimitUsd} limit · {bp.settings.usdAzn} ₼/$ · Ödəniş: {bp.settings.paymentMode}</text>
-        <text x="792" y="268" fill="#90d5af" font-size="12">Buradan dəyişən ayarla bütün sayt dərhal yenilənir</text>
-
-        <!-- Down arrows to Live Storefront -->
-        <line x1="189" y1="294" x2="189" y2="332" stroke="#165335" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#m2Em)" />
-        <line x1="931" y1="294" x2="931" y2="332" stroke="#0f1610" stroke-width="2.4" marker-end="url(#m2Dk)" />
-
-        <!-- BOTTOM BAR: LIVE STOREFRONT -->
-        <rect x="16" y="336" width="1088" height="70" fill="var(--l-mint)" stroke="#165335" stroke-width="1.8" />
-        <text x="36" y="363" fill="var(--l-emerald)" font-size="14.5" font-weight="600">CANLI SAYT VİTRİNİ (İstifadəçinin Gördüyü Səhifələr)</text>
-        <text x="36" y="388" fill="var(--l-ink)" font-size="12.5">Kataloq · Məhsul · Rutin · Səbət · Checkout · İzləmə (/track) — Hər açılışda bazadan oxunur</text>
-        <rect x="852" y="348" width="234" height="44" fill="#0f1610" stroke="#c9a96e" />
-        <text x="969" y="368" text-anchor="middle" fill="#c9a96e" font-size="12.5" font-weight="600">REAL-ZAMANLI QORUNMA</text>
-        <text x="969" y="385" text-anchor="middle" fill="#f8f5ee" font-size="12">Son Bakı stoku 0 olarsa — dərhal bağlanır</text>
+        <!-- Blob Storage -->
+        <line x1="732" y1="230" x2="824" y2="230" stroke="#9a804f" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#m2Go)" />
+        <rect x="830" y="186" width="266" height="100" fill="var(--l-surface)" stroke="#9a804f" stroke-width="1.8" />
+        <text x="963" y="216" text-anchor="middle" fill="var(--l-ink)" font-size="14" font-weight="600">{bp.architecture.mediaStore}</text>
+        <text x="963" y="242" text-anchor="middle" fill="var(--l-muted)" font-size="12.5">WebP məhsul fotoları (public)</text>
+        <text x="963" y="264" text-anchor="middle" fill="var(--l-muted)" font-size="12.5">Şəxsi avatarlar (private signed read)</text>
       </svg>
     </div>
 
     <div class="bl-key-strip">
       <div class="bl-key-card">
-        <div class="bl-key-card__label">Obsidian = Bilik Mərkəzi</div>
-        <div class="bl-key-card__text">Tərkib, 3 dildə təsvir, istifadə qaydası və şəkillər burada hazırlanır və sayta yalnız mətn/media olaraq ötürülür.</div>
+        <div class="bl-key-card__label">Müstəqil Baza</div>
+        <div class="bl-key-card__text">Qiymətlər, stok və sifarişlər yalnız Turso bazasından oxunur; Obsidian Vault saytdan tam ayrılıb.</div>
       </div>
       <div class="bl-key-card bl-key-card--gold">
-        <div class="bl-key-card__label">Turso = Canlı Mağaza Beyni</div>
-        <div class="bl-key-card__text">Cavid və Samiranın Admin paneldə etdiyi qiymət, Bakı stoku və sifariş dəyişiklikləri əsla Obsidian tərəfindən silinmir.</div>
+        <div class="bl-key-card__label">Təhlükəsiz Media</div>
+        <div class="bl-key-card__text">Məhsul şəkilləri Sharp ilə WebP-yə çevrilir, müştəri avatarları isə şəxsi Blob yaddaşında qorunur.</div>
       </div>
       <div class="bl-key-card">
-        <div class="bl-key-card__label">Tam Məxfilik Çəpəri</div>
-        <div class="bl-key-card__text">Maya dəyəri (EUR/DKK), müştəri telefon/FİN-i və endirimlər yalnız Turso DB-də Cavidə görünür — Vault-a ötürülmür.</div>
+        <div class="bl-key-card__label">Etibarlı Keş</div>
+        <div class="bl-key-card__text">Turso-da qısa müddətlik gecikmə olarsa, sayt son təsdiqlənmiş keş məlumatını qaytarır (500 xətası əvəzinə).</div>
       </div>
     </div>
   </section>
 
-  <!-- ========================================================= -->
-  <!-- SLIDE 03: CUSTOMER ORDER DECISION TREE                    -->
-  <!-- ========================================================= -->
   <section class="bl-slide" data-slide="2" data-title="03 · Müştəri Sifariş Qərar Ağacı">
     <div class="bl-slide__head">
       <div>

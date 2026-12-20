@@ -31,7 +31,7 @@ export const products = sqliteTable('products', {
   slug: text('slug').notNull().unique(),
   type: text('type').notNull().default('product'), // 'product' | 'guide'
   status: text('status').notNull().default('published'), // 'draft' | 'published'
-  source: text('source').notNull().default('vault'), // 'vault' | 'partner'
+  source: text('source').notNull().default('studio'), // 'studio' | 'partner'
   index: integer('idx').notNull().default(0),
   brandKey: text('brand_key').notNull(),
   title: text('title').notNull(),
@@ -97,7 +97,33 @@ export const customers = sqliteTable('customers', {
   emailVerified: integer('email_verified').notNull().default(0),
   displayName: text('display_name').notNull().default(''),
   createdAt: integer('created_at').notNull(),
+  firstName: text('first_name').notNull().default(''),
+  lastName: text('last_name').notNull().default(''),
+  phone: text('phone').notNull().default(''),
+  avatarKey: text('avatar_key').notNull().default(''),
+  locale: text('locale').notNull().default(''),
+  notifyOrder: integer('notify_order').notNull().default(1),
+  notifyMarketing: integer('notify_marketing').notNull().default(0),
+  pendingEmailExpiresAt: integer('pending_email_expires_at').notNull().default(0),
+  pendingEmail: text('pending_email').notNull().default(''),
 });
+
+export const customerAddresses = sqliteTable('customer_addresses', {
+  id: text('id').primaryKey(),
+  customerId: text('customer_id').notNull().references(() => customers.id, { onDelete: 'cascade' }),
+  label: text('label').notNull().default(''),
+  recipient: text('recipient').notNull().default(''),
+  phone: text('phone').notNull().default(''),
+  region: text('region').notNull().default(''),
+  city: text('city').notNull().default(''),
+  line1: text('line1').notNull().default(''),
+  line2: text('line2').notNull().default(''),
+  postal: text('postal').notNull().default(''),
+  notes: text('notes').notNull().default(''),
+  isDefault: integer('is_default').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, t => [index('customer_addresses_owner').on(t.customerId, t.isDefault, t.createdAt)]);
 
 export const customerIdentities = sqliteTable('customer_identities', {
   provider: text('provider').notNull(),
@@ -109,7 +135,10 @@ export const customerSessions = sqliteTable('customer_sessions', {
   digest: text('digest').primaryKey(),
   customerId: text('customer_id').notNull().references(() => customers.id),
   expires: integer('expires').notNull(),
-}, t => [index('customer_expiry').on(t.expires)]);
+  createdAt: integer('created_at').notNull().default(0),
+  lastSeenAt: integer('last_seen_at').notNull().default(0),
+  agent: text('agent').notNull().default(''),
+}, t => [index('customer_sessions_owner').on(t.customerId), index('customer_expiry').on(t.expires)]);
 
 export const customerLimits = sqliteTable('customer_limits', {
   digest: text('digest').primaryKey(), attempts: integer('attempts').notNull(), expires: integer('expires').notNull(),
@@ -176,6 +205,7 @@ export const orders = sqliteTable('orders', {
   paymentMode: text('payment_mode').notNull().default('manual'),
   paymentStatus: text('payment_status').notNull().default('pending'),
   // Optional client retry key; uniqueness enforced by a partial index in schema.sql, not inline.
+  claimable: integer('claimable').notNull().default(1),
   customerId: text('customer_id'),
   idempotencyKey: text('idempotency_key'),
   requestHash: text('request_hash'),

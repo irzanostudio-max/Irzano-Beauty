@@ -24,18 +24,39 @@ const s = t(lang);
   </nav>
 </dialog>
 <script>
+  import { openDialog, closeDialog } from '../scripts/dialog';
   document.addEventListener('click', event => {
-    if (!(event.target instanceof Element) || !event.target.closest('[data-trust-open]')) return;
+    const t = event.target instanceof Element ? event.target : null;
     const dialog = document.querySelector<HTMLDialogElement>('#trust-passport');
-    if (!dialog?.showModal || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    dialog.showModal();
+    if (t?.closest('[data-trust-open]')) {
+      if (!dialog?.showModal || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      openDialog(dialog, { trigger: t.closest<HTMLElement>('[data-trust-open]') });
+      return;
+    }
+    if (t === dialog) {
+      closeDialog(dialog);
+    }
+  });
+  document.addEventListener('submit', (e) => {
+    const f = e.target;
+    if (f instanceof HTMLFormElement && f.closest('#trust-passport')) {
+      e.preventDefault();
+      closeDialog(f.closest<HTMLDialogElement>('dialog'));
+    }
   });
 </script>
 <style>
   @layer base {
     .trust-trigger { min-height: 44px; display: flex; align-items: center; color: var(--accent); font-size: var(--step-small); line-height: 1.55; text-underline-offset: 3px; }
-    #trust-passport { width: min(92vw, 620px); max-height: 85dvh; margin: auto; overflow: auto; overscroll-behavior: contain; color: var(--ink); background: var(--bg); border: 1px solid var(--line); padding: clamp(20px,4vw,40px); }
+    #trust-passport {
+      width: min(92vw, 620px); max-height: 85dvh; margin: auto; overflow: auto; overscroll-behavior: contain;
+      color: var(--ink); background: var(--bg); background: rgb(248 246 241 / 0.96);
+      -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+      border: 1px solid var(--line); padding: clamp(20px,4vw,40px);
+    }
+    @supports not (backdrop-filter: blur(1px)) { #trust-passport { background: var(--bg); } }
+    @media (prefers-reduced-transparency: reduce) { #trust-passport { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } }
     #trust-passport::backdrop { background: color-mix(in srgb, var(--deep) 54%, transparent); }
     #trust-passport form { display:flex; align-items:flex-start; justify-content:space-between; gap: 12px; }
     #trust-passport button { width:44px; min-height:44px; flex-shrink:0; font-size:var(--step-lead); }

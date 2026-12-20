@@ -48,14 +48,16 @@ const az = {
   },
   hero: {
     eyebrow: 'AVROPA · DANİMARKA · ALMANİYA · UK → BAKI',
-    a: 'Avropada alırıq,',
-    b: 'Bakıya gətiririk.',
+    a: 'Gözəlliyin seçilmiş',
+    b: 'dünyası.',
     lead: 'Dior, Lancôme, Kiehl’s və daha 40 brendin orijinal kosmetikası Danimarka, Almaniya və Böyük Britaniyadan gətirilir. Qiymətlər manatla.',
     tagline: 'Avropa və UK mağazalarından orijinal kosmetika — qiymətlər ₼ ilə.',
     trust: '100% Orijinal Avropa · Almaniya & UK Anbarları · Smart Customs Dəstəyi',
     cta: 'Kataloqa baxın',
-    ctaRitual: 'Şəxsi Ritualını Qur',
-    ctaCatalog: 'Kataloqu Kəşf Et',
+    shortLead: 'Avropanın seçilmiş kosmetika və ətir brendləri, Bakıda.',
+    ctaCatalog: 'Kataloqu kəşf et',
+    ctaRitual: 'Şəxsi ritualını seç',
+    trustStrip: ['Orijinal məhsullar', 'Avropadan 5–10 iş günü', 'Bakıda hazır məhsullar'],
     provenance: [
       '100% Avropa Qəbzi & Batch Pasportu',
       'Dermatoloqla Pulsuz Konsultasiya',
@@ -197,6 +199,7 @@ const az = {
     etaUk: 'UK · 7–10 gün',
     etaLiquid: 'Maye reysi · ayda 1 dəfə',
     etaEu: 'Avropa · 5–10 gün',
+    quickView: 'Sürətli baxış',
   },
   product: {
     priceOnRequest: 'Qiyməti soruşun',
@@ -430,7 +433,7 @@ type Strings = typeof az;
 const ru: Strings = {
   meta: {
     description:
-      'Оригинальная косметика Dior, Lancôme, Kiehl’s и ещё 40 брендов: покупаем в Дании, Германии и Великобритании, привозим в Баку. Цены в манатах, заказ на сайте и через WhatsApp.',
+      'Оригинальная косметика Dior, Lancôme, Kiehl’s и ещё 40 брендов: покупаем в Дании, Германии и Великобритании и привозим в Баку. Цены в манатах, заказ на сайте и через WhatsApp.',
   },
   nav: {
     catalog: 'Каталог',
@@ -457,14 +460,16 @@ const ru: Strings = {
   },
   hero: {
     eyebrow: 'ЕВРОПА · ДАНИЯ · ГЕРМАНИЯ · UK → БАКУ',
-    a: 'Покупаем в Европе,',
-    b: 'привозим в Баку.',
+    a: 'Избранный мир',
+    b: 'красоты.',
     lead: 'Оригинальная косметика Dior, Lancôme, Kiehl’s и ещё 40 брендов из магазинов Дании, Германии и Великобритании. Цены в манатах.',
+    shortLead: 'Избранные европейские бренды косметики и парфюмерии в Баку.',
     tagline: 'Оригинальная косметика из Европы и UK — цены в ₼.',
     trust: '100% Оригинал из Европы · Склады в Германии и UK · Поддержка Smart Customs',
     cta: 'Смотреть каталог',
-    ctaRitual: 'Собрать свой ритуал',
+    ctaRitual: 'Подобрать уход',
     ctaCatalog: 'Открыть каталог',
+    trustStrip: ['Оригинальная продукция', 'Из Европы за 5–10 рабочих дней', 'В наличии в Баку'],
     provenance: [
       '100% Европейский чек и Batch-паспорт',
       'Бесплатная консультация дерматолога',
@@ -606,6 +611,7 @@ const ru: Strings = {
     etaUk: 'UK · 7–10 дней',
     etaLiquid: 'Жидкий рейс · раз в месяц',
     etaEu: 'Европа · 5–10 дней',
+    quickView: 'Быстрый просмотр',
   },
   product: {
     priceOnRequest: 'Цена по запросу',
@@ -864,14 +870,16 @@ const en: Strings = {
   },
   hero: {
     eyebrow: 'EUROPE · DENMARK · GERMANY · UK → BAKU',
-    a: 'Bought in Europe,',
-    b: 'brought to Baku.',
+    a: 'A curated world',
+    b: 'of beauty.',
     lead: 'Original Dior, Lancôme, Kiehl’s and 40 more brands, bought in shops across Denmark, Germany and the UK. Prices in manat.',
+    shortLead: 'A curated selection of European beauty and fragrance houses, here in Baku.',
     tagline: 'Original European & UK cosmetics — priced in ₼.',
     trust: '100% Authentic Europe · Germany & UK Warehouses · Smart Customs Ready',
     cta: 'See the catalogue',
-    ctaRitual: 'Build Your Ritual',
-    ctaCatalog: 'Explore Catalogue',
+    ctaRitual: 'Find your ritual',
+    ctaCatalog: 'Explore the collection',
+    trustStrip: ['Authentic products', 'From Europe in 5–10 working days', 'In stock in Baku'],
     provenance: [
       '100% EU Receipt & Batch Passport',
       'Complimentary Derm Consultation',
@@ -1013,6 +1021,7 @@ const en: Strings = {
     etaUk: 'UK · 7–10 days',
     etaLiquid: 'Liquid flight · monthly',
     etaEu: 'Europe · 5–10 days',
+    quickView: 'Quick view',
   },
   product: {
     priceOnRequest: 'Price on request',
@@ -1286,7 +1295,7 @@ export const SUBCATEGORY_LABELS: Labels = {
   Supplements_and_Health_Science: { az: 'Qida əlavələri elmi', ru: 'Наука о добавках', en: 'Supplement science' },
 };
 
-/** Short guide titles; the vault holds only the original Instagram titles, mostly in Azerbaijani. */
+/** Short guide titles; the studio holds only the original Instagram titles, mostly in Azerbaijani. */
 export const GUIDE_TITLES: Labels = {
   'De-Ca_TNJKh': { az: 'Mağazamızın beş istiqaməti', ru: 'Пять направлений нашего магазина', en: 'The five sides of our shop' },
   DV2wXx5DcGj: { az: 'Etiketi oxuyun, reklamı yox', ru: 'Читайте состав, а не рекламу', en: 'Read the label, not the advert' },

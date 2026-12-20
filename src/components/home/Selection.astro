@@ -1,0 +1,136 @@
+---
+import { CATEGORY_LABELS, localePath, t } from '../../i18n/ui';
+import { coverImage } from '../../lib/catalog';
+import type { LiveCatalog } from '../../lib/live-catalog';
+import { isStudioPresentation } from '../../lib/presentation';
+import { getCardAction } from '../../lib/product-meta';
+import type { Lang } from '../../lib/types';
+import ProductCard from '../ProductCard.astro';
+import '../../styles/selection.css';
+
+interface Props { lang: Lang; live: LiveCatalog }
+const { lang, live } = Astro.props;
+const s = t(lang);
+const categories = [
+  '02_Makeup_Dekorativ_Kosmetika', '01_Skincare_Deri_Baximi',
+  '04_Fragrance_and_Body', '03_Hair_Care_Sac_Baximi',
+];
+const labels: Record<string, string> = lang === 'az'
+  ? { [categories[0]]: 'Kosmetika', [categories[1]]: 'Dəriyə qulluq' }
+  : {};
+// Curate by ID only. Recheck publication, availability, image and price on every render.
+const preferred = [
+  'DfQPN-3jZCm', 'DbWTuNRjYIv', 'DbarZo5DYKw', 'DdLglk_jUgg',
+  'Dc_4JRFDTKX', 'DfCwhY4Ddfa', 'DfArIZpDZET', 'Dc2ovmuNvtu',
+  'Dbv-ma5jWAu', 'DYKQbLCNr0S', 'DX051WANa_1', 'DCZK_YloEn5',
+];
+const priority = new Map(preferred.map((id, index) => [id, index]));
+const eligible = live.products.filter(p => p.type === 'product' && categories.includes(p.category)
+  && coverImage(p) && getCardAction(p) !== 'out_of_stock');
+const rank = (p: typeof eligible[number]) => priority.get(p.id)
+  ?? preferred.length + Number(!isStudioPresentation(p.id)) + 2 * Number(p.priceMin == null);
+eligible.sort((a,b) => rank(a) - rank(b));
+const featured = eligible.filter(p => p.priceMin != null && getCardAction(p) === 'add_to_basket').slice(0, 4);
+const initial = featured.length === 4 ? featured : eligible.slice(0, 4);
+const selected = new Set(initial);
+const grouped = new Set<string>();
+const available = categories.filter(category => {
+  const matches = eligible.filter(p => p.category === category).slice(0, 4);
+  for (const p of matches) { selected.add(p); grouped.add(p.id); }
+  return matches.length > 0;
+});
+const tabs = ['', ...available].map(category => ({
+  category,
+  label: category ? labels[category] ?? CATEGORY_LABELS[category][lang] : s.catalog.all,
+  href: localePath(lang, category ? '/catalog?category=' + category : '/catalog'),
+}));
+---
+{selected.size > 0 && (
+  <section class="selection" aria-labelledby="featured-products-title">
+    <header class="selection__header" data-reveal-group>
+      <h2 id="featured-products-title" data-lines>{s.home.featuredTitle}</h2>
+      <div class="selection__filters" role="group" aria-labelledby="featured-products-title" data-reveal style="--i:1">
+        <span class="selection__ink" aria-hidden="true" data-selection-ink></span>
+        {tabs.map(({category, label, href}) => (
+          <button type="button" data-filter={category} data-url={href} aria-pressed={!category} aria-controls="selection-grid">{label}</button>
+        ))}
+      </div>
+      <a class="selection__all" href={tabs[0].href} data-reveal style="--i:2">
+        {s.home.featuredAll}
+        <svg width="22" height="16" viewBox="0 0 22 16" fill="none" stroke="currentColor" aria-hidden="true">
+          <path d="M1 8h19m-6-6 6 6-6 6" />
+        </svg>
+      </a>
+    </header>
+    <p class="sr-only" role="status" aria-live="polite" data-selection-status></p>
+    <div id="selection-grid" class="selection__grid" data-reveal-group>
+      {[...selected].map((product,i) => (
+        <div class="selection__slot" data-reveal={i < 4 ? '' : undefined} style={i < 4 ? `--i:${i}` : undefined} data-group={grouped.has(product.id) ? product.category : ''} data-default={i < 4 ? '' : undefined} hidden={i >= 4}>
+          <ProductCard {product} {lang} featured sizes="(max-width: 339px) 92vw, (max-width: 899px) 46vw, 22vw" />
+        </div>
+      ))}
+    </div>
+  </section>
+)}
+<script>
+  const section = document.querySelector<HTMLElement>('.selection');
+  if (section) {
+    const bar = section.querySelector<HTMLElement>('.selection__filters');
+    const ink = section.querySelector<HTMLElement>('[data-selection-ink]');
+    const filters = [...section.querySelectorAll<HTMLButtonElement>('[data-filter]')];
+    const items = section.querySelectorAll<HTMLElement>('[data-group]');
+    const all = section.querySelector<HTMLAnchorElement>('.selection__all')!;
+    const status = section.querySelector<HTMLElement>('[data-selection-status]');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const moveInk = (btn: HTMLButtonElement, instant = false) => {
+      if (!bar || !ink) return;
+      const barRect = bar.getBoundingClientRect();
+      const btnRect = btn.getBoundingClientRect();
+      const x = btnRect.left - barRect.left + bar.scrollLeft;
+      const w = Math.max(btnRect.width, 1);
+      if (instant) ink.style.transition = 'none';
+      ink.style.transform = `translateX(${x.toFixed(1)}px) scaleX(${w.toFixed(1)})`;
+      if (instant) {
+        void ink.offsetWidth;
+        ink.style.removeProperty('transition');
+      }
+      bar.dataset.inkReady = '1';
+    };
+
+    const initialBtn = filters.find((b) => b.getAttribute('aria-pressed') === 'true') ?? filters[0];
+    if (initialBtn) {
+      requestAnimationFrame(() => moveInk(initialBtn, true));
+      if (document.fonts) document.fonts.ready.then(() => moveInk(initialBtn, true)).catch(() => {});
+      window.addEventListener('resize', () => {
+        const cur = filters.find((b) => b.getAttribute('aria-pressed') === 'true');
+        if (cur) moveInk(cur, true);
+      }, { passive: true });
+    }
+
+    for (const button of filters) {
+      button.addEventListener('click', () => {
+        const category = button.dataset.filter;
+        for (const tab of filters) tab.setAttribute('aria-pressed', String(tab === button));
+        moveInk(button);
+        let visibleIdx = 0;
+        for (const item of items) {
+          const show = category ? item.dataset.group === category : item.hasAttribute('data-default');
+          item.hidden = !show;
+          item.classList.remove('is-tab-entering');
+          if (show) {
+            if (!reduce) {
+              item.style.setProperty('--slot-d', `${visibleIdx * 65}ms`);
+              void item.offsetWidth;
+              item.classList.add('is-tab-entering');
+            }
+            visibleIdx++;
+          }
+        }
+        all.href = button.dataset.url!;
+        if (status) status.textContent = `${button.textContent?.trim() ?? ''}: ${visibleIdx}`;
+      });
+    }
+  }
+</script>
+<noscript><style is:inline>.selection__filters { display: none; }</style></noscript>

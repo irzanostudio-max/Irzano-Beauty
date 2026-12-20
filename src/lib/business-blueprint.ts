@@ -88,12 +88,12 @@ export interface BusinessBlueprint {
     readonly donutPricedDash: number;
     readonly donutUnpricedDash: number;
   };
-  readonly syncBridge: {
+  readonly architecture: {
     readonly dbModeLabel: string;
-    readonly zoneBLabel: string;
-    readonly zoneALabel: string;
-    readonly pullCommand: string;
-    readonly pushContentCommand: string;
+    readonly catalogLabel: string;
+    readonly databaseLabel: string;
+    readonly mediaStore: string;
+    readonly accessLabel: string;
   };
   readonly settings: {
     readonly usdAzn: number;
@@ -440,12 +440,12 @@ export function buildBusinessBlueprint(catalog: LiveCatalog, settings: SiteSetti
       donutPricedDash,
       donutUnpricedDash,
     },
-    syncBridge: {
-      dbModeLabel: catalog.fromDb ? 'Turso DB Canlı Qoşulu' : 'Statik Kataloq Ehtiyatı',
-      zoneBLabel: 'Obsidian Vault (Bilik & Fotolar)',
-      zoneALabel: 'Turso DB + Admin (Qiymət, Stok, Sifariş)',
-      pullCommand: 'npm run pull-vault',
-      pushContentCommand: 'npm run db:sync-content',
+    architecture: {
+      dbModeLabel: catalog.fromDb ? 'Turso DB Canlı Qoşulu' : 'Turso DB Gözləmə Rejimi',
+      catalogLabel: 'Müstəqil Turso DB Memarlığı',
+      databaseLabel: 'Turso / libSQL (Yeganə Həqiqət Mənbəyi)',
+      mediaStore: 'Vercel Blob (Məhsul & Şəxsi Avatar)',
+      accessLabel: 'RBAC (Cavid / Samira / Müştəri)',
     },
     settings: {
       usdAzn: settings.usdAzn,

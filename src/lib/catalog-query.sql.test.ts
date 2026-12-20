@@ -105,7 +105,7 @@ beforeAll(async () => {
             ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(id) DO NOTHING`,
       args: [
-        f.id, f.id, 'product', 'published', 'vault', f.idx, f.brandKey, f.name, f.name,
+        f.id, f.id, 'product', 'published', 'studio', f.idx, f.brandKey, f.name, f.name,
         f.category, '', f.priceMin ? `${f.priceMin} azn` : '', f.priceMin, f.priceMin,
         f.summary, '', '', '[]', '[]', '', '', '', '', '', '', '', f.postedAt,
         f.inBaku ? 'baku_stock' : 'europe_preorder', f.inBaku ? 1 : 0, 'DK',

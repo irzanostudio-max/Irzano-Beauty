@@ -1,0 +1,75 @@
+---
+import { account } from '../../i18n/account';
+import { localePath,t } from '../../i18n/ui';
+import { latestOrder,favoriteCount } from '../../lib/account-data';
+import { listAddresses } from '../../lib/customer-address';
+import type { CustomerProfile } from '../../lib/customer';
+import type { Lang } from '../../lib/types';
+
+interface Props { lang: Lang; user: CustomerProfile }
+const { lang, user } = Astro.props;
+const a = account(lang);
+
+const [latest, saved, addresses] = await Promise.all([
+  latestOrder(user.id),
+  favoriteCount(user.id),
+  listAddresses(user.id),
+]);
+const statuses:Record<string,string>=t(lang).track.statuses;
+const defaultAddr = addresses.find((x) => x.isDefault) ?? addresses[0];
+const greetName = (user.firstName || user.name || user.email.replace(/^wa:/, '')).split(/\s+/)[0];
+const fmtDate = (ts: number) => new Date(ts).toLocaleDateString(lang === 'ru' ? 'ru-RU' : lang === 'en' ? 'en-GB' : 'az-AZ');
+const okCode = Astro.url.searchParams.get('ok');
+const signedIn = Astro.url.searchParams.has('registered') || Astro.url.searchParams.has('signedIn');
+---
+<section class="acct-card acc-card acct-welcome" aria-labelledby="overview-heading">
+  <p class="acc-eyebrow">{a.greeting}</p>
+  <h2 class="acc-h2" id="overview-heading">{greetName}</h2>
+
+  {(okCode === 'profile' || signedIn) && <p class="acct-flash acct-flash--ok" role="status">{a.saved}</p>}
+</section>
+
+<div class="acct-tiles">
+  <article class="acct-tile acc-card">
+    <h3>{a.recentOrder}</h3>
+    {latest ? (
+      <>
+        <p class="acct-tile__big num">{latest.code}</p>
+        <p><span class="acc-chip acc-chip--neutral" data-delivered={latest.status === 'delivered' || undefined}>{statuses[latest.status] ?? a.nav.orders}</span> · <span class="num">{fmtDate(latest.createdAt)}</span></p>
+        <a class="acc-link" href={localePath(lang, '/account/sifarisler')}>{a.viewAll} →</a>
+      </>
+    ) : (
+      <>
+        <p>{a.noOrdersYet}</p>
+        <a class="acc-link" href={localePath(lang, '/catalog')}>{a.goCatalog} →</a>
+      </>
+    )}
+  </article>
+
+  <article class="acct-tile acc-card">
+    <h3>{a.savedCount}</h3>
+    <p class="acct-tile__big num">{saved}</p>
+    <a class="acc-link" href={localePath(lang, '/account/sevimlilerim')}>{a.viewAll} →</a>
+  </article>
+
+  <article class="acct-tile acc-card">
+    <h3>{a.defaultAddress}</h3>
+    {defaultAddr ? (
+      <>
+        <p>{[defaultAddr.city, defaultAddr.line1].filter(Boolean).join(', ')}</p>
+        <a class="acc-link" href={localePath(lang, '/account/unvanlarim')}>{a.manage} →</a>
+      </>
+    ) : (
+      <>
+        <p>{a.noDefaultAddress}</p>
+        <a class="acc-link" href={localePath(lang, '/account/unvanlarim')}>{a.addAddress} →</a>
+      </>
+    )}
+  </article>
+
+  <article class="acct-tile acc-card">
+    <h3>{a.nav.profile}</h3>
+    <p>{(user.firstName || user.lastName) ? `${user.firstName} ${user.lastName}`.trim() : user.email.replace(/^wa:/, '')}</p>
+    <a class="acc-link" href={localePath(lang, '/account/profil')}>{a.edit} →</a>
+  </article>
+</div>

@@ -41,6 +41,7 @@ const images = [
 </section>
 
 <script>
+  import { openDialog, closeDialog } from '../scripts/dialog';
   function bindProofLightbox() {
     document.querySelectorAll<HTMLElement>('[data-proof-section]').forEach((sec) => {
       if (sec.dataset.bound === '1') return;
@@ -59,12 +60,12 @@ const images = [
         img.src = src;
         img.alt = alt;
         if (caption) caption.textContent = alt;
-        if (!dlg.open) dlg.showModal();
+        openDialog(dlg, { trigger });
       });
 
-      dlg.querySelector('[data-proof-close]')?.addEventListener('click', () => dlg.close());
+      dlg.querySelector('[data-proof-close]')?.addEventListener('click', () => closeDialog(dlg));
       dlg.addEventListener('click', (e) => {
-        if (e.target === dlg) dlg.close();
+        if (e.target === dlg) closeDialog(dlg);
       });
     });
   }

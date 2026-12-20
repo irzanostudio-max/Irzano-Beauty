@@ -119,7 +119,7 @@ export function initBusinessLogicDeck(): void {
   btnTheme?.addEventListener('click', () => {
     const next = root.getAttribute('data-theme') === 'pearl' ? 'emerald-night' : 'pearl';
     root.setAttribute('data-theme', next);
-    btnTheme.textContent = next === 'pearl' ? 'Gecə · Obsidian' : 'Gündüz · Porcelain';
+    btnTheme.textContent = next === 'pearl' ? 'Gecə · Studio' : 'Gündüz · Porcelain';
   });
 
   btnPrint?.addEventListener('click', () => window.print());

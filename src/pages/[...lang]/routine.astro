@@ -107,7 +107,7 @@ const toggleUrl = (nextUnder300: boolean, nextBakuFirst: boolean) =>
         <a
           class="routine__toggle"
           href={toggleUrl(!under300, bakuFirst)}
-          aria-pressed={under300 ? 'true' : 'false'}
+          aria-current={under300 ? 'true' : 'false'}
         >
           <span class="routine__check" aria-hidden="true">{under300 ? '✓' : ''}</span>
           <span>{s.routine.under300}</span>
@@ -115,7 +115,7 @@ const toggleUrl = (nextUnder300: boolean, nextBakuFirst: boolean) =>
         <a
           class="routine__toggle"
           href={toggleUrl(under300, !bakuFirst)}
-          aria-pressed={bakuFirst ? 'true' : 'false'}
+          aria-current={bakuFirst ? 'true' : 'false'}
         >
           <span class="routine__check" aria-hidden="true">{bakuFirst ? '✓' : ''}</span>
           <span>{s.routine.bakuFirst}</span>

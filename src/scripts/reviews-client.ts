@@ -3,6 +3,7 @@ import { reviewLabels } from '../i18n/reviews';
 import { feedback } from '../i18n/feedback';
 import { openAuth } from './auth-modal';
 import { toast } from './toast';
+import { openDialog, closeDialog } from './dialog';
 import type { Lang } from '../lib/types';
 
 const rawLang = document.documentElement.lang;
@@ -16,7 +17,7 @@ const lightbox = document.querySelector<HTMLDialogElement>('#review-lightbox');
 
 document.querySelector('[data-reload-reviews]')?.addEventListener('click', () => location.reload());
 document.querySelectorAll('[data-rv-close]').forEach(button =>
-  button.addEventListener('click', () => button.closest('dialog')?.close()));
+  button.addEventListener('click', () => closeDialog(button.closest('dialog'))));
 const sort = document.querySelector<HTMLSelectElement>('[data-review-sort]');
 sort?.addEventListener('change', () => location.assign(sort.value));
 
@@ -30,7 +31,7 @@ if (lightbox) {
     lightbox.querySelector<HTMLImageElement>('[data-light-image]')!.src = el.querySelector('img')!.src;
     lightbox.querySelector('strong')!.textContent = [el.dataset.rating + '/5', el.dataset.profile, (index + 1) + ' / ' + items.length].filter(Boolean).join(' · ');
     lightbox.querySelector('p')!.textContent = el.dataset.excerpt ?? '';
-    if (!lightbox.open) lightbox.showModal();
+    openDialog(lightbox);
   };
   photos.forEach(el => el.onclick = () => show(items.findIndex(item => item.querySelector('img')!.src === el.querySelector('img')!.src)));
   lightbox.querySelector<HTMLElement>('.rv-pages')!.hidden = items.length <= 1;
@@ -41,7 +42,7 @@ if (lightbox) {
     if (event.key === 'ArrowRight') show(index+1);
   });
   lightbox.addEventListener('click', event => {
-    if (event.target === lightbox) lightbox.close();
+    if (event.target === lightbox) closeDialog(lightbox);
   });
 }
 
@@ -95,20 +96,40 @@ async function uploadImage(file: File) {
 }
 
 if (composer) {
-  try {
-    if (sessionStorage.getItem('irzano:compose') === location.pathname) {
-      sessionStorage.removeItem('irzano:compose');
-      if (location.hash === '#reviews') composer.showModal();
-    }
-  } catch { /* Explicit review button still works without browser storage. */ }
-  document.querySelector('[data-write-review]')?.addEventListener('click', () => composer.showModal());
-  composer.addEventListener('click', event => {
-    if (event.target === composer) composer.close();
-  });
   const form = composer.querySelector('form')!;
   const rating = form.querySelector<HTMLInputElement>('[name=rating]')!;
   const output = form.querySelector('output')!;
   const stars = [...form.querySelectorAll<HTMLButtonElement>('[data-star]')];
+  let escDiscardOnce = false;
+  let composerDirty = false;
+  form.addEventListener('input', () => { composerDirty = true; escDiscardOnce = false; });
+  const openComposer = (trigger?: HTMLElement | null) => {
+    escDiscardOnce = false;
+    openDialog(composer, {
+      trigger,
+      hasUnsavedChanges: () => composerDirty && !escDiscardOnce,
+      onConfirmDiscard: () => {
+        escDiscardOnce = true;
+        toast(locale === 'ru' ? 'Черновик не сохранён — нажмите Esc ещё раз для закрытия'
+          : locale === 'en' ? 'Draft not saved — press Esc again to discard'
+          : 'Məlumat saxlanılmayıb — bağlamaq üçün Esc düyməsini yenidən sıxın', { id: 'unsaved-review', type: 'warning', duration: 4000 });
+        return false;
+      },
+      onAfterClose: () => { escDiscardOnce = false; },
+    });
+  };
+  try {
+    if (sessionStorage.getItem('irzano:compose') === location.pathname) {
+      sessionStorage.removeItem('irzano:compose');
+      if (location.hash === '#reviews') openComposer();
+    }
+  } catch { /* Explicit review button still works without browser storage. */ }
+  document.querySelector<HTMLElement>('[data-write-review]')?.addEventListener('click', (e) => {
+    openComposer(e.currentTarget as HTMLElement);
+  });
+  composer.addEventListener('click', event => {
+    if (event.target === composer) closeDialog(composer);
+  });
   const draw = (n: number) => {
     stars.forEach((button,i) => button.classList.toggle('lit', i<n));
     output.value = l.levels[n];
@@ -197,7 +218,8 @@ if (composer) {
           result.error === 'eligibility' ? l.rule : result.error === 'denied' ? l.hidden : feedback('failed'));
         return;
       }
-      composer.close();
+      composerDirty = false;
+      closeDialog(composer, { immediate: true });
       const next = location.pathname + '?sort=new&result=saved#reviews';
       if (location.pathname + location.search + location.hash === next) location.reload();
       else location.replace(next);

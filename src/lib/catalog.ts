@@ -124,7 +124,7 @@ export const FOUND: readonly FoundPicture[] = foundData as unknown as FoundPictu
 
 export function foundPicture(name: string): FoundPicture {
   const picture = FOUND.find((f) => f.name === name);
-  if (!picture) throw new Error(`No found picture called ${name}; run npm run sync`);
+  if (!picture) throw new Error(`No found picture called ${name}`);
   return picture;
 }
 

@@ -11,7 +11,7 @@ function makeRow(overrides: Partial<ProductRow> & { id: string }): ProductRow {
     slug: overrides.id,
     type: 'product',
     status: 'published',
-    source: 'vault',
+    source: 'studio',
     index: 1,
     brandKey: 'Medik8',
     title: 'Sample Product',
@@ -79,8 +79,8 @@ describe('buildBusinessBlueprint', () => {
     expect(bp.stats.bakuStockCount).toBe(1);
     expect(bp.stats.euPreorderCount).toBe(5);
     expect(bp.stats.fromDb).toBe(true);
-    expect(bp.syncBridge.pullCommand).toBe('npm run pull-vault');
-    expect(bp.syncBridge.pushContentCommand).toBe('npm run db:sync-content');
+    expect(bp.architecture.mediaStore).toContain('Vercel Blob');
+    expect(bp.architecture.accessLabel).toContain('RBAC');
     expect(bp.settings.customsFreeLimitUsd).toBe(500);
     expect(bp.settings.customsLimitAzn).toBe(875);
     expect(bp.settings.paymentMode).toBe('gateway');

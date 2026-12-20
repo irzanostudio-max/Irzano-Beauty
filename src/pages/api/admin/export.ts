@@ -2,14 +2,11 @@ import type { APIRoute } from 'astro';
 import { canAccess } from '../../../lib/auth';
 import { listProductMedia, type MediaRow } from '../../../lib/media-repo';
 import { adminListProducts } from '../../../lib/product-repo';
-import { buildExport } from '../../../lib/vault-export';
+import { buildExport } from '../../../lib/catalog-export';
 
 export const prerender = false;
 
-/**
- * Owner-only download of admin-managed (partner) products in the vault's master-catalog shape.
- * Non-destructive — it returns a file; merging it into the vault stays a deliberate step.
- */
+/** Read-only catalog download for the owner. */
 export const GET: APIRoute = async ({ locals }) => {
   const user = locals.user;
   if (!user || !canAccess(user.role, 'export')) {

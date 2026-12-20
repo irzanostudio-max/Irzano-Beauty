@@ -39,7 +39,7 @@ async function seedProduct(p: SeedProduct): Promise<void> {
       (id, slug, type, status, source, idx, brand_key, title, official_name, category, subcategory,
        price_text, volume, price_min, price_max, fulfillment_mode, baku_stock_qty, source_country, cargo_class,
        weight_grams, created_at, updated_at)
-      VALUES (?, ?, 'product', ?, 'vault', 1, 'Kiko', 'Test', 'Test Product', 'makeup', '',
+      VALUES (?, ?, 'product', ?, 'studio', 1, 'Kiko', 'Test', 'Test Product', 'makeup', '',
        ?, ?, ?, ?, ?, ?, ?, 'standard_cosmetics_bags', 180, 1, 1)`,
     args: [
       p.id,

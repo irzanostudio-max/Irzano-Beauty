@@ -2,7 +2,6 @@
 import Base from '../../layouts/Base.astro';
 import { commerce } from '../../i18n/commerce';
 import { discovery } from '../../i18n/discovery';
-import { actions } from '../../i18n/actions';
 import { localePath, t } from '../../i18n/ui';
 import { resolveLang } from '../../lib/routes';
 import { safeJsonScript } from '../../lib/seo';
@@ -36,7 +35,6 @@ const clientConfig = {
     product: s.product,
     checkout: s.checkout,
     plus: d.basketPlus,
-    actions: actions(lang),
     addedBtn: cm.pdp.addedBtn,
   },
 };

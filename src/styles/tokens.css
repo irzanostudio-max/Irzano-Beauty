@@ -1,33 +1,39 @@
 @layer base {
 :root {
-  --bg: #f8f6f1;
-  --surface: #f2efe8;
+  --bg: #f8f3eb;
+  --surface: #f1eae0;
   --ground: #eae5db;
-  --ink: #1e201c;
-  --muted: #6c655a;
-  --deep: #18200d;
-  --accent: #2b3821;
-  --accent-ink: #f8f6f1;
+  --ink: #181a14;
+  --muted: #655f55;
+  --deep: #1a2114;
+  --accent: #303923;
+  --accent-ink: #f8f3eb;
   --field-1: #232d1a;
-  --field-1-ink: #f8f6f1;
-  --gold: #9a804f;
+  --field-1-ink: #f8f3eb;
+  --gold: #786037;
   --gold-soft: color-mix(in srgb, #9a804f 12%, transparent);
   --danger: #8c2d19;
   --stone: #a39a8a;
 
-  /* Architectural obsidian-emerald tokens for flagship hero & concierge surfaces */
-  --obsidian: #0f1610;
-  --obsidian-surface: #162018;
-  --obsidian-ink: #f8f5ee;
-  --obsidian-muted: #d2cbc0;
-  --obsidian-line: rgba(201, 169, 110, 0.28);
-  --champagne: #c9a96e;
+  /* Architectural Studio-emerald tokens for flagship hero & concierge surfaces */
+  --forest: #10120c;
+  --forest-surface: #1a2114;
+  --forest-ink: #f8f5ee;
+  --forest-muted: #d2cbc0;
+  --forest-line: rgba(201, 169, 110, 0.28);
+  --champagne: #d9c398;
 
   --line: color-mix(in srgb, var(--ink) 12%, transparent);
   --line-strong: color-mix(in srgb, var(--ink) 26%, transparent);
   --ink-soft: var(--muted);
 
-  --font-display: 'Onest Variable', 'Carlito', 'Calibri', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Cormorant Variable', Georgia, serif;
+  --radius-control: 7px;
+  --radius-photo: 8px;
+  --radius-panel: 12px;
+  --radius-dialog: 16px;
+  --focus: #866332;
+  --success: #25512a;
   --font-text: 'Onest Variable', 'Carlito', 'Calibri', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
   --step-small: clamp(0.8125rem, 0.79rem + 0.1vw, 0.875rem);
@@ -54,18 +60,35 @@
 
   --emerald: #165335;
   --emerald-soft: color-mix(in srgb, #165335 12%, transparent);
-  --emerald-ink: #f8f6f1;
+  --emerald-ink: #f8f3eb;
 
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-soft: cubic-bezier(0.33, 1, 0.68, 1);
-  --ease-silk: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
-  --dur-press: 120ms;
-  --dur-ui: 180ms;
-  --dur-move: 280ms;
-  --dur-smooth: 320ms;
-  --dur-enter: 420ms;
-  --stagger: 50ms;
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-change: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: var(--ease-enter);
+  --ease-soft: cubic-bezier(0.25, 0.9, 0.32, 1);
+  --ease-silk: cubic-bezier(0.19, 1, 0.22, 1);
+  --ease-spring: cubic-bezier(0.34, 1.48, 0.64, 1);
+
+  --t-press: 130ms;
+  --t-change: 240ms;
+  --t-toast-in: 300ms;
+  --t-toast-out: 200ms;
+  --t-dialog-in: 320ms;
+  --t-dialog-out: 200ms;
+  --t-sheet-in: 360ms;
+  --t-sheet-out: 220ms;
+  --t-page: 280ms;
+  --t-photo: 420ms;
+  --offset-small: 12px;
+  --offset-enter: 24px;
+
+  --dur-press: var(--t-press);
+  --dur-ui: var(--t-change);
+  --dur-move: var(--t-dialog-in);
+  --dur-smooth: 380ms;
+  --dur-enter: 620ms;
+  --stagger: 65ms;
 
   color-scheme: light;
 }

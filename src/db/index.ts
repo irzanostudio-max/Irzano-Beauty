@@ -3,19 +3,14 @@ import { drizzle } from 'drizzle-orm/libsql';
 import { migrate } from './migrate';
 import * as schema from './schema';
 
-/**
- * Reads a config var from Astro/Vite's `import.meta.env` (populated from `.env` in dev and inlined at
- * build) first, then `process.env` (production hosting vars). This module runs only in the Astro
- * runtime; standalone scripts create their own client.
- */
+/** Runtime credentials stay out of the production bundle. */
 function readEnv(name: string): string | undefined {
-  const meta = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-  return (meta?.[name] ?? process.env[name])?.trim() || undefined;
+  const value = process.env[name] ?? (import.meta.env.DEV ? import.meta.env[name] : undefined);
+  return value?.trim() || undefined;
 }
 
 function isLocalDev(): boolean {
-  const meta = (import.meta as unknown as { env?: Record<string, unknown> }).env;
-  return Boolean(meta?.DEV) && !meta?.PROD && process.env.NODE_ENV !== 'production';
+  return import.meta.env.DEV && !import.meta.env.PROD && process.env.NODE_ENV !== 'production';
 }
 
 function resolveDbConfig(): { url: string; authToken?: string } {

@@ -79,8 +79,8 @@ async function refreshSearchBlob(id: string): Promise<void> {
 /**
  * Fields a partner/owner edit writes; summaries and media are managed via separate sections.
  *
- * `title` is deliberately absent: on a vault row it is the post's own headline and differs from
- * the official product name, so writing the form's name into it would destroy vault copy on
+ * `title` is deliberately absent: on a studio row it is the post's own headline and differs from
+ * the official product name, so writing the form's name into it would destroy studio copy on
  * every save. The cost keys are included only when the editor may write them — omitted, not
  * nulled, so an UPDATE leaves the stored figures untouched.
  */
@@ -139,7 +139,7 @@ export async function updateProduct(id: string, v: NormalizedProduct, status: Pr
     .limit(1);
   if (!existing) return false;
   // A product the studio created itself has no separate post headline, so its title follows the
-  // name. A vault row's title belongs to the vault and is left alone.
+  // name. A studio row's title belongs to the studio and is left alone.
   const title = existing.source === 'partner' ? { title: v.name } : {};
   await db
     .update(products)
@@ -181,7 +181,7 @@ export async function updateProductCopy(id: string, copy: ProductCopy, safety?: 
   return true;
 }
 
-/** Reversible removal. Retain order references, vault metadata and media. */
+/** Reversible removal. Retain order references, studio metadata and media. */
 export async function unpublishProduct(id: string) {
   await ensureReady();
   const rows = await db.update(products).set({status:'draft',updatedAt:Date.now()})

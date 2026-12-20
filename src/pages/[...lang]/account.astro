@@ -1,103 +1,50 @@
 ---
-import '../../styles/cards.css';
-import { actions } from '../../i18n/actions';
-import { discovery } from '../../i18n/discovery';
+import '../../styles/account.css';
+import '../../styles/account-auth.css';
 import Base from '../../layouts/Base.astro';
-import ProductCard from '../../components/ProductCard.astro';
-import Consult from '../../components/Consult.astro';
-import { member } from '../../i18n/member';
-import AuthModal from '../../components/AuthModal.astro';
 import { authText } from '../../i18n/auth';
-import { localePath, t } from '../../i18n/ui';
-import { customer, favorites } from '../../lib/customer';
+import { SITE } from '../../config';
+import AuthModal from '../../components/AuthModal.astro';
+import AccountShell from '../../components/account/AccountShell.astro';
+import OverviewSection from '../../components/account/OverviewSection.astro';
+import { member } from '../../i18n/member';
+import { account } from '../../i18n/account';
+import { customer } from '../../lib/customer';
 import { resolveLang } from '../../lib/routes';
-import { getLiveCatalog } from '../../lib/live-catalog';
-import { client } from '../../db';
 
 export const prerender = false;
 const lang = resolveLang(Astro.params.lang);
 if (!lang) return new Response('Not found', { status: 404 });
-Astro.response.headers.set('Cache-Control','private, no-store');
-Astro.response.headers.set('X-Robots-Tag','noindex');
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
 const user = await customer(Astro.cookies);
 const m = member(lang);
-const a = authText(lang);
-const s = t(lang);
-const d = discovery(lang);
-const params = Astro.url.searchParams;
-const saved = user ? await favorites(user.id) : [];
-const live = saved.length ? await getLiveCatalog() : null;
-const products = saved.flatMap(id => live?.productById(id) ?? []);
-const history = user ? (await client.execute({
-  sql: `SELECT o.code,o.created_at,o.status,i.product_id,i.brand_snapshot,i.name_snapshot,p.slug
-    FROM orders o JOIN order_items i ON i.order_id=o.id
-    LEFT JOIN products p ON p.id=i.product_id AND p.status='published'
-    WHERE o.customer_id=? ORDER BY o.created_at DESC,o.code`,
-  args: [user.id],
-})).rows : [];
-const groups = new Map<string, typeof history>();
-for (const row of history) {
-  const code = String(row.code);
-  if (!groups.has(code)) groups.set(code, []);
-  groups.get(code)!.push(row);
-}
+const ac = account(lang);
+const auth=authText(lang);
 ---
 <Base lang={lang} title={m.title} description={m.intro}>
-<section class="member wrap">
-  <div class="member-grid">
-    <header class="member-heading">
-      <small>IRZANO BEAUTY STUDIO</small>
-      <h1>{m.title}</h1>
-      <p>{user ? user.email.replace(/^wa:/, '') : m.intro}</p>
-      {user && <form method="post" action="/api/customer">
-        <input type="hidden" name="lang" value={lang} />
-        <button class="text-link" name="action" value="logout">{m.logout} ↗</button>
-      </form>}
-    </header>
-    {!user ? <AuthModal lang={lang} inline /> : <section class="member-orders">
-      {params.get('claimed') === '1' && <p role="status" data-claim-done>{a.claimed}</p>}
-      {params.has('error') && <p role="alert" data-flash-error>{a.claimError}</p>}
-      <h2>{m.orders} · {groups.size}</h2>
-      {!groups.size && <p>{m.empty}</p>}
-      {Array.from(groups).map(([code, items]) => {
-        const st = String(items[0]?.status ?? 'new');
-        return <article>
-        <div class="member-orders__head">
-          <strong class="num">{code}</strong>
-          <span class="member-orders__status" data-delivered={st === 'delivered' || undefined}>{st}</span>
-          <button type="button" class="btn btn--outline btn--small" data-copy-code={code}>{actions(lang).copy}</button>
-          <span class="num">{new Date(Number(items[0].created_at)).toLocaleDateString(lang === 'ru' ? 'ru-RU' : lang === 'en' ? 'en-GB' : 'az-AZ')}</span>
+{!user ? <>
+  <section class="acct acct-auth wrap">
+    <div class="acct-auth__grid">
+      <aside class="acct-auth__hero">
+        <img src="/media/editorial/account-garden.webp" alt="" width="1344" height="756" fetchpriority="high" decoding="async" />
+        <div class="acct-auth__hero-copy">
+          <h1 class="acc-h1">{m.title}</h1>
+          <p>{m.authAside}</p>
         </div>
-        {items.map(row => <p>{row.slug ? <a href={localePath(lang,'/product/' + row.slug) + (row.status === 'delivered' ? '#reviews' : '')}>
-          {String(row.brand_snapshot)} {String(row.name_snapshot)} {row.status === 'delivered' && ' · ' + m.feedback}
-        </a> : String(row.name_snapshot)}</p>)}
-        <div class="trust-links">
-          <a class="text-link" href={localePath(lang,'/track') + '?code=' + encodeURIComponent(code)}>{s.nav.track} →</a>
-          <button type="button" class="btn btn--outline btn--small" data-reorder-ids={items.map(r => String(r.product_id)).join(',')}>
-            {d.reorder.button}
-          </button>
-        </div>
-      </article>;
-      })}
-      <details class="claim-order" open={params.has('error')}>
-        <summary>{a.claim}</summary>
-        <form method="post" action="/api/customer">
-          <input type="hidden" name="lang" value={lang} />
-          <input type="hidden" name="action" value="claim" />
-          <label>{s.track.code}<input name="code" required pattern="[Ii][Rr][Zz]-[0-9]{6}" maxlength="10" placeholder="IRZ-XXXXXX" /></label>
-          <label>{s.track.phone4}<input name="phone4" inputmode="numeric" required maxlength="4" pattern="[0-9]{4}" /></label>
-          <button type="submit" class="btn">{a.claim}</button>
-        </form>
-      </details>
-      <a href={localePath(lang, '/catalog')}>{s.nav.catalog} →</a>
-    </section>}
-  </div>
-  {user && <section class="member-saved" id="saved">
-    <h2>{m.saved} · {products.length}</h2>
-    <p data-empty-saved hidden={products.length > 0}>{m.hint}</p>
-    <div class="grid-products">{products.map(product => <ProductCard product={product} lang={lang} />)}</div>
-  </section>}
-  <Consult lang={lang} />
-
-</section>
+      </aside>
+      <div class="acct-auth__panel">
+        <AuthModal lang={lang} inline />
+        <div class="acct-promises"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C0 6 13 4 21 3C19 16 13 21 4 20M2 23L15 9"/></svg>{auth.original}</span>
+          <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 9-4 9 4-9 4zM3 6v11l9 5m0-12v12m9-16v6M15 18l2 2 5-6"/></svg>{auth.returns}</span></div>
+      </div>
+    </div>
+  </section>
+  <section class="acct wrap"><a class="acct-help" href={'https://wa.me/'+SITE.whatsapp}>{lang==='az'?'Hesabınızla bağlı kömək lazımdır?':lang==='ru'?'Нужна помощь с аккаунтом?':'Need help with your account?'} <strong><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17a9.5 9.5 0 1 1 3.5 3L2 22l2-5Z"/><path d="M8 7c-3 2 5 12 8 9l1-1-3-2-1 1c-2-1-3-2-3-3l1-1-2-3Z"/></svg> WhatsApp ↗</strong></a></section>
+</> : (
+  <AccountShell lang={lang} user={user} active="overview" intro={ac.overviewIntro}>
+    <OverviewSection lang={lang} user={user} />
+    <section class="recent" hidden data-recent><div><h2>{m.recent}</h2><button type="button">{m.clear}</button></div><nav></nav></section>
+  </AccountShell>
+)}
 </Base>

@@ -23,7 +23,7 @@ describe('az-regions', () => {
     expect(getDistrictsForCity('unknown')).toEqual([]);
   });
 
-  it('formats local AZ digits into Trendyol-style phone mask', () => {
+  it('formats local AZ digits into phone mask', () => {
     expect(formatAzLocalMask('993442414')).toBe('(99) 344 24 14');
     expect(formatAzLocalMask('+994501234567')).toBe('(50) 123 45 67');
     expect(formatAzLocalMask('0559876543')).toBe('(55) 987 65 43');

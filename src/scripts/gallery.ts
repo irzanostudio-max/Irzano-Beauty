@@ -1,4 +1,5 @@
-// Product page gallery: hover-switch thumbnails, stage arrows, cursor zoom lens + side magnifier, mobile swipe, and lightbox.
+// Product page gallery: hover-switch thumbnails, stage arrows, pointer zoom lens + side magnifier, mobile swipe, and lightbox.
+import { openDialog, closeDialog } from './dialog';
 
 function initGallery(): void {
   const gallery = document.querySelector<HTMLElement>('[data-gallery]');
@@ -15,16 +16,22 @@ function initGallery(): void {
   const zoomPanel = gallery.querySelector<HTMLElement>('[data-zoom-panel]');
   const zoomImg = gallery.querySelector<HTMLImageElement>('[data-zoom-img]');
   const lightbox = document.querySelector<HTMLDialogElement>('[data-pdp-lightbox]');
+  const lightboxStage = lightbox?.querySelector<HTMLElement>('[data-pdp-lightbox-stage]');
   const lightboxImg = lightbox?.querySelector<HTMLImageElement>('[data-pdp-lightbox-img]');
   const lightboxCap = lightbox?.querySelector<HTMLElement>('[data-pdp-lightbox-cap]');
+  const lightboxZoomBtn = lightbox?.querySelector<HTMLButtonElement>('[data-pdp-lightbox-zoom]');
+  const lightboxPrev = lightbox?.querySelector<HTMLButtonElement>('[data-pdp-lightbox-prev]');
+  const lightboxNext = lightbox?.querySelector<HTMLButtonElement>('[data-pdp-lightbox-next]');
   const zoomTrigger = gallery.querySelector<HTMLButtonElement>('[data-stage-zoom-btn]');
 
   if (!media.length) return;
   let active = Math.max(0, media.findIndex((m) => !m.hidden));
   let request = 0;
   let hoverTimer = 0;
+  let lbZoomed = false;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const fineDesktop = window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 960px)');
+  const imageIndices = media.map((m, i) => (m instanceof HTMLImageElement ? i : -1)).filter((i) => i >= 0);
 
   function syncZoomSource(): void {
     const activeEl = media[active];
@@ -233,31 +240,108 @@ function initGallery(): void {
   }
 
   // Lightbox for click/tap inspection (especially helpful on mobile & touch screens)
-  function openLightbox(): void {
+  function setLightboxZoom(next: boolean): void {
+    lbZoomed = next;
+    lightboxStage?.classList.toggle('is-zoomed', next);
+    lightboxZoomBtn?.setAttribute('aria-pressed', next ? 'true' : 'false');
+    if (!next && lightboxStage) {
+      lightboxStage.scrollTop = 0;
+      lightboxStage.scrollLeft = 0;
+    }
+  }
+
+  function renderLightboxSlide(): void {
+    const activeEl = media[active];
+    if (!(activeEl instanceof HTMLImageElement) || !lightboxImg) return;
+    setLightboxZoom(false);
+    const nextSrc = activeEl.dataset.zoomSrc || activeEl.currentSrc || activeEl.src;
+    if (lightboxImg.getAttribute('src') !== nextSrc) {
+      lightboxImg.src = nextSrc;
+    }
+    lightboxImg.alt = activeEl.alt;
+    if (lightboxCap) {
+      lightboxCap.textContent = `${active + 1} / ${media.length} · ${activeEl.alt}`;
+    }
+  }
+
+  async function stepLightbox(delta: number): Promise<void> {
+    if (imageIndices.length <= 1) return;
+    const pos = Math.max(0, imageIndices.indexOf(active));
+    const targetIdx = imageIndices[(pos + delta + imageIndices.length) % imageIndices.length];
+    if (typeof targetIdx === 'number') {
+      await show(targetIdx);
+      renderLightboxSlide();
+    }
+  }
+
+  function openLightbox(trigger?: HTMLElement | null): void {
     const activeEl = media[active];
     if (!(activeEl instanceof HTMLImageElement) || !lightbox || !lightboxImg) return;
-    lightboxImg.src = activeEl.dataset.zoomSrc || activeEl.currentSrc || activeEl.src;
-    lightboxImg.alt = activeEl.alt;
-    if (lightboxCap) lightboxCap.textContent = `${active + 1} / ${media.length} · ${activeEl.alt}`;
-    if (!lightbox.open) lightbox.showModal();
+    renderLightboxSlide();
+    openDialog(lightbox, {
+      trigger: trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null),
+      onAfterClose: () => setLightboxZoom(false),
+    });
   }
 
   zoomTrigger?.addEventListener('click', (e) => {
     e.stopPropagation();
-    openLightbox();
+    openLightbox(zoomTrigger);
   });
 
   stage?.addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest('button, video')) return;
-    if (!fineDesktop.matches) openLightbox();
+    if (!fineDesktop.matches) openLightbox(zoomTrigger ?? stage);
+  });
+
+  lightboxZoomBtn?.addEventListener('click', () => setLightboxZoom(!lbZoomed));
+  lightboxImg?.addEventListener('click', () => setLightboxZoom(!lbZoomed));
+  lightboxPrev?.addEventListener('click', () => void stepLightbox(-1));
+  lightboxNext?.addEventListener('click', () => void stepLightbox(1));
+
+  lightbox?.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      void stepLightbox(-1);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      void stepLightbox(1);
+    }
   });
 
   lightbox?.addEventListener('click', (e) => {
     const target = e.target as HTMLElement;
-    if (target === lightbox || target.closest('[data-pdp-lightbox-close]')) {
-      lightbox.close();
+    if (target === lightbox || target === lightboxStage || target.closest('[data-pdp-lightbox-close]')) {
+      closeDialog(lightbox);
     }
   });
+
+  if (lightboxStage && imageIndices.length > 1) {
+    let lbX = 0;
+    let lbY = 0;
+    let lbSingle = false;
+    lightboxStage.addEventListener(
+      'touchstart',
+      (e) => {
+        lbSingle = !lbZoomed && e.touches.length === 1;
+        lbX = e.touches[0]?.clientX ?? 0;
+        lbY = e.touches[0]?.clientY ?? 0;
+      },
+      { passive: true },
+    );
+    lightboxStage.addEventListener(
+      'touchend',
+      (e) => {
+        if (!lbSingle || lbZoomed) return;
+        const dx = (e.changedTouches[0]?.clientX ?? lbX) - lbX;
+        const dy = (e.changedTouches[0]?.clientY ?? lbY) - lbY;
+        if (Math.abs(dx) > Math.max(42, Math.abs(dy) * 1.4)) {
+          void stepLightbox(dx < 0 ? 1 : -1);
+        }
+      },
+      { passive: true },
+    );
+  }
 
   // Mobile touch swipe
   if (stage && media.length > 1) {

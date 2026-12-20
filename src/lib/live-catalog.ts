@@ -2,10 +2,7 @@ import { asc, eq } from 'drizzle-orm';
 import { db, ensureReady } from '../db';
 import { productMedia, products as productsTable } from '../db/schema';
 import {
-  BRANDS as STATIC_BRANDS,
   CATEGORY_ORDER,
-  GUIDES as STATIC_GUIDES,
-  PRODUCTS as STATIC_PRODUCTS,
   type Brand,
 } from './catalog';
 import type { MediaRow } from './media-repo';
@@ -15,7 +12,7 @@ import type { ProductRow } from './product-repo';
 import { brandName, cleanName, productSlug, slugify } from './text';
 import type { ImageMedia, Media, Product } from './types';
 
-/** Vault video clips verified to be personal/travel footage rather than product shots. */
+/** studio video clips verified to be personal/travel footage rather than product shots. */
 const BLOCKED_CLIPS = new Set(['p/Dcd2YnptlHp/2.mp4']);
 
 const LIVE_TTL_MS = 30_000;
@@ -83,7 +80,6 @@ function combineRanges(ranges: readonly (PriceRange | null)[]): PriceRange | nul
 export function buildLiveCatalog(
   rows: readonly ProductRow[],
   mediaRows: readonly MediaRow[],
-  staticMediaById?: ReadonlyMap<string, readonly Media[]>,
 ): LiveCatalog {
   const mediaByProduct = new Map<string, MediaRow[]>();
   for (const m of mediaRows) {
@@ -104,8 +100,7 @@ export function buildLiveCatalog(
     if (usedSlugs.has(slug)) slug = `${slug}-${slugify(r.id).slice(0, 6)}`;
     usedSlugs.add(slug);
 
-    const dbMedia = toMediaList(mediaByProduct.get(r.id) ?? []);
-    const media = dbMedia.length > 0 ? dbMedia : (staticMediaById?.get(r.id) ?? []);
+    const media = toMediaList(mediaByProduct.get(r.id) ?? []);
     const inStockBaku = r.fulfillmentMode === 'baku_stock' && r.bakuStockQty > 0;
 
     const item: Product = {
@@ -210,8 +205,6 @@ function wrapCatalog(
   };
 }
 
-const STATIC_MEDIA_MAP = new Map([...STATIC_PRODUCTS, ...STATIC_GUIDES].map((p) => [p.id, p.media]));
-const STATIC_FALLBACK = wrapCatalog(STATIC_PRODUCTS, STATIC_GUIDES, STATIC_BRANDS, false);
 
 let cached: { value: LiveCatalog; expiresAt: number } | null = null;
 let inFlight: Promise<LiveCatalog> | null = null;
@@ -223,7 +216,7 @@ export function invalidateLiveCatalogCache(): void {
 
 /**
  * Loads the live published catalog from Turso/libSQL with a short 30s TTL cache and in-flight
- * promise deduplication. Falls back cleanly to build-time `catalog.json` if the DB is unavailable.
+ * promise deduplication.
  */
 export async function getLiveCatalog(): Promise<LiveCatalog> {
   const now = Date.now();
@@ -236,12 +229,16 @@ export async function getLiveCatalog(): Promise<LiveCatalog> {
         db.select().from(productsTable).where(eq(productsTable.status, 'published')).orderBy(asc(productsTable.index)),
         db.select().from(productMedia).orderBy(asc(productMedia.position)),
       ]);
-      const live = buildLiveCatalog(rows, media, STATIC_MEDIA_MAP);
+      const live = buildLiveCatalog(rows, media);
       cached = { value: live, expiresAt: Date.now() + LIVE_TTL_MS };
       return live;
     } catch (err) {
-      console.warn('[live-catalog] falling back to static catalog.json:', err instanceof Error ? err.message : err);
-      return STATIC_FALLBACK;
+      // Stale-while-error: keep serving the last verified DB snapshot during transient Turso blips.
+      if (cached) {
+        console.warn('[live-catalog] transient DB error, serving stale cached snapshot');
+        return cached.value;
+      }
+      throw err;
     } finally {
       inFlight = null;
     }

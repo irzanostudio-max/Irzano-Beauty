@@ -19,7 +19,7 @@ beforeAll(async () => {
     sql: `INSERT INTO products (
             id, slug, type, status, source, idx, brand_key, title, official_name, category, subcategory,
             created_at, updated_at
-          ) VALUES ('qa_p1', 'qa-p1', 'product', 'published', 'vault', 0, 'Medik8', 'Retinal', 'Medik8 Retinal', '01_Skincare_Deri_Baximi', '', ?, ?)`,
+          ) VALUES ('qa_p1', 'qa-p1', 'product', 'published', 'studio', 0, 'Medik8', 'Retinal', 'Medik8 Retinal', '01_Skincare_Deri_Baximi', '', ?, ?)`,
     args: [now, now],
   });
   mod = await import('./questions-repo');

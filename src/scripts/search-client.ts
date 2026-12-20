@@ -1,4 +1,5 @@
 import { toast } from './toast';
+import { openDialog, closeDialog } from './dialog';
 import { actions } from '../i18n/actions';
 import { formatRange, priceRange } from '../lib/price';
 import { foldSearch, matchesSearchQuery } from '../lib/search';
@@ -119,7 +120,6 @@ let cache: SearchEntry[] | null = null;
 let metaCache: SearchMeta | null = null;
 let loadingPromise: Promise<SearchEntry[] | null> | null = null;
 let metaPromise: Promise<SearchMeta | null> | null = null;
-let lastOpener: HTMLElement | null = null;
 let searchLogTimer = 0;
 
 async function ensureCatalog(force = false): Promise<SearchEntry[] | null> {
@@ -434,10 +434,8 @@ async function renderModal(query: string, force = false): Promise<void> {
 async function openSearch(opener?: HTMLElement | null): Promise<void> {
   const dialog = getDialog();
   if (!dialog) return;
-  lastOpener = opener ?? (document.activeElement as HTMLElement | null);
-  if (!dialog.open) dialog.showModal();
   const input = getInput();
-  input?.focus();
+  openDialog(dialog, { trigger: opener, initialFocus: input });
   await renderModal(input?.value ?? '');
 }
 
@@ -450,11 +448,11 @@ document.addEventListener('click', (e) => {
   }
   const dialog = getDialog();
   if (t.closest('[data-search-close]') || e.target === dialog) {
-    dialog?.close();
+    closeDialog(dialog);
     return;
   }
   const openMenu = document.querySelector<HTMLDetailsElement>('[data-mobile-menu][open]');
-  if (openMenu && !openMenu.contains(t)) {
+  if (openMenu && (t.closest('[data-menu-backdrop]') || !openMenu.contains(t))) {
     openMenu.removeAttribute('open');
   }
   document.querySelectorAll<HTMLElement>('[data-inline-search]').forEach((wrap) => {
@@ -470,11 +468,12 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (dialog?.open) {
       e.preventDefault();
-      dialog.close();
+      closeDialog(dialog);
       return;
     }
     const openMenu = document.querySelector<HTMLDetailsElement>('[data-mobile-menu][open]');
     if (openMenu) {
+      e.preventDefault();
       openMenu.removeAttribute('open');
       openMenu.querySelector<HTMLElement>('summary')?.focus();
       return;
@@ -501,13 +500,6 @@ function bindSearchDialog(): void {
   const dialog = getDialog();
   if (!dialog || dialog.dataset.bound === '1') return;
   dialog.dataset.bound = '1';
-
-  dialog.addEventListener('close', () => {
-    if (lastOpener && document.contains(lastOpener)) {
-      lastOpener.focus();
-    }
-    lastOpener = null;
-  });
 
   const dialogForm = getDialog()?.querySelector<HTMLFormElement>('[data-search-dialog-form]');
   dialogForm?.addEventListener('submit', (e) => {

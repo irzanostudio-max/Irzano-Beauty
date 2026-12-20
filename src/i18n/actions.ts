@@ -3,8 +3,9 @@ import type { Lang } from '../lib/types';
 export function actions(lang: Lang) {
   const tr = (az: string, ru: string, en: string) => ({ az, ru, en })[lang];
   return {
-    view: tr('Səbətə bax →', 'В корзину →', 'View basket →'),
-    added: (name: string) => tr(`${name} səbətə əlavə edildi`, `${name} добавлено в корзину`, `${name} added to basket`),
+    view: tr('Səbətə bax', 'В корзину', 'View basket'),
+    added: (_name = '') => tr('Məhsul səbətə əlavə edildi', 'Товар добавлен в корзину', 'Product added to basket'),
+    addedNamed: (name: string) => tr(`${name} səbətə əlavə edildi`, `${name} добавлено в корзину`, `${name} added to basket`),
     bundle: tr('Seçilən məhsullar səbətə əlavə edildi', 'Выбранные товары добавлены в корзину', 'Selected items added to basket'),
     removed: (name: string) => tr(`${name} səbətdən silindi`, `${name} удалено из корзины`, `${name} removed from basket`),
     undo: tr('Geri qaytar', 'Вернуть', 'Undo'),

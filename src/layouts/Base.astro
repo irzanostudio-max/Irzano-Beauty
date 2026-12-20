@@ -1,4 +1,7 @@
 ---
+import serifLatin from '@fontsource-variable/cormorant/files/cormorant-latin-wght-normal.woff2?url';
+import serifAZ from '@fontsource-variable/cormorant/files/cormorant-latin-ext-wght-normal.woff2?url';
+import serifRU from '@fontsource-variable/cormorant/files/cormorant-cyrillic-wght-normal.woff2?url';
 import ToastHost from '../components/ToastHost.astro';
 import AuthModal from '../components/AuthModal.astro';
 import '../styles/fonts.css';
@@ -76,35 +79,66 @@ const preloads: Record<Lang, string[]> = {
       window.addEventListener('pagereveal', (event) => {
         const transition = event.viewTransition;
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          transition?.skipTransition();
           return;
         }
-        if (document.querySelector('[data-vt-own]')) return;
         const clear = () => document.querySelectorAll('[data-vt-marked]').forEach(el => {
           el.style.viewTransitionName = '';
           delete el.dataset.vtMarked;
         });
+
+        let savedSource = null;
+        try {
+          const raw = sessionStorage.getItem('irzano-vt-source');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Date.now() - (parsed.ts || 0) < 15000) savedSource = parsed;
+          }
+        } catch {}
+
+        const own = document.querySelector('[data-vt-own]');
+        if (own) {
+          const ownReady = own instanceof HTMLImageElement && own.complete && own.naturalWidth > 0;
+          const matchesForward = savedSource && savedSource.ready && savedSource.path === location.pathname;
+          if (!transition || !ownReady || !matchesForward) {
+            own.style.viewTransitionName = '';
+            delete own.dataset.vtMarked;
+          } else {
+            transition.finished.then(() => {
+              try { sessionStorage.removeItem('irzano-vt-source'); } catch {}
+            }, () => {});
+          }
+          return;
+        }
+
         clear();
         const from = window.navigation?.activation?.from?.url;
         if (!transition || !from || !new URL(from).pathname.includes('/product/')) return;
         const path = new URL(from).pathname;
+        let matched = null;
         for (const link of document.querySelectorAll('a[data-morph]')) {
           if (link.pathname !== path) continue;
-          const img = (link.closest('[data-morph-root]') || link).querySelector('img');
+          const root = link.closest('[data-morph-root]') || link;
+          const img = root.querySelector('.card__pic picture img') || root.querySelector('.card__pic > img:not(.card__alt)') || root.querySelector('img:not(.card__alt)');
           const rect = img?.getBoundingClientRect();
+          if (!(img instanceof HTMLImageElement) || !img.complete || img.naturalWidth <= 0) continue;
           if (!rect || !rect.width || rect.bottom <= 0 || rect.top >= innerHeight) continue;
-          img.style.viewTransitionName = 'product-hero';
-          img.dataset.vtMarked = '';
+          matched = img;
+          if (savedSource?.id && root.getAttribute('data-id') === savedSource.id) break;
+        }
+        if (matched) {
+          matched.style.viewTransitionName = 'product-hero';
+          matched.dataset.vtMarked = '';
           transition.finished.then(clear, clear);
-          break;
         }
       });
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{fullTitle}</title>
     <meta name="description" content={metaDescription} />
-    <meta name="theme-color" content={darkHero ? '#0f1610' : '#f8f6f1'} />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content={darkHero ? '#10120c' : '#f8f3eb'} />
+    <link rel="icon" href="/brand/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/brand/app.png" />
+    {([serifLatin, ...(lang === 'en' ? [] : [lang === 'az' ? serifAZ : serifRU])]).map((href) => <link rel="preload" as="font" type="font/woff2" href={href} crossorigin />)}
     {preloads[lang].map((href) => <link rel="preload" as="font" type="font/woff2" href={href} crossorigin />)}
     <link rel="canonical" href={absolute(localePath(lang, here))} />
     {LANGS.map((l) => <link rel="alternate" hreflang={l} href={absolute(localePath(l, here))} />)}
@@ -115,7 +149,11 @@ const preloads: Record<Lang, string[]> = {
     <meta property="og:description" content={metaDescription} />
     <meta property="og:url" content={absolute(localePath(lang, here))} />
     <meta property="og:locale" content={lang === 'az' ? 'az_AZ' : lang === 'ru' ? 'ru_RU' : 'en_GB'} />
+    {LANGS.filter((l) => l !== lang).map((l) => (
+      <meta property="og:locale:alternate" content={l === 'az' ? 'az_AZ' : l === 'ru' ? 'ru_RU' : 'en_GB'} />
+    ))}
     {shareImage && <meta property="og:image" content={shareImage} />}
+    {shareImage && <meta property="og:image:alt" content={fullTitle} />}
     {/* Instagram, Telegram and WhatsApp all read the Twitter card, which is where most links are shared. */}
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={fullTitle} />
@@ -136,7 +174,7 @@ const preloads: Record<Lang, string[]> = {
     <Header lang={lang} hasInlineSearch={hasInlineSearch} darkHero={darkHero} />
     <main id="main" data-product-id={productId || undefined}>
       <slot />
-      {(productId || here === '/' || here === '/account') && <section class="wrap recent" hidden data-recent>
+      {(productId || here === '/') && <section class="wrap recent" hidden data-recent>
         <div><h2>{member(lang).recent}</h2><button type="button">{member(lang).clear}</button></div>
         <nav></nav>
       </section>}

@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS login_rate_limits (
 CREATE TABLE IF NOT EXISTS products (
   id TEXT PRIMARY KEY, slug TEXT NOT NULL UNIQUE,
   type TEXT NOT NULL DEFAULT 'product', status TEXT NOT NULL DEFAULT 'published',
-  source TEXT NOT NULL DEFAULT 'vault', idx INTEGER NOT NULL DEFAULT 0,
+  source TEXT NOT NULL DEFAULT 'studio', idx INTEGER NOT NULL DEFAULT 0,
   brand_key TEXT NOT NULL, title TEXT NOT NULL, official_name TEXT NOT NULL,
   category TEXT NOT NULL, subcategory TEXT NOT NULL DEFAULT '',
   price_text TEXT NOT NULL DEFAULT '', price_min REAL, price_max REAL,
@@ -60,8 +60,30 @@ CREATE INDEX IF NOT EXISTS media_product ON product_media(product_id);
 CREATE TABLE IF NOT EXISTS customers (
   id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL,
   email_verified INTEGER NOT NULL DEFAULT 0, display_name TEXT NOT NULL DEFAULT '',
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  first_name TEXT NOT NULL DEFAULT '', last_name TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '', avatar_key TEXT NOT NULL DEFAULT '',
+  locale TEXT NOT NULL DEFAULT '',
+  notify_order INTEGER NOT NULL DEFAULT 1, notify_marketing INTEGER NOT NULL DEFAULT 0,
+  pending_email TEXT NOT NULL DEFAULT '', pending_email_expires_at INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS customer_addresses (
+  id TEXT PRIMARY KEY,
+  customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+  label TEXT NOT NULL DEFAULT '',
+  recipient TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  region TEXT NOT NULL DEFAULT '',
+  city TEXT NOT NULL DEFAULT '',
+  line1 TEXT NOT NULL DEFAULT '',
+  line2 TEXT NOT NULL DEFAULT '',
+  postal TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  is_default INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS customer_addresses_owner ON customer_addresses(customer_id, is_default DESC, created_at);
 CREATE TABLE IF NOT EXISTS customer_otps (
   id TEXT PRIMARY KEY, email TEXT NOT NULL, code_hash TEXT NOT NULL,
   attempts INTEGER NOT NULL DEFAULT 0, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL
@@ -74,8 +96,10 @@ CREATE TABLE IF NOT EXISTS customer_identities (
   PRIMARY KEY(provider, subject), UNIQUE(customer_id, provider)
 );
 CREATE TABLE IF NOT EXISTS customer_sessions (
-  digest TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id), expires INTEGER NOT NULL
+  digest TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers(id), expires INTEGER NOT NULL,
+  created_at INTEGER NOT NULL DEFAULT 0, agent TEXT NOT NULL DEFAULT '', last_seen_at INTEGER NOT NULL DEFAULT 0
 );
+CREATE INDEX IF NOT EXISTS customer_sessions_owner ON customer_sessions(customer_id);
 CREATE INDEX IF NOT EXISTS customer_expiry ON customer_sessions(expires);
 CREATE TABLE IF NOT EXISTS customer_limits (
   digest TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires INTEGER NOT NULL
@@ -131,7 +155,7 @@ CREATE TABLE IF NOT EXISTS product_alerts (
 );
 CREATE INDEX IF NOT EXISTS alerts_product_status ON product_alerts(product_id, status, created_at);
 CREATE TABLE IF NOT EXISTS orders (
-  customer_id TEXT REFERENCES customers(id),
+  customer_id TEXT REFERENCES customers(id), claimable INTEGER NOT NULL DEFAULT 1,
   id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, status TEXT NOT NULL DEFAULT 'received',
   lang TEXT NOT NULL DEFAULT 'az', customer_name TEXT NOT NULL, phone TEXT NOT NULL,
   contact TEXT NOT NULL DEFAULT '', fin_code TEXT, delivery_method TEXT NOT NULL DEFAULT 'pickup',

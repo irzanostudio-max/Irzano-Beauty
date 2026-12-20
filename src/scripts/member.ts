@@ -35,7 +35,7 @@ async function toggle(id: string, action: string) {
   if (saved.has(id) !== (action === 'save')) throw Error();
   toast(action === 'save' ? feedback.saved : feedback.unsaved, {
     type: 'success',
-    action: { label: feedback.favourites, run: () => location.assign(prefix + '/account#saved') },
+    action: { label: feedback.favourites, run: () => location.assign(prefix + '/account/sevimlilerim#saved') },
   });
   paint();
   if (action === 'remove') {
@@ -43,6 +43,8 @@ async function toggle(id: string, action: string) {
       if (card.dataset.id === id) card.remove();
     });
     const empty = document.querySelector<HTMLElement>('[data-empty-saved]');
+    const counter=document.querySelector('[data-saved-count]');
+    if(counter) counter.textContent=String(document.querySelectorAll('#saved [data-card]').length);
     if (empty) empty.hidden = !!document.querySelector('#saved [data-card]');
   }
 }
@@ -54,6 +56,15 @@ async function init() {
   active = data.active;
   saved = new Set(data.saved);
   link?.classList.toggle('active', data.active);
+  if (link && data.active) {
+    const view=document.createElement('span');
+    view.className='member-avatar';
+    view.dataset.avatarView='';
+    view.dataset.initials=data.initials;
+    view.textContent=data.initials;
+    if(data.avatar){const img=new Image(30,30);img.alt='';img.src=data.avatar;view.replaceChildren(img)}
+    link.replaceChildren(view);
+  }
   paint();
   let pending: string | null = null;
   try { pending = sessionStorage.getItem('irzano-pending-fav'); }
@@ -81,7 +92,7 @@ if (result?.dataset.trackResult) {
   toast(result.dataset.trackResult, { type: result.dataset.failed ? 'error' : 'success' });
 }
 window.addEventListener('pageshow', e => {
-  if (e.persisted && /\/(account|track|checkout)\/?$/.test(location.pathname)) return location.reload();
+  if (e.persisted && /\/(account(?:\/.*)?|track|checkout)\/?$/.test(location.pathname)) return location.reload();
   if (e.persisted) ready = init().catch(showError);
 });
 const grid = document.querySelector('.grid-products');

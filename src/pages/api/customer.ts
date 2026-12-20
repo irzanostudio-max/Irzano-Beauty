@@ -1,5 +1,7 @@
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
+import { initials, avatarUrl } from '../../lib/avatar';
+import { recoverPassword } from '../../lib/customer-security';
 import { client } from '../../db';
 import { authenticate, claimOrder, customer, favorites, logout, startCustomerSession } from '../../lib/customer';
 import { normalizeWhatsappPhone, sendOtp, verifyOtp } from '../../lib/customer-otp';
@@ -13,7 +15,13 @@ const headers = { 'Cache-Control': 'private, no-store' };
 export const GET: APIRoute = async ({ cookies }) => {
   const user = await customer(cookies);
   return Response.json(
-    { active: !!user, verified: !!user?.verified, saved: user ? await favorites(user.id) : [] },
+    {
+      avatar: user ? avatarUrl(user.avatarKey) : '',
+      initials: user ? initials(user.firstName, user.lastName, user.name, user.email) : '',
+      active: !!user,
+      verified: !!user?.verified,
+      saved: user ? await favorites(user.id) : [],
+    },
     { headers },
   );
 };
@@ -23,6 +31,7 @@ export const POST: APIRoute = async (ctx) => {
   const data = await request.formData().catch(() => null);
   if (!data) return Response.json({ success: false, error: 'invalid' }, { status: 400, headers });
   const value = (key: string) => String(data.get(key) ?? '');
+  const agent = request.headers.get('user-agent') ?? '';
   const lang = resolveLang(value('lang')) ?? 'az';
   const account = localePath(lang, '/account');
   const action = value('action');
@@ -33,19 +42,53 @@ export const POST: APIRoute = async (ctx) => {
       ? next
       : account;
   const json = action.startsWith('otp-') || request.headers.get('accept')?.includes('application/json');
+  const errorStatus = (error: string) =>
+    error === 'limit' || error === 'rate_limit' || error === 'cooldown'
+      ? 429
+      : error === 'unavailable'
+        ? 503
+        : error === 'invalid'
+          ? 400
+          : 422;
   const fail = (error: string) =>
     json
-      ? Response.json({ success: false, error }, { headers })
+      ? Response.json({ success: false, error }, { status: errorStatus(error), headers })
       : redirect(account + '?' + new URLSearchParams({ error, next: target }), 303);
   const done = (query: string) =>
     json ? Response.json({ success: true }, { headers }) : redirect(account + query, 303);
   try {
+    if (action === 'reset-send' || action === 'reset-confirm') {
+      const phone = normalizeWhatsappPhone(value('phone'));
+      if (value('channel') !== 'whatsapp' && !z.email().max(254).safeParse(value('email').trim()).success) {
+        return Response.json({success:false,error:'invalid'},{status:422,headers});
+      }
+      const address =
+        value('channel') === 'whatsapp' ? (phone ? 'wa:' + phone : '') : value('email').trim().toLowerCase();
+      const result = await recoverPassword(
+        cookies,
+        address,
+        ctx.clientAddress,
+        lang,
+        ctx.url.origin,
+        action === 'reset-confirm',
+        value('code'),
+        value('newPassword'),
+      );
+      return Response.json(result, { headers, status: result.success ? 200 : 422 });
+    }
     if (action === 'logout') {
       await logout(cookies);
       return done('?signedOut=1');
     }
     if (action === 'login' || action === 'otp-send' || action === 'otp-verify') {
       const channel = value('channel') === 'whatsapp' ? 'whatsapp' : 'email';
+      if (channel === 'whatsapp' && action === 'login') {
+        const phone = normalizeWhatsappPhone(value('phone'));
+        const pw = value('password');
+        if (!phone || pw.length < 10 || pw.length > 128) return fail('invalid');
+        const status = await authenticate(cookies, 'wa:' + phone, pw, ctx.clientAddress, agent);
+        return status === 'success' ? done('') : fail(status);
+      }
       if (channel === 'whatsapp' && (action === 'otp-send' || action === 'otp-verify')) {
         const phone = normalizeWhatsappPhone(value('phone'));
         if (!phone) return fail('invalid');
@@ -58,7 +101,7 @@ export const POST: APIRoute = async (ctx) => {
         const result = await verifyOtp(cookies, key, ctx.clientAddress, value('code'));
         if (result !== 'success') return fail(result);
         const user = await verifiedCustomer(key);
-        const session = await startCustomerSession(cookies, user.id, key);
+        const session = await startCustomerSession(cookies, user.id, key, undefined, agent);
         if (!session) return fail('unavailable');
         return Response.json({ success: true, registered: user.registered, claimed: session.claimed }, { headers });
       }
@@ -74,13 +117,13 @@ export const POST: APIRoute = async (ctx) => {
         if (result !== 'success') return fail(result);
         const identity = takeIdentity(cookies, ctx.url.origin, email);
         const user = await verifiedCustomer(email, identity);
-        const session = await startCustomerSession(cookies, user.id, email);
+        const session = await startCustomerSession(cookies, user.id, email, undefined, agent);
         if (!session) return fail('unavailable');
         return Response.json({ success: true, registered: user.registered, claimed: session.claimed }, { headers });
       }
       const pw = value('password');
       if (pw.length < 10 || pw.length > 128) return fail('invalid');
-      const result = await authenticate(cookies, email, pw, ctx.clientAddress);
+      const result = await authenticate(cookies, email, pw, ctx.clientAddress, agent);
       if (result !== 'success') return fail(result);
       return json ? done('') : redirect(target, 303);
     }

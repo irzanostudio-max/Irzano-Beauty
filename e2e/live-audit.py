@@ -159,21 +159,34 @@ def check_page_hygiene(page: Page, url: str, check_overflow: bool = False) -> No
 
 
 def wait_for_toast(page: Page, text_substr: str | None = None, timeout: int = 8000) -> Any:
-    notice = page.locator("[data-toast-host] .notice").last
+    notice = page.locator("[data-toast-host] .notice:not([data-state='leaving'])").last
     notice.wait_for(state="visible", timeout=timeout)
     style = notice.evaluate("""el => {
         const css = getComputedStyle(el);
         const rect = el.querySelector('button[aria-label]').getBoundingClientRect();
-        return [el.dataset.type, css.backgroundColor, css.color, rect.width, rect.height];
+        const icon = el.querySelector('.store-notice__icon');
+        return [
+            el.dataset.type,
+            css.backgroundColor,
+            css.color,
+            css.borderRadius,
+            icon ? getComputedStyle(icon).color : '',
+            rect.width,
+            rect.height,
+        ];
     }""")
-    palette = {
-        "success": ("rgb(43, 56, 33)", "rgb(248, 246, 241)"),
-        "info": ("rgb(30, 32, 28)", "rgb(248, 246, 241)"),
-        "warning": ("rgb(242, 239, 232)", "rgb(30, 32, 28)"),
-        "error": ("rgb(140, 45, 25)", "rgb(248, 246, 241)"),
+    allowed_bg = {"rgba(15, 22, 16, 0.86)", "rgb(20, 32, 25)", "rgb(15, 22, 16)"}
+    tone_palette = {
+        "success": "rgb(135, 184, 132)",
+        "info": "rgb(213, 188, 143)",
+        "warning": "rgb(229, 179, 99)",
+        "error": "rgb(229, 122, 107)",
     }
-    assert tuple(style[1:3]) == palette.get(style[0]), f"Toast contrast mismatch: {style}"
-    assert min(style[3:]) >= 44, f"Toast close target too small: {style}"
+    assert style[1] in allowed_bg, f"Unexpected toast glass bg: {style}"
+    assert style[2] == "rgb(248, 246, 241)", f"Unexpected toast text color: {style}"
+    assert style[3] == "12px", f"Expected 12px border radius on .store-notice: {style}"
+    assert style[4] == tone_palette.get(style[0]), f"Unexpected toast icon tone: {style}"
+    assert min(style[5:]) >= 44, f"Toast close target too small: {style}"
     if text_substr:
         actual = notice.inner_text()
         assert text_substr.lower() in actual.lower(), f"Expected toast containing {text_substr!r}, got {actual!r}"
@@ -183,9 +196,14 @@ def wait_for_toast(page: Page, text_substr: str | None = None, timeout: int = 80
 def dismiss_all_toasts(page: Page) -> None:
     page.evaluate(
         """() => {
-            document.querySelectorAll('[data-toast-host] .notice button[aria-label]').forEach((b) => b.click());
+            for (let i = 0; i < 8; i++) {
+                const btns = [...document.querySelectorAll("[data-toast-host] .notice:not([data-state='leaving']) button[aria-label]")];
+                if (!btns.length) break;
+                btns.forEach((b) => b.click());
+            }
         }"""
     )
+    page.wait_for_function("() => !document.querySelector(\"[data-toast-host] .notice:not([data-state='leaving'])\")", timeout=2500)
 
 
 def pick_sample_products(items: list[dict[str, Any]]) -> dict[str, Any]:
@@ -232,17 +250,16 @@ def launch_browser(p: Any) -> Any:
     raise RuntimeError("No Chromium/Edge/Chrome browser binary available for Playwright")
 
 
-def check_layer(page: Page, notice: Any) -> None:
+def check_layer(page: Page, notice: Any, require_modal: bool = True) -> None:
     """Hit-test after transitions. DOM order alone cannot establish browser top-layer order."""
-    page.wait_for_function("""() => {
-        const el = [...document.querySelectorAll('[data-toast-host] .notice')].at(-1);
+    page.wait_for_function("""(reqModal) => {
+        const el = [...document.querySelectorAll("[data-toast-host] .notice:not([data-state='leaving'])")].at(-1);
         if (!el) return false;
         const button = el.querySelector('button[aria-label]');
         const r = button.getBoundingClientRect();
-        return el.closest('dialog[open]') &&
-            button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-    }""", timeout=3500)
-    assert notice.evaluate("el => !!el.closest('dialog[open]')")
+        const topOk = reqModal ? !!el.closest('dialog[open]') : (!!el.closest('dialog[open]') || !!el.closest(':popover-open'));
+        return topOk && button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    }""", arg=require_modal, timeout=3500)
 
 
 def check_dialog_warning(page: Page) -> None:
@@ -270,6 +287,7 @@ def check_inter(page: Page, selectors: list[str]) -> None:
             const bad = elements.filter(el => {
                 const css = getComputedStyle(el);
                 const families = css.fontFamily.split(',').map(s=>s.trim().replace(/['"]/g,''));
+                if (el.matches('h1,h2,h3,#hero-title,.card__name,.product__name') && families[0] === 'Cormorant Variable') return false;
                 return families[0] !== 'Onest Variable' || families.includes('serif') ||
                     /garamond|georgia/i.test(css.fontFamily) || css.fontStyle !== 'normal';
             });
@@ -287,34 +305,23 @@ def check_auth_dialog(page: Page) -> Any:
     check_width(page)
     expect(modal.locator("[name=email]")).to_be_visible()
     expect(modal.locator("[name=password]")).not_to_be_visible()
-    for provider in ("google",):
-        button = modal.locator(f'[data-provider="{provider}"]')
+    for channel in ('email','whatsapp'):
+        button = modal.locator(f'[data-channel="{channel}"]')
         expect(button).to_be_visible()
         rect = button.bounding_box()
-        assert rect and min(rect["width"], rect["height"]) >= 44, (provider, rect)
-        assert button.locator("svg").evaluate("""el => {
-            const box = el.getBBox();
-            return box.width > 0 && box.height > 0 && getComputedStyle(el).visibility === 'visible';
-        }"""), f"{provider} SVG failed to render"
+        assert rect and min(rect["width"], rect["height"]) >= 44, (channel, rect)
     return modal
 
 
 def authenticate_favorite(page: Page, prefix: str, product: dict[str, Any]) -> None:
     goto_ready(page, prefix + "/")
-    check_inter(page, ["body", "h1", "h2", ".hero__title", ".card__name"])
+    check_inter(page, ["body", "h1", "h2", "#hero-title", ".card__name"])
     account = page.locator(".member-link")
     assert account.get_attribute("href") == prefix + "/account"
     account.click()
     modal = check_auth_dialog(page)
-    # The sandbox has no OAuth credentials. A setup hint must leave email sign-in usable.
-    for provider in ("google",):
-        assert modal.locator(f'[data-provider="{provider}"]').get_attribute("data-unconfigured") is not None, (
-            "Disable OAuth credentials in the local audit environment"
-        )
-        modal.locator(f'[data-provider="{provider}"]').click()
-        check_layer(page, wait_for_toast(page))
-        expect(modal.locator("[name=email]")).to_be_focused()
-        dismiss_all_toasts(page)
+    assert not modal.locator('[data-provider]').count(), "OAuth must be disabled in the sandbox"
+    expect(modal.locator('[name=email]')).to_be_visible()
     page.keyboard.press("Escape")
     expect(modal).not_to_be_visible()
 
@@ -559,20 +566,22 @@ def main() -> int:
             tracker = AuditTracker(page, "desktop-flows")
 
             goto_ready(page, "/")
-            # Verify design.md compliance on .hero__inner & .heart + CustomerProof lightbox
+            # Verify design.md compliance on .orchid .copy & .heart + CustomerProof lightbox
             style_check = page.evaluate(
                 """() => {
-                    const hero = document.querySelector('.hero__inner');
+                    const hero = document.querySelector('.orchid .copy');
                     const heart = document.querySelector('.heart');
                     return {
                         heroBgImg: hero ? getComputedStyle(hero).backgroundImage : 'none',
+                        heartSize: heart ? Math.min(heart.offsetHeight,heart.offsetWidth) : 0,
                         heartRadius: heart ? getComputedStyle(heart).borderRadius : '0px',
                     };
                 }"""
             )
-            assert style_check["heroBgImg"] == "none", f"Forbidden gradient on .hero__inner: {style_check}"
-            assert style_check["heartRadius"] == "0px", f"Forbidden radius on .heart: {style_check}"
+            assert style_check["heroBgImg"] == "none", f"Forbidden gradient on .orchid .copy: {style_check}"
+            assert style_check["heartRadius"] == "50%" and style_check["heartSize"] >= 44, f"Invalid favorite button: {style_check}"
 
+            goto_ready(page, "/about")
             proof_trigger = page.locator("[data-proof-trigger]").first
             proof_trigger.click()
             proof_dlg = page.locator("[data-proof-lightbox]")
@@ -580,7 +589,7 @@ def main() -> int:
             assert proof_dlg.evaluate("el => el.open"), "Proof lightbox should open"
             check_dialog_warning(page)
             page.locator("[data-proof-close]").click()
-            page.wait_for_timeout(150)
+            expect(proof_dlg).not_to_be_visible()
             assert not proof_dlg.evaluate("el => el.open"), "Proof lightbox should close"
 
             page.locator("[data-search-open]").first.click()
@@ -596,7 +605,7 @@ def main() -> int:
             results_html = page.locator("[data-search-results]").inner_html()
             assert "search-group" in results_html, "Expected grouped search results"
             page.keyboard.press("Escape")
-            page.wait_for_timeout(150)
+            expect(search_dialog).not_to_be_visible()
             assert not search_dialog.evaluate("el => el.open"), "Search modal should close on Escape"
 
             # Catalog facets & reset toast
@@ -740,14 +749,14 @@ def main() -> int:
 
             # Invalid submit first (expect inline error + error toast)
             page.locator('input[name="customerName"]').fill("L")
-            page.locator('input[name="phone"]').fill("123")
+            page.locator('[data-checkout-form] input[name="phone"]').fill("123")
             page.locator("[data-checkout-submit]").click()
             wait_for_toast(page)
             dismiss_all_toasts(page)
 
             # Valid guest checkout (Baku pickup, no FIN required)
             page.locator('input[name="customerName"]').fill("Leyla E2E")
-            page.locator('input[name="phone"]').fill("+994501112233")
+            page.locator('[data-checkout-form] input[name="phone"]').fill("+994501112233")
             page.locator('input[name="deliveryMethod"][value="pickup"]').check()
             page.locator("[data-checkout-submit]").click()
             done_box = page.locator("[data-checkout-done]")
@@ -772,6 +781,7 @@ def main() -> int:
             page.locator('.track__search input[name="phone4"]').fill("2233")
             page.locator('.track__search button[type="submit"]').click()
             page.locator(".track__card").wait_for(state="visible", timeout=10000)
+            wait_for_toast(page, "tapıldı")
             dismiss_all_toasts(page)
             reorder_btn = page.locator("[data-reorder-ids]").first
             reorder_btn.click()
@@ -802,11 +812,12 @@ def main() -> int:
             sticky = page.locator(".pdp-sticky.is-visible")
             expect(sticky).to_be_visible()
             sticky.locator("[data-sticky-add], button[type='submit']").first.click()
-            notice = wait_for_toast(page)
-            check_layer(page, notice)
+            notice = wait_for_toast(page, "səbətə")
+            assert not page.locator("#basket").evaluate("el => el.open"), "Adding from PDP must not auto-open basket preview"
+            check_layer(page, notice, require_modal=False)
             clearance = notice.evaluate("""el => document.querySelector('.pdp-sticky.is-visible')
                 .getBoundingClientRect().top - el.getBoundingClientRect().bottom""")
-            assert clearance >= 0, f"Mobile toast overlaps sticky by {-clearance}px"
+            assert clearance >= 12, f"Mobile toast should clear .pdp-sticky by >= 12px, got {clearance}px"
 
             tracker.assert_clean()
             ctx.close()
@@ -830,7 +841,7 @@ def main() -> int:
             assert trust_dlg.evaluate("el => el.open")
             check_dialog_warning(page)
             trust_dlg.locator("button[type='submit']").click()
-            page.wait_for_timeout(150)
+            expect(trust_dlg).not_to_be_visible()
             assert not trust_dlg.evaluate("el => el.open")
 
             # CompleteRoutine bundle add (if present on this PDP)
@@ -842,7 +853,7 @@ def main() -> int:
                 # Bundle add intentionally opens BasketDrawer; close it before scrolling to Q&A
                 if page.locator("#basket").evaluate("el => el.open"):
                     page.locator("#basket [data-basket-close]").click()
-                    page.wait_for_timeout(150)
+                    expect(page.locator("#basket")).not_to_be_visible()
 
             # ProductQA submission with XSS payload
             xss_q = "<script>window.__xss=1</script> Dərim həssasdır, axşam istifadə edə bilərəm?"

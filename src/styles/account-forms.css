@@ -1,0 +1,75 @@
+/*
+ * Account section pieces: overview welcome, order list, inline forms, disclosures, sessions.
+ * Scoped under `.acct`; loaded via AccountShell.
+ */
+@layer base {
+  /* Welcome header */
+  .acct-welcome { display: grid; gap: 6px; }
+  .acct-welcome .acc-eyebrow { color: var(--acc-gold); }
+  .acct-welcome .acc-h2 { font-size: clamp(1.9rem, 1.5rem + 1.6vw, 2.5rem); }
+  .acct-welcome .acct-flash { margin-top: 8px; }
+
+  /* Orders */
+  .acct-orders { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+  .acct-order { padding: 18px 0; border-top: 1px solid var(--acc-line-soft); overflow-wrap: anywhere; }
+  .acct-order:first-child { border-top: 0; padding-top: 0; }
+  .acct-order__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+  .acct-order__head .num { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .acct-order__date { margin-left: auto; color: var(--muted); font-size: 0.86rem; font-weight: 400; }
+  .acct-order__items { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+  .acct-order__items a { color: var(--ink); text-decoration: none; }
+  .acct-order__items a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .acct-order__items span { color: var(--muted); }
+  .acct-order__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+  .acct-order__head .acc-chip[data-delivered] { color: var(--acc-ok); background: var(--acc-ok-soft); border-color: color-mix(in srgb, var(--acc-ok) 28%, transparent); }
+
+  /* Forms */
+  .acct-form { display: grid; gap: 16px; }
+  .acct-form--narrow { max-width: 420px; }
+  .acct-form__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .acct-form__full { grid-column: 1 / -1; }
+  .acct-form__foot { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .acct-check { display: flex; align-items: center; gap: 10px; font-size: 0.92rem; cursor: pointer; }
+  .acct-check input { width: 18px; height: 18px; accent-color: var(--acc-olive); flex: none; }
+
+  /* Disclosure (add/edit/delete) */
+  .acct-disclosure { margin: 0; }
+  .acct-disclosure__summary { display: inline-flex; list-style: none; cursor: pointer; }
+  .acct-disclosure__summary::-webkit-details-marker { display: none; }
+  .acct-disclosure[open] > .acct-disclosure__summary { margin-bottom: 14px; }
+  .acct-disclosure__body {
+    padding: 16px;
+    border: 1px solid var(--acc-line);
+    border-radius: var(--acc-r-md);
+    background: var(--acc-inset);
+  }
+  .acct-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .acct-confirm span { font-size: 0.9rem; }
+
+  .acct-card .acct-disclosure { margin-top: 16px; }
+  .acct-addr__actions .acct-disclosure { margin-top: 0; }
+  .acct-addr__actions .acct-disclosure__body { margin-top: 10px; }
+
+  /* Pending email */
+  .acct-pending { display: grid; gap: 12px; }
+  .acct-pending p { margin: 0; font-size: 0.92rem; }
+  .acct-pending .num { font-variant-numeric: tabular-nums; }
+
+  /* Sessions */
+  .acct-sessions { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 2px; }
+  .acct-session { display: flex; align-items: center; gap: 12px; padding: 12px 2px; border-top: 1px solid var(--acc-line-soft); }
+  .acct-session:first-child { border-top: 0; }
+  .acct-session__dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--acc-line-strong); }
+  .acct-session__dot[data-current] { background: var(--acc-ok); box-shadow: 0 0 0 3px var(--acc-ok-soft); }
+  .acct-session__label { font-weight: 500; }
+  .acct-session__meta { margin-left: auto; color: var(--muted); font-size: 0.84rem; }
+
+  /* Danger zone */
+  .acct-danger { border-color: color-mix(in srgb, var(--acc-danger) 24%, var(--acc-line)); }
+
+  @media (max-width: 560px) {
+    .acct-form__grid { grid-template-columns: 1fr; }
+    .acct-order__date { margin-left: 0; width: 100%; }
+    .acct-session__meta { margin-left: 0; width: 100%; }
+  }
+}

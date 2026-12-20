@@ -60,7 +60,7 @@ function extractSizeUnit(volumeText: string, lang: Lang): string {
 
 /**
  * Builds a clean, non-redundant short volume/shade spec line for Product Cards and PDP headers.
- * Strips internal vault annotations (#681, Qiymət:, BAKIDA HAZIR STOK!) and never fabricates values.
+ * Strips internal studio annotations (#681, Qiymət:, BAKIDA HAZIR STOK!) and never fabricates values.
  */
 export function extractShortSpec(
   product: Pick<Product, 'officialName' | 'volume' | 'priceText'>,

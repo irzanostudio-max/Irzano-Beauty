@@ -44,7 +44,7 @@ describe('productJsonLd', () => {
     expect(ld.offers).toBeUndefined();
   });
 
-  test('marks InStock only when the vault says the product is in Baku, else PreOrder', () => {
+  test('marks InStock only when the studio says the product is in Baku, else PreOrder', () => {
     expect(productJsonLd({ ...base, inStockBaku: true }, '').offers).toMatchObject({ availability: 'https://schema.org/InStock' });
     expect(productJsonLd(base, '').offers).toMatchObject({ availability: 'https://schema.org/PreOrder' });
   });

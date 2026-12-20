@@ -217,8 +217,7 @@ function formatDeliveryWindow(start: Date, end: Date, lang: Lang): string {
 }
 
 /**
- * Turns a parcel's lead time into a concrete calendar window (e.g. "22–27 dekabr"), the way Temu
- * surfaces a firm arrival range instead of a vague "5–10 days". Pure and deterministic given `from`.
+ * Turns a parcel's lead time into a concrete calendar window (e.g. "22–27 dekabr").
  */
 export function estimateDeliveryWindow(
   parcelType: ParcelType,

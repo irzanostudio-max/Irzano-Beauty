@@ -16,8 +16,8 @@
   .hero .hero__feature-pic{padding:0}
   .hero .hero__feature-brand{margin-top:14px}
   .hero .hero__feature-name{font:500 clamp(1.2rem,1.8vw,2rem)/1.2 var(--font-text);-webkit-line-clamp:3}
-  .consult{display:flex;gap:18px;align-items:center;padding:18px clamp(16px,2.4vw,38px);color:var(--obsidian-ink);background:var(--obsidian);border:1px solid var(--obsidian-line);text-decoration:none;transition:background var(--dur-ui) var(--ease-out),border-color var(--dur-ui) var(--ease-out)}
-  .consult:hover{background:var(--obsidian-surface);border-color:var(--champagne)}
+  .consult{display:flex;gap:18px;align-items:center;padding:18px clamp(16px,2.4vw,38px);color:var(--forest-ink);background:var(--forest);border:1px solid var(--forest-line);text-decoration:none;transition:background var(--dur-ui) var(--ease-out),border-color var(--dur-ui) var(--ease-out)}
+  .consult:hover{background:var(--forest-surface);border-color:var(--champagne)}
   .consult svg{flex:none;color:var(--champagne);opacity:.95}
   .consult strong,.consult small{display:block}
   .consult small{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--champagne);margin-bottom:4px}
@@ -28,10 +28,10 @@
   .product__info .consult svg{display:none}
   .member,.recent{padding-block:clamp(36px,5vw,88px)}
   .member-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,6vw,108px);margin-bottom:42px}
-  .member-heading{background:var(--obsidian);color:var(--obsidian-ink);border:1px solid var(--obsidian-line);padding:clamp(26px,4vw,74px);overflow-wrap:anywhere}
+  .member-heading{background:var(--forest);color:var(--forest-ink);border:1px solid var(--forest-line);padding:clamp(26px,4vw,74px);overflow-wrap:anywhere}
   .member-heading small{color:var(--champagne)}
-  .member-heading h1{font-size:clamp(2rem,4vw,4rem);font-weight:400;margin-block:24px 12px;line-height:1;color:var(--obsidian-ink)}
-  .member-heading p{max-width:36ch;color:var(--obsidian-muted)}
+  .member-heading h1{font-size:clamp(2rem,4vw,4rem);font-weight:400;margin-block:24px 12px;line-height:1;color:var(--forest-ink)}
+  .member-heading p{max-width:36ch;color:var(--forest-muted)}
   .member-heading button{margin-top:24px;color:inherit;cursor:pointer}
   .member h2,.recent h2{font-size:clamp(1.45rem,2.4vw,2.6rem);line-height:1.12;margin-bottom:18px}
   .member-form{display:grid;gap:18px;align-content:center;max-width:520px}

@@ -1,4 +1,5 @@
 import { toast } from './toast';
+import { openDialog, closeDialog } from './dialog';
 import { actions } from '../i18n/actions';
 import { pluralRu } from '../lib/plural';
 import { matchesSearchQuery, scoreSearchMatch, suggestSearchTerms } from '../lib/search';
@@ -289,7 +290,6 @@ function initCatalog(): void {
 
   const savedLimit = Number((history.state as { limit?: unknown } | null)?.limit);
   let visibleLimit = Number.isFinite(savedLimit) && savedLimit >= PAGE_SIZE ? savedLimit : PAGE_SIZE;
-  let sheetOpener: HTMLElement | null = null;
 
   const lang = countEl?.dataset.lang ?? 'az';
   const feedback = actions(lang === 'en' || lang === 'ru' ? lang : 'az');
@@ -757,8 +757,9 @@ function initCatalog(): void {
       }
       serverTotal = Number(wrapper?.dataset.total) || 0;
       renderServerChrome(filters, serverTotal);
-    } catch {
+    } catch (err) {
       if (token !== requestToken) return;
+      if (err instanceof DOMException && err.name === 'AbortError') return;
       toast(feedback.error, {
         type: 'error',
         action: {
@@ -782,6 +783,103 @@ function initCatalog(): void {
     }
   };
 
+  let navRestored = false;
+  let lastClickedProductId = '';
+  let savedNav: { url: string; limit: number; scrollY: number; productId: string } | null = null;
+  const NAV_STORAGE_KEY = 'irzano-catalog-nav';
+
+  const focusSavedCard = (productId: string) => {
+    if (!productId) return;
+    const cardLink = grid.querySelector<HTMLElement>(
+      `[data-card][data-id="${CSS.escape(productId)}"] a[data-morph]`,
+    );
+    if (cardLink) {
+      try { cardLink.focus({ preventScroll: true }); } catch { cardLink.focus(); }
+    }
+  };
+
+  const saveNavState = (productId = '') => {
+    try {
+      const lim = serverMode ? Math.max(loaded, freshLimit()) : visibleLimit;
+      const snapshot = {
+        url: location.pathname + location.search, limit: lim, scrollY: window.scrollY, productId,
+      };
+      history.replaceState({ ...history.state, catalogReturn: snapshot }, '');
+      sessionStorage.setItem(NAV_STORAGE_KEY, JSON.stringify(snapshot));
+    } catch {
+      // Ignore storage unavailability.
+    }
+  };
+  const freshLimit = () => Math.max(pageSize, loaded);
+
+  const readNavEntryType = () => {
+    const entries = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+    return entries[0]?.type ?? 'navigate';
+  };
+
+  // Detect product -> Back return
+  try {
+    const rawNav = sessionStorage.getItem(NAV_STORAGE_KEY);
+    const entry = history.state?.catalogReturn;
+    const parsedNav = entry ?? (rawNav ? (JSON.parse(rawNav) as { url?: string; limit?: number; scrollY?: number; productId?: string }) : null);
+    const isBack = Boolean(entry?.productId) || readNavEntryType() === 'back_forward' || document.referrer.includes('/product/');
+    if (isBack && parsedNav && parsedNav.url === location.pathname + location.search) {
+      savedNav = {
+        url: parsedNav.url,
+        limit: Number(parsedNav.limit) || pageSize,
+        scrollY: Number(parsedNav.scrollY) || 0,
+        productId: parsedNav.productId ?? '',
+      };
+      if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+      if (!serverMode && savedNav.limit > visibleLimit) visibleLimit = savedNav.limit;
+    }
+  } catch {
+    savedNav = null;
+  }
+
+  let userScrolledOrInteracted = false;
+  const markInteracted = () => { userScrolledOrInteracted = true; };
+  window.addEventListener('wheel', markInteracted, { passive: true, once: true });
+  window.addEventListener('touchstart', markInteracted, { passive: true, once: true });
+  window.addEventListener('pointerdown', markInteracted, { passive: true, once: true });
+
+  const restoreScrollAndFocus = () => {
+    if (navRestored || !savedNav) return;
+    navRestored = true;
+    const targetY = savedNav.scrollY;
+    const targetId = savedNav.productId;
+    document.querySelectorAll<HTMLElement>('.catalog [data-reveal], .catalog [data-reveal-group], [data-card]').forEach((el) => {
+      el.classList.add('is-in');
+    });
+    const applyRestore = () => {
+      if (userScrolledOrInteracted) return;
+      window.scrollTo({ top: targetY, behavior: 'instant' as ScrollBehavior });
+      focusSavedCard(targetId);
+    };
+    applyRestore();
+    if (document.fonts?.ready) {
+      void document.fonts.ready.then(() => requestAnimationFrame(applyRestore));
+    }
+    if (document.readyState !== 'complete') {
+      window.addEventListener('load', () => requestAnimationFrame(applyRestore), { once: true });
+    }
+  };
+
+  grid.addEventListener('click', (e) => {
+    const t = e.target as Element;
+    const link = t.closest<HTMLElement>('a[href*="/product/"], [data-quick-view]');
+    const card = link?.closest<HTMLElement>('[data-card]');
+    if (link && card) {
+      lastClickedProductId = card.dataset.id ?? '';
+      saveNavState(lastClickedProductId);
+    }
+  });
+  window.addEventListener('pagehide', () => saveNavState(lastClickedProductId || savedNav?.productId || ''));
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted || !lastClickedProductId) return;
+    requestAnimationFrame(() => focusSavedCard(lastClickedProductId));
+  });
+
   let debounce: ReturnType<typeof setTimeout> | undefined;
   let serverPrimed = false;
 
@@ -789,7 +887,32 @@ function initCatalog(): void {
     if (serverMode) {
       if (!serverPrimed) {
         serverPrimed = true;
+        if (savedNav && savedNav.limit > loaded) {
+          void (async () => {
+            try {
+              const filters = readForm(form);
+              const res = await fetch(`/api/catalog-cards?${buildQuery(filters, 0, savedNav!.limit)}`, {
+                headers: { Accept: 'text/html' },
+              });
+              if (res.ok) {
+                const holder = document.createElement('div');
+                holder.innerHTML = await res.text();
+                const wrapper = holder.querySelector<HTMLElement>('[data-cards]');
+                if (wrapper) {
+                  const fresh = [...wrapper.children] as HTMLElement[];
+                  grid.replaceChildren(...fresh);
+                  loaded = fresh.length;
+                  serverTotal = Number(wrapper.dataset.total) || serverTotal;
+                }
+              }
+            } catch { /* fall back gracefully */ }
+            renderServerChrome(readForm(form), serverTotal);
+            restoreScrollAndFocus();
+          })();
+          return;
+        }
         renderServerChrome(readForm(form), serverTotal);
+        if (savedNav) requestAnimationFrame(restoreScrollAndFocus);
         return;
       }
       clearTimeout(debounce);
@@ -803,6 +926,7 @@ function initCatalog(): void {
     }
     if (resetPage) visibleLimit = PAGE_SIZE;
     apply();
+    if (savedNav && !resetPage) requestAnimationFrame(restoreScrollAndFocus);
   };
 
   document.querySelector('[data-page-retry]')?.addEventListener('click', () => run(!retryAppend));
@@ -811,26 +935,24 @@ function initCatalog(): void {
 
   openFiltersBtn?.addEventListener('click', () => {
     if (!sheet || sheet.open) return;
-    sheetOpener = openFiltersBtn;
     if (filterPanel && dialogSlot) dialogSlot.append(filterPanel);
-    sheet.showModal();
+    openDialog(sheet, {
+      trigger: openFiltersBtn,
+      exitMs: 180,
+      onAfterClose: () => {
+        if (filterPanel && asideHost) asideHost.append(filterPanel);
+      },
+    });
   });
 
   const closeSheet = () => {
-    if (sheet?.open) sheet.close();
+    closeDialog(sheet);
   };
 
   closeFiltersBtn?.addEventListener('click', closeSheet);
   applyFiltersBtn?.addEventListener('click', closeSheet);
   sheet?.addEventListener('click', (e) => {
     if (e.target === sheet) closeSheet();
-  });
-  sheet?.addEventListener('close', () => {
-    if (filterPanel && asideHost) asideHost.append(filterPanel);
-    if (sheetOpener && document.contains(sheetOpener)) {
-      sheetOpener.focus();
-    }
-    sheetOpener = null;
   });
 
   let inputDebounce = 0;

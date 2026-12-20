@@ -13,3 +13,9 @@ public/uploads/
 public/media/u/
 exports/
 qa/
+.tmp-*.db*
+design.md
+account-design-exceptions.md
+growth-playbook.md
+customer-experience.md
+e2e/

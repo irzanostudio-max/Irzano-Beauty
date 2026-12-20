@@ -11,20 +11,18 @@ const COOKIE_PATH = '/api/checkout';
 
 const idFor = (secret: string) => createHash('sha256').update(secret).digest('hex');
 const hashCode = (secret: string, key: string, code: string) =>
-  createHmac('sha256', secret)
-    .update(`co:${key}\0${code}`)
-    .digest();
+  createHmac('sha256', secret).update(`co:${key}\0${code}`).digest();
 
 function env(key: string) {
-  return String(process.env[key] ?? import.meta.env[key] ?? '').trim();
+  return String(process.env[key] ?? '').trim();
 }
 
 function isLocalDev(origin: string): boolean {
   const db = env('TURSO_DATABASE_URL') || 'file:local.db';
   return (
-    import.meta.env.DEV &&
     !import.meta.env.PROD &&
-    process.env.NODE_ENV !== 'production' &&
+    (import.meta.env.DEV || process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') &&
+    !process.env.VERCEL &&
     /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) &&
     (db.startsWith('file:') || db === ':memory:')
   );
@@ -42,7 +40,7 @@ function getSmsOrWhatsappSender(): { send(msg: SmsPayload): Promise<void> } | nu
   const waWebhook = env('WHATSAPP_OTP_WEBHOOK_URL');
   const targetUrl = smsWebhook.startsWith('https://') ? smsWebhook : waWebhook.startsWith('https://') ? waWebhook : '';
   if (targetUrl) {
-    const token = smsWebhook ? env('SMS_OTP_WEBHOOK_TOKEN') : env('WHATSAPP_OTP_WEBHOOK_TOKEN');
+    const token = targetUrl === smsWebhook ? env('SMS_OTP_WEBHOOK_TOKEN') : env('WHATSAPP_OTP_WEBHOOK_TOKEN');
     return {
       async send(message) {
         const res = await fetch(targetUrl, {
@@ -102,9 +100,10 @@ export async function sendCheckoutPhoneOtp(
   await ensureReady();
   const key = `co_phone:${normalizedPhone}`;
   const dev = isLocalDev(origin);
-  const preview = dev && (env('AUTH_DEV_OTP_PREVIEW') === '1' || import.meta.env.DEV);
+  const preview = dev && env('AUTH_DEV_OTP_PREVIEW') === '1';
   const sender = !dev ? getSmsOrWhatsappSender() : null;
 
+  if (dev && !preview) return { success: false, error: 'unavailable' as const };
   if (!sender && !dev) {
     // Honest fallback: no live SMS/WhatsApp provider configured in production yet.
     return { success: true, mode: 'deferred_carrier_check' as const, ttlSeconds: 300 };
@@ -134,17 +133,15 @@ export async function sendCheckoutPhoneOtp(
     'write',
   );
 
-  const msgText = ({
+  const msgText = {
     az: `Irzano Beauty · Çatdırılma nömrəsini təsdiq kodu: ${code}. Kod 5 dəqiqə etibarlıdır.`,
     ru: `Irzano Beauty · Код подтверждения номера для доставки: ${code}. Действует 5 минут.`,
     en: `Irzano Beauty · Delivery phone verification code: ${code}. Valid for 5 minutes.`,
-  })[lang];
+  }[lang];
 
   try {
     if (sender) {
       await sender.send({ to: normalizedPhone, code, text: msgText, lang });
-    } else if (dev && !preview) {
-      console.info('[Irzano checkout OTP]', normalizedPhone, code);
     }
   } catch {
     await client.execute({ sql: 'DELETE FROM customer_otps WHERE id=?', args: [id] });
@@ -155,7 +152,7 @@ export async function sendCheckoutPhoneOtp(
     path: COOKIE_PATH,
     httpOnly: true,
     sameSite: 'lax',
-    secure: import.meta.env.PROD,
+    secure: !dev,
     maxAge: TTL / 1000,
   });
 

@@ -180,9 +180,11 @@ export async function migrateFts(client) {
  * @param {string} schemaSql
  * @returns {Promise<{ added: string[], fts: boolean }>}
  */
+const DATA_MIGRATION_VERSION = 'v2-source-studio';
+
 function computeSchemaHash(schemaSql) {
   return createHash('sha256')
-    .update(schemaSql + '\n' + FTS_STATEMENTS.join('\n'))
+    .update(schemaSql + '\n' + FTS_STATEMENTS.join('\n') + '\n' + DATA_MIGRATION_VERSION)
     .digest('hex')
     .slice(0, 24);
 }
@@ -207,11 +209,20 @@ export async function syncSchema(client, schemaSql) {
   if (createTables.length > 0) await client.batch(createTables, 'write');
   const added = await addMissingColumns(client, schemaSql);
   if (otherStatements.length > 0) await client.batch(otherStatements, 'write');
+  // Normalize legacy product source label so DB rows are owned exclusively by the studio/Turso app.
+  try {
+    await client.execute({
+      sql: "UPDATE products SET source = 'studio' WHERE source = 'vault'",
+      args: [],
+    });
+  } catch {
+    // Table absent or read-only replica: ignore.
+  }
   const fts = await migrateFts(client);
   try {
     await client.execute({
-      sql: "INSERT INTO settings (key, value) VALUES ('__schema_hash', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-      args: [`${targetHash}:${fts ? '1' : '0'}`],
+      sql: "INSERT INTO settings (key, value, updated_at) VALUES ('__schema_hash', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at=excluded.updated_at",
+      args: [`${targetHash}:${fts ? '1' : '0'}`, Date.now()],
     });
   } catch {
     // Read-only DB or replica: ignore marker persistence.

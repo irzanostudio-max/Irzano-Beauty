@@ -1,24 +1,30 @@
-/* Premium card system: brand cards, category cards, the stats band. Olive on bone, square corners,
+/* Premium card system: brand cards, category cards, the stats band. Olive on bone, soft corners,
    one quiet move per card (image zoom + an arrow that slides in). No rules, gradients or shadows at rest. */
 
 /* ---------- Brand card ---------- */
 
 .bcard {
+  border-radius: var(--radius-photo); overflow: hidden;
   position: relative;
   display: grid; grid-template-rows: auto 1fr; gap: 0; align-content: start;
   text-decoration: none; color: var(--ink);
   background: linear-gradient(180deg, #fbfaf6 0%, #f5f1e8 100%);
   border: 1px solid rgba(154, 128, 79, 0.22);
-  transition: border-color 320ms var(--ease-out), background-color 320ms var(--ease-out);
+  box-shadow: 0 2px 10px rgb(24 26 20 / 3%);
+  transition: border-color 360ms var(--ease-enter), background-color 360ms var(--ease-enter), transform 420ms var(--ease-enter), box-shadow 420ms var(--ease-enter);
 }
 .bcard::after {
   content: '';
   position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
-  background: var(--gold);
+  background: linear-gradient(90deg, var(--gold), var(--champagne), var(--emerald));
   transform: scaleX(0); transform-origin: left center;
-  transition: transform 360ms var(--ease-out);
+  transition: transform 420ms var(--ease-enter);
 }
-.bcard:hover, .bcard:focus-visible { border-color: rgba(154, 128, 79, 0.72); }
+.bcard:hover, .bcard:focus-visible {
+  border-color: rgba(154, 128, 79, 0.72);
+  transform: translateY(-4px);
+  box-shadow: 0 16px 36px rgb(24 26 20 / 9%);
+}
 .bcard:hover::after, .bcard:focus-visible::after { transform: scaleX(1); }
 .bcard__pic {
   position: relative; display: block; aspect-ratio: 1 / 1; overflow: hidden;
@@ -36,14 +42,14 @@
 .bcard__flag {
   position: absolute; top: 18px; left: 18px; z-index: 2;
   padding: 5px 10px;
-  background: var(--obsidian); color: var(--champagne);
+  background: var(--forest); color: var(--champagne);
   border: 1px solid color-mix(in srgb, var(--champagne) 42%, transparent);
   font-size: 0.65rem; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; line-height: 1;
 }
 .bcard__go {
   position: absolute; right: 18px; bottom: 18px; z-index: 2;
   display: grid; place-items: center; width: 42px; height: 42px;
-  background: var(--obsidian); color: var(--champagne);
+  background: var(--forest); color: var(--champagne);
   border: 1px solid rgba(201, 169, 110, 0.36);
   opacity: 0; transform: translateY(6px);
   transition: opacity 300ms var(--ease-out), transform 300ms var(--ease-out);
@@ -72,8 +78,8 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   margin-top: 2px;
 }
-.bcard:focus-visible { outline: none; }
-.bcard:focus-visible .bcard__pic { outline: 3px solid var(--ink); outline-offset: -3px; }
+.bcard:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: var(--radius-photo); }
+.bcard:focus-visible .bcard__pic { outline: 2px solid var(--ink); outline-offset: -2px; }
 .bcard:focus-visible .bcard__name { text-decoration: underline; text-underline-offset: 0.18em; }
 
 .grid-brands {
@@ -215,7 +221,7 @@
   font-size: max(1rem, var(--step-small));
 }
 .brands-search input:focus-visible { outline: none; }
-.brands-search:focus-within { border-color: var(--obsidian); box-shadow: inset 0 0 0 1px var(--obsidian); }
+.brands-search:focus-within { border-color: var(--forest); box-shadow: inset 0 0 0 1px var(--forest); }
 .brands-search__clear {
   flex: none;
   display: inline-grid;
@@ -254,11 +260,11 @@
   letter-spacing: var(--track-small); white-space: nowrap;
   transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
 }
-.catfilter__n { font-size: 0.72rem; opacity: 0.7; }
+.catfilter__n { font-size: 0.72rem; opacity: 1; }
 .catfilter button:hover { color: var(--ink); border-color: var(--gold); background: var(--bg); }
 .catfilter button[aria-pressed='true'] {
   background: linear-gradient(135deg, #121b13 0%, #1c271d 100%);
-  color: var(--obsidian-ink);
+  color: var(--forest-ink);
   border-color: var(--champagne);
   box-shadow: inset 0 -2px 0 var(--champagne);
 }

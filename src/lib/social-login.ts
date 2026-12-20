@@ -1,5 +1,5 @@
 import type { AstroCookies } from 'astro';
-import { createHash, createHmac, createPublicKey, sign, verify, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, createPublicKey, verify, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { client, ensureReady } from '../db';
 import { generateToken } from './auth';
@@ -9,10 +9,9 @@ type Provider = (typeof providers)[number];
 const digest = (value: string) => createHash('sha256').update(value).digest('base64url');
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
 const decode = (value: string): unknown => JSON.parse(Buffer.from(value, 'base64url').toString());
-const env = (key: string) => String(process.env[key] ?? import.meta.env[key] ?? '').trim();
+const env = (key: string) => String(process.env[key] ?? (import.meta.env.DEV ? import.meta.env[key] : undefined) ?? '').trim();
 const subjectSchema = z.string().min(1).max(255);
 const emailSchema = z.email().max(254).toLowerCase();
-const APPLE = 'https://appleid.apple.com';
 
 const urls = {
   google: {
@@ -20,12 +19,6 @@ const urls = {
     token: 'https://oauth2.googleapis.com/token',
     jwks: 'https://www.googleapis.com/oauth2/v3/certs',
   },
-  facebook: {
-    authorize: 'https://www.facebook.com/v24.0/dialog/oauth',
-    token: 'https://graph.facebook.com/v24.0/oauth/access_token',
-    jwks: '',
-  },
-  apple: { authorize: APPLE + '/auth/authorize', token: APPLE + '/auth/token', jwks: APPLE + '/auth/keys' },
 };
 
 export function config(provider: string | undefined, origin: string) {
@@ -59,31 +52,12 @@ export function authorization(cfg: Config, state: string, verifier: string) {
     client_id: cfg.id,
     redirect_uri: cfg.callback,
     response_type: 'code',
-    ...(cfg.provider === 'google'
-      ? {
-          scope: 'openid email profile',
-          nonce: nonce(verifier),
-          code_challenge: digest(verifier),
-          code_challenge_method: 'S256',
-        }
-      : cfg.provider === 'apple'
-        ? { scope: 'name email', nonce: nonce(verifier), response_mode: 'form_post' }
-        : { scope: 'email,public_profile' }),
+    scope: 'openid email profile',
+    nonce: nonce(verifier),
+    code_challenge: digest(verifier),
+    code_challenge_method: 'S256',
   }).toString();
   return url.href;
-}
-
-export function appleClientSecret(cfg: Config) {
-  const iat = Math.floor(Date.now() / 1000);
-  const input =
-    encode({ alg: 'ES256', kid: env('APPLE_KEY_ID') }) +
-    '.' +
-    encode({ iss: env('APPLE_TEAM_ID'), sub: cfg.id, aud: APPLE, iat, exp: iat + 300 });
-  return (
-    input +
-    '.' +
-    sign('sha256', Buffer.from(input), { key: cfg.secret, dsaEncoding: 'ieee-p1363' }).toString('base64url')
-  );
 }
 
 async function json(url: string, init: RequestInit = {}) {
@@ -191,9 +165,8 @@ export async function verifiedCustomer(email: string, identity?: Identity) {
   await ensureReady();
   const tx = await client.transaction('write');
   try {
-    const [prior] = (
-      await tx.execute({ sql: 'SELECT id,email_verified FROM customers WHERE email=?', args: [email] })
-    ).rows;
+    const [prior] = (await tx.execute({ sql: 'SELECT id,email_verified FROM customers WHERE email=?', args: [email] }))
+      .rows;
     const id = prior ? String(prior.id) : generateToken();
     const name = profileName(identity?.name);
     if (!prior) {
@@ -218,7 +191,7 @@ export async function verifiedCustomer(email: string, identity?: Identity) {
           args: [name, id],
         });
     }
-    if (identity) {
+    if (identity && (!prior || prior.email_verified !== 1)) {
       await tx.execute({
         sql: 'INSERT INTO customer_identities(provider,subject,customer_id) VALUES (?,?,?) ON CONFLICT(provider,subject) DO NOTHING',
         args: [identity.provider, identity.subject, id],
@@ -262,6 +235,11 @@ export async function socialCustomer(
     return { id: String(found.id), email: String(found.email), registered: false };
   }
   if (!verified || !email) return null;
+  if (
+    (await client.execute({ sql: 'SELECT 1 FROM customers WHERE email=? AND email_verified=1', args: [email] })).rows
+      .length
+  )
+    return null;
   return verifiedCustomer(email, { provider, subject, name });
 }
 

@@ -19,7 +19,7 @@ beforeAll(async () => {
     sql: `INSERT INTO products (
             id, slug, type, status, source, idx, brand_key, title, official_name, category, subcategory,
             created_at, updated_at
-          ) VALUES ('al_p1', 'al-p1', 'product', 'published', 'vault', 0, 'Dior', 'Lip Oil', 'Dior Lip Oil', '02_Makeup_Dekorativ_Kosmetika', '', ?, ?)`,
+          ) VALUES ('al_p1', 'al-p1', 'product', 'published', 'studio', 0, 'Dior', 'Lip Oil', 'Dior Lip Oil', '02_Makeup_Dekorativ_Kosmetika', '', ?, ?)`,
     args: [now, now],
   });
   mod = await import('./alerts-repo');

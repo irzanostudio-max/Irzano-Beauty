@@ -13,7 +13,7 @@ export const PREFERRED_COVER_SLIDE: Readonly<Record<string, number>> = {
   Ddjd15_jdms: 2, // Guerlain Météorites brush & pearl case pure packshot
   Dfe1osEjTc2: 1, // KIKO Sculpting / Sun-Kissed Bronzer pure macro compact (Slide 0 has IG UI heart)
   DfZEtNGDVSa: 2, // Lancôme Rénergie Yeux iridescent amethyst glass jar (Slide 0 has poster text)
-  DfArIZpDZET: 1, // Clinique gift vault architectural white pedestals (Slide 0 has promo headlines)
+  DfArIZpDZET: 1, // Clinique gift studio architectural white pedestals (Slide 0 has promo headlines)
   Dc_4JRFDTKX: 0, // Dior Backstage Glow Palette metallic studio flatlay (Slide 2 has overlay label)
   'DfQPN-3jZCm': 0, // YSL Couture Mini Clutch burgundy quilted studio leather
   'DeVHIS-jZHp': 4, // Shiseido Eudermine & Ultimune crimson velvet studio bottle
@@ -23,7 +23,7 @@ export const PREFERRED_COVER_SLIDE: Readonly<Record<string, number>> = {
   Dd4rgqoDfPo: 4, // WeightWorld clean collagen jar & fresh raspberries studio shot
   DeYgJiYDfEl: 1, // Dior sculpted gold couture compact close-up
   DePn8NXDWfp: 1, // Dior couture palette with brush on cream satin
-  DdYyCM5DUum: 0, // Filorga Pro-Collagen crimson vials on dark obsidian velvet
+  DdYyCM5DUum: 0, // Filorga Pro-Collagen crimson vials on dark Studio velvet
   Dfj3AXdjSdM: 0, // Dior Sauvage skincare ritual on volcanic stone
   Df_ti7dDQVP: 0, // Dior La Mousse OFF/ON cleansers neutral marble trio
 };

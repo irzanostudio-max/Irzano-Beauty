@@ -46,7 +46,7 @@ const unpricedCount = rows.filter((r) => r.priceMin === null || r.priceMin <= 0)
           </p>
         </div>
         <div class="admin-mast__actions">
-          {isOwner && <a class="atelier-btn atelier-btn--ghost" href="/api/admin/export" download>Vault ixracı (JSON)</a>}
+          {isOwner && <a class="atelier-btn atelier-btn--ghost" href="/api/admin/export" download>Kataloq ixracı (JSON)</a>}
           <a class="atelier-btn atelier-btn--ivory" href="/admin/products/new">+ Yeni məhsul əlavə et</a>
         </div>
       </div>
@@ -140,7 +140,7 @@ const unpricedCount = rows.filter((r) => r.priceMin === null || r.priceMin <= 0)
                 data-prod-row
                 data-q={`${r.officialName} ${r.brandKey} ${r.id} ${r.subcategory}`.toLowerCase()}
                 data-cat={r.category}
-                data-source={r.source}
+                data-source={r.source==='partner'?'partner':'studio'}
                 data-status={r.status}
                 data-baku={isBaku ? '1' : '0'}
                 data-unpriced={isUnpriced ? '1' : '0'}

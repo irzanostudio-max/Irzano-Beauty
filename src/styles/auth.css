@@ -1,7 +1,19 @@
 @layer base {
   html:has(dialog.auth-panel[open]) { overflow:hidden; }
   .auth-panel { color:var(--ink); background:var(--bg); width:min(488px,100%); border:1px solid var(--line); padding:0; min-width:0; }
-  dialog.auth-panel { margin:auto; max-width:calc(100vw - 24px); max-height:calc(100dvh - 28px); overscroll-behavior:contain; box-shadow:0 12px 32px color-mix(in srgb,var(--deep) 18%,transparent); }
+  dialog.auth-panel {
+    margin: auto; max-width: calc(100vw - 24px); max-height: calc(100dvh - 28px);
+    overscroll-behavior: contain;
+    background: var(--bg);
+    background: rgb(248 246 241 / 0.96);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 12px 32px color-mix(in srgb, var(--deep) 18%, transparent);
+  }
+  @supports not (backdrop-filter: blur(1px)) { dialog.auth-panel { background: var(--bg); } }
+  @media (prefers-reduced-transparency: reduce) {
+    dialog.auth-panel { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
   dialog.auth-panel::backdrop { background:color-mix(in srgb,var(--deep) 54%,transparent); }
   .auth-shell { padding:clamp(16px,4vw,32px); font-size:var(--step-small); }
   .auth-shell header,.auth-security,.auth-links,.auth-divider,.auth-networks button,.auth-terms {display:flex;align-items:center;gap:8px}
@@ -47,7 +59,24 @@
     .auth-links {font-size:.76rem}
   }
   @media(prefers-reduced-motion:no-preference) {
-    dialog.auth-panel[open],.auth-shell [data-otp]:not([hidden]) {animation:auth-enter var(--dur-ui) var(--ease-out)}
+    .auth-shell [data-otp]:not([hidden]) {animation:auth-enter var(--t-dialog-in) var(--ease-enter)}
     @keyframes auth-enter {from{opacity:0;transform:translateY(6px)}}
   }
 }
+
+.auth-panel [hidden]{display:none!important}
+.auth-panel .channels{display:flex;gap:12px}
+.auth-panel :is([data-channel],[data-forgot]){min-height:44px;padding:4px 8px;border:0;background:none;color:var(--ink);cursor:pointer}
+.auth-panel [data-channel][aria-pressed=true]{box-shadow:inset 0 -2px var(--deep);font-weight:600}
+.auth-panel .auth-terms a{display:inline-flex;align-items:center;min-height:44px;color:#514b42}
+.auth-panel h2 svg{vertical-align:middle;margin-right:6px}
+.auth-panel input::placeholder{color:#645e53;opacity:1}
+
+.auth-panel[data-recovering] :is(.auth-divider,.auth-networks,.auth-welcome){display:none}
+.auth-panel .channels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:4px;gap:4px;border:1px solid #d5cebf;background:#f1eee6;border-radius:13px}
+.auth-panel .channels [data-channel]{display:flex;align-items:center;justify-content:center;border-radius:9px;color:#374332;font-size:.94rem;font-weight:500;min-width:0}
+.auth-panel .channels [data-channel][aria-pressed=true]{color:#18241a;background:#fffdf8;box-shadow:0 1px 4px #24281e24,0 0 0 1px #b7b6a3}
+.auth-panel .channels button:focus-visible{outline:2px solid #2c3926;outline-offset:1px}
+.auth-panel [data-otp] input[name=code]{text-align:center;letter-spacing:.35em;font-variant-numeric:tabular-nums;font-size:1.2rem}
+.auth-panel .auth-shell [aria-invalid=true],.acct input[aria-invalid=true]{border-color:#943c23;box-shadow:0 0 0 2px #943c231a}
+@media(forced-colors:active){.auth-panel .channels [aria-pressed=true]{outline:2px solid Highlight}}

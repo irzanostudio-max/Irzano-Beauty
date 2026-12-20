@@ -1,0 +1,104 @@
+---
+import Base from '../../layouts/Base.astro';
+import { localePath, t } from '../../i18n/ui';
+import { resolveLang } from '../../lib/routes';
+export const prerender = false;
+const lang = resolveLang(Astro.params.lang);
+if (!lang) return new Response('Not found', {status:404});
+const content = {
+  az: {
+    title: 'Məxfilik siyasəti',
+    lead: 'Irzano Beauty Studio müştəri məlumatlarının minimum toplanması və təhlükəsiz saxlanması prinsipinə əməl edir.',
+    sections: [
+      {
+        h: '1. Hansı məlumatları toplayırıq?',
+        p: 'Hesaba giriş üçün e-poçt ünvanı və ya WhatsApp telefon nömrəsi, profilinizdə saxladığınız ad/soyad, çatdırılma ünvanları və istəyə bağlı profil şəkli. Təhlükəsizlik məqsədilə aktiv sessiyalar üçün brauzer məlumatı (User-Agent), giriş tarixi və son aktivlik vaxtı saxlanılır.',
+      },
+      {
+        h: '2. Sifariş və gömrük məlumatları',
+        p: 'Sifarişin icrası üçün ad, əlaqə nömrəsi, çatdırılma ünvanı/filial və beynəlxalq bağlama tələb olunduqda Smart Customs üçün FİN kodu emal olunur. Sifariş yenilikləri və marketinq bildirişləri ayrıca seçimlərdir və hesab parametrlərindən istənilən vaxt dəyişdirilə bilər.',
+      },
+      {
+        h: '3. Kukilər və texniki xidmətlər',
+        p: 'Giriş sessiyasını qorumaq üçün yalnız vacib HttpOnly kukilərdən istifadə edirik. Xidmətin işləməsi üçün məlumatlar Turso (verilənlər bazası), Vercel (hostinq və şəxsi avatar anbarı), Resend (OTP e-poçtları), Google OAuth (seçildikdə giriş) və Meta WhatsApp (seçildikdə təsdiq kodu) kimi infrastruktur təminatçıları vasitəsilə emal edilə bilər.',
+      },
+      {
+        h: '4. Hesabın silinməsi və hüquqlarınız',
+        p: 'Hesabınızı sildikdə profil məlumatlarınız, aktiv sessiyalarınız, ünvanlarınız, seçilmişləriniz, rəyləriniz (fotolarla birlikdə), OTP sorğularınız və stok/qiymət bildiriş abunəlikləriniz silinir. Maliyyə və logistika uçotu üçün əvvəlki sifariş qeydləri hesabdan ayrılaraq saxlanılır. Məlumatlarınıza dair sorğu üçün Əlaqə səhifəsi vasitəsilə bizə müraciət edə bilərsiniz.',
+      },
+    ],
+    contact: 'Əlaqə',
+  },
+  ru: {
+    title: 'Политика конфиденциальности',
+    lead: 'Irzano Beauty Studio придерживается принципа минимизации и безопасного хранения данных клиентов.',
+    sections: [
+      {
+        h: '1. Какие данные мы собираем?',
+        p: 'Для входа используются адрес электронной почты или номер WhatsApp, а также указанные вами имя, адреса доставки и необязательное фото профиля. В целях безопасности для активных сеансов хранятся тип браузера (User-Agent), дата входа и время последней активности.',
+      },
+      {
+        h: '2. Заказы и таможенные сведения',
+        p: 'Для выполнения заказа обрабатываются имя, телефон, адрес/филиал доставки и — для международных отправлений — код FIN для Smart Customs. Уведомления о заказах и маркетинговые сообщения настраиваются отдельно в параметрах аккаунта.',
+      },
+      {
+        h: '3. Cookie и технические сервисы',
+        p: 'Для поддержания входа используются только необходимые HttpOnly cookie. Для работы платформы данные могут обрабатываться провайдерами Turso (база данных), Vercel (хостинг и приватное хранилище аватаров), Resend (OTP-письма), Google OAuth (при выборе входа через Google) и Meta WhatsApp (при выборе кода в WhatsApp).',
+      },
+      {
+        h: '4. Удаление аккаунта и ваши права',
+        p: 'При удалении аккаунта удаляются профиль, активные сеансы, адреса, избранное, отзывы (включая фото), OTP-запросы и подписки на уведомления о товарах. Записи о прошлых заказах отвязываются от аккаунта и сохраняются для учёта и логистики. По вопросам данных обращайтесь через страницу контактов.',
+      },
+    ],
+    contact: 'Контакты',
+  },
+  en: {
+    title: 'Privacy policy',
+    lead: 'Irzano Beauty Studio follows data minimisation and secure-storage practices for customer information.',
+    sections: [
+      {
+        h: '1. Data we collect',
+        p: 'For sign-in we collect your email address or WhatsApp phone number, plus optional profile details such as your name, saved delivery addresses and profile photo. For security, active sessions store browser metadata (User-Agent), creation time and last-seen timestamp.',
+      },
+      {
+        h: '2. Orders and customs details',
+        p: 'To fulfil orders we process your name, contact number, delivery address or pickup branch, and — for international parcels — the FIN code required for Smart Customs. Order alerts and marketing opt-in preferences are managed separately in your account settings.',
+      },
+      {
+        h: '3. Cookies and infrastructure providers',
+        p: 'We use essential HttpOnly cookies to keep your session secure. Depending on the features you choose, data may be processed by Turso (database), Vercel (hosting and private avatar storage), Resend (OTP emails), Google OAuth (optional sign-in) and Meta WhatsApp (optional verification codes).',
+      },
+      {
+        h: '4. Account deletion and your rights',
+        p: 'Deleting your account removes your profile, active sessions, saved addresses, favourites, reviews (with photos), OTP challenges and product alert subscriptions. Historical order records are detached from the account and retained for fulfilment and accounting records. Reach us via the Contact page with any privacy request.',
+      },
+    ],
+    contact: 'Contact',
+  },
+}[lang];
+---
+<Base lang={lang} title={content.title} description={content.lead}>
+  <article class="wrap policy-article">
+    <h1>{content.title}</h1>
+    <p class="policy-article__lead">{content.lead}</p>
+    {content.sections.map((sec) => (
+      <section class="policy-article__section">
+        <h2>{sec.h}</h2>
+        <p>{sec.p}</p>
+      </section>
+    ))}
+    <div class="policy-article__links">
+      <a href={localePath(lang, '/policies')}>{t(lang).policies.title}</a>
+      <a href={localePath(lang, '/contact')}>{content.contact}</a>
+    </div>
+  </article>
+</Base>
+<style>
+  .policy-article { max-width: 72ch; padding-block: clamp(2.5rem, 6vw, 5.5rem); line-height: 1.72; }
+  .policy-article h1 { font-size: clamp(2rem, 4vw, 3.2rem); margin-bottom: 1rem; }
+  .policy-article__lead { font-size: var(--step-lead); color: var(--muted); margin-bottom: 2rem; }
+  .policy-article__section { margin-block: 1.8rem; padding-top: 1.4rem; border-top: 1px solid var(--line); }
+  .policy-article__section h2 { font-size: 1.35rem; margin-bottom: 0.65rem; }
+  .policy-article__links { margin-top: 2.5rem; padding-top: 1.2rem; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 0.75rem 1.8rem; }
+  .policy-article__links a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; }
+</style>

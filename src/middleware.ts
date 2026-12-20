@@ -22,8 +22,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (!isAdminPath(path)) {
     const tracking = path.endsWith('/track');
     if (
-      context.request.method === 'POST' &&
-      (tracking || /^\/api\/(?:orders|questions|alerts|inquiries|customer|events|reviews|social|checkout|promo)(?:\/|$)/.test(path))
+      ['POST','DELETE'].includes(context.request.method) &&
+      (tracking || /^\/api\/(?:account|orders|questions|alerts|inquiries|customer|events|reviews|social|checkout|promo)(?:\/|$)/.test(path))
     ) {
       try {
         await ensureReady();
@@ -43,8 +43,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
     const response = await next();
     if (context.request.method === 'GET' && path === '/api/questions') {
       response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
-    } else if (privatePage || /^\/api\/(?:orders|customer|inquiries|questions|alerts|social|reviews|checkout|promo)/.test(path)) {
+    } else if (privatePage || /^\/api\/(?:account|orders|customer|inquiries|questions|alerts|social|reviews|checkout|promo)/.test(path)) {
       response.headers.set('Cache-Control', 'private, no-store');
+      if (privatePage) response.headers.set('X-Robots-Tag', 'noindex, nofollow');
       if (tracking) response.headers.set('Referrer-Policy', 'no-referrer');
     }
     return response;

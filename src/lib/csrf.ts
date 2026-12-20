@@ -1,16 +1,5 @@
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-/** Only the signed callback, never the same-origin POST that starts Apple sign-in. */
-export function isAppleCallback(request: Request, url: URL): boolean {
-  return (
-    request.method === 'POST' &&
-    url.protocol === 'https:' &&
-    url.pathname === '/api/social/apple' &&
-    request.headers.get('origin') === 'https://appleid.apple.com' &&
-    request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() === 'application/x-www-form-urlencoded'
-  );
-}
-
 /**
  * Same-origin CSRF guard for mutating requests.
  * Handles Chromium/WebKit sending `Origin: null` under `Referrer-Policy: no-referrer`

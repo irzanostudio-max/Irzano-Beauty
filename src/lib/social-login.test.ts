@@ -5,6 +5,7 @@ import { client } from '../db';
 import { GET, POST } from '../pages/api/social/[provider]';
 import { POST as auth } from '../pages/api/customer';
 import { config, profile, socialCustomer, verifiedCustomer } from './social-login';
+import { unlinkGoogle, hasGoogleIdentity } from './customer-security';
 import { claimOrder, customer, startCustomerSession } from './customer';
 import { normalizeWhatsappPhone, sendOtp, verifyOtp } from './customer-otp';
 
@@ -100,46 +101,66 @@ describe('social sign-in', () => {
     expect(config('apple', origin)).toBeNull();
     expect(config('facebook', origin)).toBeNull();
   });
-  it.each(['google'] as const)(
-    'completes %s, preserves checkout and rejects replay',
-    async (provider) => {
-      const cookies = jar();
-      const loginOrigin = origin;
-      const url = new URL(loginOrigin + '/api/social/' + provider);
-      const request = new Request(url, {
-        method: 'POST',
-        body: new URLSearchParams({ lang: 'en', next: '/en/checkout' }),
-      });
-      const ctx = { url, params: { provider }, cookies, request };
-      const initial = await POST(ctx as never);
-      const authorize = new URL(initial.headers.get('location')!);
-      expect(authorize.searchParams.get('redirect_uri')).toEqual(url.href);
-      expect(authorize.searchParams.get('code_challenge_method')).toBe('S256');
-      const email = provider + '@example.test';
-      const mock = vi
-        .fn()
-        .mockResolvedValueOnce(
-          Response.json({
-            access_token: 'fake',
-            id_token: token(authorize.searchParams.get('nonce')!, email, false),
-          }),
-        )
-        .mockResolvedValueOnce(Response.json({ keys: [key], id: 'sub123', email }));
-      vi.stubGlobal('fetch', mock);
-      expect((await GET(ctx as never)).headers.get('location')).toContain('error=social');
-      expect(mock).not.toHaveBeenCalled();
-      const params = new URLSearchParams({ code: 'fake', state: authorize.searchParams.get('state')! });
-      url.search = params.toString();
-      const location = (await GET(ctx as never)).headers.get('location')!;
-      expect(location).toEqual('/en/checkout?registered=1');
-      const user = await customer(cookies);
-      expect(user?.email).toBe(email);
-      expect(user?.verified).toBe(true);
-      expect((await socialCustomer(provider, 'sub123', null))?.id).toBe(user?.id);
-      expect((await GET(ctx as never)).headers.get('location')).toContain('error=social');
-      expect(mock).toHaveBeenCalledTimes(2);
-    },
-  );
+  it.each(['google'] as const)('completes %s, preserves checkout and rejects replay', async (provider) => {
+    const cookies = jar();
+    const loginOrigin = origin;
+    const url = new URL(loginOrigin + '/api/social/' + provider);
+    const request = new Request(url, {
+      method: 'POST',
+      body: new URLSearchParams({ lang: 'en', next: '/en/checkout' }),
+    });
+    const ctx = { url, params: { provider }, cookies, request };
+    const initial = await POST(ctx as never);
+    const authorize = new URL(initial.headers.get('location')!);
+    expect(authorize.searchParams.get('redirect_uri')).toEqual(url.href);
+    expect(authorize.searchParams.get('code_challenge_method')).toBe('S256');
+    const email = provider + '@example.test';
+    const mock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({
+          access_token: 'fake',
+          id_token: token(authorize.searchParams.get('nonce')!, email, false),
+        }),
+      )
+      .mockResolvedValueOnce(Response.json({ keys: [key], id: 'sub123', email }));
+    vi.stubGlobal('fetch', mock);
+    expect((await GET(ctx as never)).headers.get('location')).toContain('error=social');
+    expect(mock).not.toHaveBeenCalled();
+    const params = new URLSearchParams({ code: 'fake', state: authorize.searchParams.get('state')! });
+    url.search = params.toString();
+    const location = (await GET(ctx as never)).headers.get('location')!;
+    expect(location).toEqual('/en/checkout?registered=1');
+    const user = await customer(cookies);
+    expect(user?.email).toBe(email);
+    expect(user?.verified).toBe(true);
+    expect((await socialCustomer(provider, 'sub123', null))?.id).toBe(user?.id);
+    expect((await GET(ctx as never)).headers.get('location')).toContain('error=social');
+    expect(mock).toHaveBeenCalledTimes(2);
+  });
+  it('links the verified session owner and protects the last sign-in method', async () => {
+    const cookies = jar();
+    const member = await verifiedCustomer(localEmail);
+    await startCustomerSession(cookies, member.id, localEmail);
+    const url = new URL('/api/social/google', origin);
+    const request = new Request(url, { method: 'POST', body: new URLSearchParams({ intent: 'link', lang: 'en' }) });
+    const ctx = { url, request, cookies, params: { provider: 'google' } };
+    const authURL = new URL((await POST(ctx as never)).headers.get('location')!);
+    const mock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ id_token: token(authURL.searchParams.get('nonce')!, localEmail) }))
+      .mockResolvedValueOnce(Response.json({ keys: [key] }));
+    vi.stubGlobal('fetch', mock);
+    url.search = new URLSearchParams({ code: 'mock', state: authURL.searchParams.get('state')! }).toString();
+    expect((await GET(ctx as never)).headers.get('location')).toContain('ok=linked');
+    expect(await hasGoogleIdentity(member.id)).toBe(true);
+    await client.execute({ sql: 'UPDATE customers SET email_verified=0 WHERE id=?', args: [member.id] });
+    expect(await unlinkGoogle(member.id)).toBe(false);
+    await client.execute({ sql: 'UPDATE customers SET email_verified=1 WHERE id=?', args: [member.id] });
+    expect(await unlinkGoogle(member.id)).toBe(true);
+    expect(await hasGoogleIdentity(member.id)).toBe(false);
+  });
+
   it('rejects an invalid nonce even if the issuer signed the token', async () => {
     vi.stubGlobal(
       'fetch',

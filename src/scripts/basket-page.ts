@@ -1,3 +1,4 @@
+import { actions } from '../i18n/actions';
 import {
   MAX_QTY,
   addLine,
@@ -78,6 +79,7 @@ function initBasketPage(): void {
   const cfg = JSON.parse(document.querySelector('#basket-page-config')?.textContent ?? '{}');
   const lang = (cfg.lang || 'az') as Lang;
   const lbl = cfg.labels;
+  const feedback = actions(lang);
 
   const headingEl = root.querySelector<HTMLElement>('[data-cart-heading]');
   const topActions = root.querySelector<HTMLElement>('[data-cart-top-actions]');
@@ -142,7 +144,7 @@ function initBasketPage(): void {
       window.dispatchEvent(new Event('storage'));
       render();
     } catch {
-      toast(lbl.actions.storage, { type: 'error' });
+      toast(feedback.storage, { type: 'error' });
     }
   }
 
@@ -590,20 +592,20 @@ function initBasketPage(): void {
 
     if (action === 'remove' || (action === 'dec' && cur.qty === 1)) {
       writeStorage(removeLineByKey(lines, key));
-      toast(lbl.actions.removed(label), {
+      toast(feedback.removed(label), {
         type: 'info',
         key,
         action: {
-          label: lbl.actions.undo,
+          label: feedback.undo,
           run: () => {
             writeStorage(restoreLine(lines, cur, idx));
-            toast(lbl.actions.restored);
+            toast(feedback.restored);
           },
         },
       });
     } else if (action === 'inc') {
       if (cur.qty >= MAX_QTY) {
-        toast(lbl.actions.limit, { type: 'warning' });
+        toast(feedback.limit, { type: 'warning' });
         return;
       }
       writeStorage(setQtyByKey(lines, key, cur.qty + 1));
@@ -636,7 +638,7 @@ function initBasketPage(): void {
       addBtn.textContent = orig;
       addBtn.classList.remove('is-added');
     }, 2000);
-    toast(lbl.actions.added(`${item.brand} ${item.name}`), { type: 'success' });
+    toast(feedback.added(`${item.brand} ${item.name}`), { type: 'success' });
   });
 
   recoPrev?.addEventListener('click', () => {
@@ -678,7 +680,7 @@ function initBasketPage(): void {
       };
       if (!res.ok || !out.success || !out.data) {
         if (promoErr) {
-          promoErr.textContent = out.message ?? lbl.actions.error;
+          promoErr.textContent = out.message ?? feedback.error;
           promoErr.hidden = false;
         }
         return;
@@ -690,7 +692,7 @@ function initBasketPage(): void {
       toast(`${activePromo.code} (−${activePromo.discountPct}%)`, { type: 'success' });
     } catch {
       if (promoErr) {
-        promoErr.textContent = lbl.actions.error;
+        promoErr.textContent = feedback.error;
         promoErr.hidden = false;
       }
     } finally {
@@ -724,7 +726,7 @@ function initBasketPage(): void {
       render();
     })
     .catch(() => {
-      toast(lbl.actions.error, { type: 'error' });
+      toast(feedback.error, { type: 'error' });
     });
 }
 

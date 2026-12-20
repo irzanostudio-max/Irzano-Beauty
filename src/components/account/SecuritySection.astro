@@ -1,0 +1,166 @@
+---
+import { config } from '../../lib/social-login';
+import { authText } from '../../i18n/auth';
+import { account } from '../../i18n/account';
+import { CUSTOMER_COOKIE } from '../../lib/customer';
+import { hasGoogleIdentity, listSessions } from '../../lib/customer-security';
+import type { CustomerProfile } from '../../lib/customer';
+import type { Lang } from '../../lib/types';
+
+interface Props { lang: Lang; user: CustomerProfile }
+const { lang, user } = Astro.props;
+const a = account(lang);
+const token = Astro.cookies.get(CUSTOMER_COOKIE)?.value ?? '';
+const [sessions, hasGoogle] = await Promise.all([listSessions(user.id, token), hasGoogleIdentity(user.id)]);
+const displayEmail = user.email.replace(/^wa:/, '');
+const isWhatsapp = user.email.startsWith('wa:');
+
+const params = Astro.url.searchParams;
+const ok = params.get('ok');
+const err = params.get('err');
+const flashOk =
+  ok === 'linked' || ok === 'unlinked' ? a.saved :
+  ok === 'password' ? a.passwordSaved :
+  ok === 'email' ? a.emailChanged :
+  ok === 'email-sent' ? `${a.newEmail}: ${user.pendingEmail} — ${a.emailPendingBody}` :
+  ok === 'email-cancel' ? a.cancelChange :
+  ok === 'sessions' ? a.sessionsCleared : '';
+const flashErr =
+  err === 'mismatch' ? a.passwordMismatch :
+  err === 'weak' ? a.passwordWeak :
+  err === 'wrong' ? (user.hasPassword?a.wrongCurrent:a.fresh) :
+  err === 'same' ? a.same :
+  err === 'guard' ? a.guard :
+  err === 'limit' ? a.later :
+  err === 'invalid' || err==='expired' ? a.codeError :
+  err === 'format' ? a.invalidEmail :
+  err === 'google' ? a.googleEmailNote :
+  err === 'confirm' ? a.deleteConfirmLabel :
+  err ? a.unavailable : '';
+
+const fmtDate = (ts: number) => ts ? new Date(ts).toLocaleDateString(lang === 'ru' ? 'ru-RU' : lang === 'en' ? 'en-GB' : 'az-AZ') : '';
+---
+<Fragment>
+  {flashOk && <p class="acct-flash acct-flash--ok" role="status">{flashOk}</p>}
+  {flashErr && <p class="acct-flash acct-flash--err" role="alert">{flashErr}</p>}
+
+  <section class="acct-card acc-card" id="password" aria-labelledby="pw-heading">
+    <header><h2 class="acc-h3" id="pw-heading">{a.passwordSection}</h2></header>
+    {!user.hasPassword && <p class="acct-card__sub">{a.noPasswordYet}</p>}
+    <form method="post" action="/api/account" class="acct-form acct-form--narrow">
+      <input type="hidden" name="lang" value={lang} />
+      <input type="hidden" name="action" value="password-save" />
+      {user.hasPassword && (
+        <label class="acc-field"><span>{a.currentPassword}</span>
+          <input class="acc-input" type="password" name="currentPassword" autocomplete="current-password" required minlength="1" maxlength="128" />
+        </label>
+      )}
+      <label class="acc-field"><span>{a.newPassword}</span>
+        <input class="acc-input" type="password" name="newPassword" autocomplete="new-password" required minlength="10" maxlength="128" />
+      </label>
+      <label class="acc-field"><span>{a.confirmPassword}</span>
+        <input class="acc-input" type="password" name="confirmPassword" autocomplete="new-password" required minlength="10" maxlength="128" />
+      </label>
+      <div class="acct-form__foot"><button type="submit" class="acc-btn">{user.hasPassword ? a.changePassword : a.setPassword}</button>
+        {user.hasPassword && <button class="acc-btn acc-btn--quiet" type="button" data-recovery={displayEmail} data-phone-account={isWhatsapp || undefined} aria-haspopup="dialog">{authText(lang).forgot}</button>}
+      </div>
+    </form>
+  </section>
+
+  <section class="acct-card acc-card" id="email" aria-labelledby="email-heading">
+    <header><h2 class="acc-h3" id="email-heading">{a.emailSection}</h2></header>
+    <div class="acct-rows">
+      <div class="acct-row">
+        <span class="acct-row__label">{isWhatsapp ? a.phone : a.email}</span>
+        <span class="acct-row__value">
+          {displayEmail}
+          {!isWhatsapp && (user.verified
+            ? <span class="acc-chip acc-chip--ok">{a.verified}</span>
+            : <span class="acc-chip acc-chip--warn">{a.unverified}</span>)}
+        </span>
+        <span></span>
+      </div>
+    </div>
+    {hasGoogle ? (
+      <p class="acct-card__sub">{a.googleEmailNote}</p>
+    ) : isWhatsapp ? null : user.pendingEmail ? (
+      <div class="acct-pending" data-pending-ms={Math.max(0, user.pendingEmailExpiresAt - Date.now())}>
+        <p><strong>{a.emailPending}:</strong> <span class="num">{user.pendingEmail}</span> — {a.emailPendingBody}</p>
+        <form method="post" action="/api/account" class="acct-form acct-form--narrow">
+          <input type="hidden" name="lang" value={lang} />
+          <label class="acc-field"><span>{a.code}</span>
+            <input class="acc-input" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required />
+          </label>
+          <div class="acct-form__foot">
+            <button type="submit" class="acc-btn" name="action" value="email-confirm">{a.confirmEmail}</button>
+            <button class="acc-btn acc-btn--ghost" type="submit" name="action" value="email-resend" formnovalidate>{a.resendCode}<span data-resend-time aria-hidden="true"></span></button>
+            <button type="submit" class="acc-btn acc-btn--quiet" formnovalidate name="action" value="email-cancel">{a.cancelChange}</button>
+          </div>
+        </form>
+      </div>
+    ) : (
+      <form method="post" action="/api/account" class="acct-form acct-form--narrow">
+        <input type="hidden" name="lang" value={lang} />
+        <input type="hidden" name="action" value="email-start" />
+        {user.hasPassword && <label class="acc-field">{a.currentPassword}<input class="acc-input" name="currentPassword" type="password" autocomplete="current-password" maxlength="128" required /></label>}
+        <label class="acc-field"><span>{a.newEmail}</span>
+          <input class="acc-input" type="email" name="email" maxlength="254" autocomplete="email" required placeholder="name@example.com" />
+        </label>
+        <div class="acct-form__foot"><button type="submit" class="acc-btn">{a.changeEmail}</button></div>
+      </form>
+    )}
+  </section>
+
+  {!isWhatsapp && (hasGoogle || config('google',Astro.url.origin)) && <section class="acct-card acc-card">
+    <h2 class="acc-h3">Google</h2>
+    <form class="acct-form" method="post" action={hasGoogle?'/api/account':'/api/social/google'}>
+      <input type="hidden" name="lang" value={lang}/>
+      <input type="hidden" name={hasGoogle?'action':'intent'} value={hasGoogle?'google-unlink':'link'}/>
+      {user.hasPassword && <label class="acc-field">{a.currentPassword}<input class="acc-input" name="currentPassword" type="password" autocomplete="current-password" maxlength="128" required /></label>}
+      <button class="acc-btn">{hasGoogle?a.disconnect:a.connect}</button>
+    </form>
+  </section>}
+  <section class="acct-card acc-card" aria-labelledby="sessions-heading">
+    <header><h2 class="acc-h3" id="sessions-heading">{a.sessionsSection}</h2></header>
+    <ul class="acct-sessions">
+      {sessions.map((sess) => (
+        <li class="acct-session">
+          <span class="acct-session__dot" data-current={sess.current || undefined} aria-hidden="true"></span>
+          <span class="acct-session__label">{sess.current ? a.thisDevice : a.otherDevice}</span>
+          <span>{sess.agent} · {a.seen} {new Date(sess.lastSeen).toLocaleString(lang)}</span>
+          {!sess.current && <form action="/api/account" method="post">
+            <input type="hidden" name="lang" value={lang}/><input type="hidden" name="ref" value={sess.ref}/>
+            <button class="acc-btn acc-btn--ghost" name="action" value="sessions-revoke">{a.nav.logout}</button>
+          </form>}
+          {sess.createdAt > 0 && <span class="acct-session__meta num">{a.sessionStarted}: {fmtDate(sess.createdAt)}</span>}
+        </li>
+      ))}
+    </ul>
+    {sessions.length > 1 && (
+      <form method="post" action="/api/account" class="acct-form__foot">
+        <input type="hidden" name="lang" value={lang} />
+        <input type="hidden" name="action" value="sessions-revoke-others" />
+        <button type="submit" class="acc-btn acc-btn--ghost">{a.signOutOthers}</button>
+      </form>
+    )}
+  </section>
+
+  <section class="acct-card acc-card acct-danger" aria-labelledby="danger-heading">
+    <header><h2 class="acc-h3" id="danger-heading">{a.dangerSection}</h2></header>
+    <p class="acct-card__sub">{a.deleteAccountBody}</p>
+    <details class="acct-disclosure acct-disclosure--danger">
+      <summary class="acc-btn acc-btn--danger acct-disclosure__summary">{a.deleteAccount}</summary>
+      <div class="acct-disclosure__body">
+        <form method="post" action="/api/account" class="acct-form acct-form--narrow">
+          <input type="hidden" name="lang" value={lang} />
+          <input type="hidden" name="action" value="account-delete" />
+          {user.hasPassword && <label class="acc-field">{a.currentPassword}<input class="acc-input" name="currentPassword" type="password" autocomplete="current-password" maxlength="128" required /></label>}
+          <label class="acc-field"><span>{a.deleteConfirmLabel}</span>
+            <input class="acc-input" name="confirm" autocomplete="off" placeholder={a.deleteConfirmWord} required />
+          </label>
+          <div class="acct-form__foot"><button type="submit" class="acc-btn acc-btn--danger">{a.deleteAccount}</button></div>
+        </form>
+      </div>
+    </details>
+  </section>
+</Fragment>

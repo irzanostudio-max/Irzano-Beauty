@@ -3,7 +3,18 @@ import type { Lang } from '../lib/types';
 export function authText(lang: Lang) {
   const tr = (az:string, ru:string, en:string) => ({az,ru,en})[lang];
   return {
+    sendRecovery:tr('Təsdiq kodu göndər','Отправить код','Send verification code'),
+    forgot:tr('Şifrəni unutmusunuz?', 'Забыли пароль?', 'Forgot password?'),
+    reset:tr('Şifrəni yenilə','Сбросить пароль','Reset password'),
+    updated:tr('İndi yeni şifrə ilə daxil olun.','Теперь войдите с новым паролем.','Now sign in with the new password.'),
+    newPassword:tr('Yeni şifrə (ən azı 10 simvol)','Новый пароль (от 10 символов)','New password (10 characters minimum)'),
+    termsLink:tr('İstifadə şərtləri','Условия использования','Terms of use'),
+    privacyLink:tr('Məxfilik siyasəti','Политика конфиденциальности','Privacy policy'),
+    noJs:tr('Kodla qeydiyyat və şifrəni yeniləmək üçün JavaScript-i aktiv edin.','Для регистрации по коду и сброса пароля включите JavaScript.','Enable JavaScript for registration by code and password recovery.'),
+    google:tr('Google ilə davam et','Продолжить с Google','Continue with Google'),
+    or:tr('və ya','или','or'),
     title: tr('Daxil ol / Qeydiyyat','Вход / Регистрация','Sign in / Register'),
+    welcome: tr('Şəxsi hesabınıza xoş gəlmisiniz.','Добро пожаловать в личный кабинет.','Welcome to your personal account.'),
     safe: tr('Məlumatlarınız şifrələnərək qorunur','Ваши данные защищены шифрованием','Your data is protected by encryption'),
     original: tr('Avropa orijinallığı','Подлинность','European sourcing'),
     receipt: tr('Rəsmi mağaza qəbzi və batch pasportu','Чек магазина и паспорт партии','Retailer receipt and batch passport'),

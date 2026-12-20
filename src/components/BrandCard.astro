@@ -33,6 +33,7 @@ const primaryCat = categoryLabel(brand.mainCategory, lang);
   href={localePath(lang, `/brand/${brand.slug}`)}
   data-morph
   data-morph-root
+  data-spotlight
   data-brand-card
   data-brand-name={brand.name.toLowerCase()}
   data-category={brand.mainCategory}
@@ -41,7 +42,7 @@ const primaryCat = categoryLabel(brand.mainCategory, lang);
   data-count={String(count)}
   data-price-min={brand.price ? String(brand.price.min) : ''}
   data-order={String(index)}
-  aria-label={s.brandsPage.view(brand.name)}
+  title={s.brandsPage.view(brand.name)}
 >
   <span class="pic bcard__pic">
     {hero && <Img image={hero} alt="" sizes={sizes} eager={eager} placeholder={false} />}

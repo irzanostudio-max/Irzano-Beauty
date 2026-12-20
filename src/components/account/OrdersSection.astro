@@ -1,0 +1,63 @@
+---
+import { account } from '../../i18n/account';
+import { member } from '../../i18n/member';
+import { discovery } from '../../i18n/discovery';
+import { actions } from '../../i18n/actions';
+import { localePath, t } from '../../i18n/ui';
+import { orderHistory,canClaim } from '../../lib/account-data';
+import type { CustomerProfile } from '../../lib/customer';
+import type { Lang } from '../../lib/types';
+
+interface Props { lang: Lang; user: CustomerProfile }
+const { lang, user } = Astro.props;
+const a = account(lang);
+const m = member(lang);
+const s = t(lang);
+const d = discovery(lang);
+// Only match claimable guest orders against verified account identifiers (never user-editable unverified phone).
+const verifiedWaPhone = user.email.startsWith('wa:') ? user.email.slice(3) : '';
+const verifiedEmail = user.verified && !user.email.startsWith('wa:') ? user.email : '';
+const claimable = await canClaim(verifiedWaPhone, verifiedEmail);
+const statuses:Record<string,string>=s.track.statuses;
+const groups = await orderHistory(user.id);
+const fmtDate = (ts: number) => new Date(ts).toLocaleDateString(lang === 'ru' ? 'ru-RU' : lang === 'en' ? 'en-GB' : 'az-AZ');
+---
+<section class="acct-card acc-card" aria-labelledby="orders-heading">
+  <header class="sr-only"><h2 class="acc-h3" id="orders-heading">{a.nav.orders}{groups.length ? ` · ${groups.length}` : ''}</h2></header>
+  {claimable && <form class="acct-form" action="/api/customer" method="post">
+    <input type="hidden" name="lang" value={lang}/>
+    <label class="acc-field">{lang==='az'?'Sifariş kodu':lang==='ru'?'Код заказа':'Order code'}<input class="acc-input" name="code" required/></label>
+    <label class="acc-field">{lang==='az'?'Telefonun son 4 rəqəmi':lang==='ru'?'Последние 4 цифры телефона':'Last 4 phone digits'}<input class="acc-input" name="phone4" inputmode="numeric" pattern="[0-9]{4}" required/></label>
+    <button class="acc-btn" name="action" value="claim">{lang==='az'?'Sifarişi hesabıma əlavə et':lang==='ru'?'Добавить заказ':'Claim order'}</button>
+  </form>}
+  {groups.length === 0 ? (
+    <div class="acct-empty">
+      <p>{a.noOrdersYet}</p>
+      <a class="acc-btn" href={localePath(lang, '/catalog')}>{a.goCatalog}</a>
+    </div>
+  ) : (
+    <ul class="acct-orders">
+      {groups.map((g) => (
+        <li class="acct-order">
+          <div class="acct-order__head">
+            <strong class="num">{g.code}</strong>
+            <span class="acc-chip acc-chip--neutral" data-delivered={g.status === 'delivered' || undefined}>{statuses[g.status] ?? a.nav.orders}</span>
+            <span class="num acct-order__date">{fmtDate(g.createdAt)}</span>
+            <button type="button" class="acc-btn acc-btn--quiet acc-btn--sm" data-copy-code={g.code}>{actions(lang).copy}</button>
+          </div>
+          <ul class="acct-order__items">
+            {g.items.map((it) => (
+              <li>{it.slug
+                ? <a href={localePath(lang, '/product/' + it.slug) + (g.status === 'delivered' ? '#reviews' : '')}>{it.brand} {it.name}{g.status === 'delivered' ? ' · ' + m.feedback : ''}</a>
+                : <span>{it.name}</span>}</li>
+            ))}
+          </ul>
+          <div class="acct-order__actions">
+            <a class="acc-link" href={localePath(lang, '/track') + '?code=' + encodeURIComponent(g.code)}>{s.nav.track} →</a>
+            <button type="button" class="acc-btn acc-btn--ghost acc-btn--sm" data-lines-json={JSON.stringify(g.items.map(({qty,note})=>({qty,note})))} data-reorder-ids={g.items.map((i) => i.productId).join(',')}>{d.reorder.button}</button>
+          </div>
+        </li>
+      ))}
+    </ul>
+  )}
+</section>

@@ -1,15 +1,18 @@
-// The motion layer: entrances, line-by-line headings, the header's behaviour and the hero reel.
-// Transform and opacity only. With reduced motion, content shows at rest and nothing travels.
+// Flagship Haute Beauté motion engine:
+// - Measured line-by-line heading reveals ([data-lines])
+// - Editorial scroll reveals with depth & silk wipe ([data-reveal], [data-rise])
+// - Smooth scroll-linked parallax depth ([data-parallax])
+// - Subtle champagne cursor spotlight ([data-spotlight]) on hover-capable devices
+// - Gentle magnetic pull ([data-magnetic]) on primary CTAs
+// - Smooth numeric count-up ([data-count]) for ledger metrics
+// - Smart auto-hiding sticky header + luxury SSR route progress hairline
+// Strictly GPU-composited (transform, opacity, clip-path). Fully respects prefers-reduced-motion.
 
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
 /* ------------------------------------------------------------------ headings */
 
-/**
- * Splits a heading into its rendered lines so each can rise from behind the one above.
- * The split is measured, not guessed: words are laid out first, then grouped by the top
- * they settled on, which is why it has to be redone whenever the line breaks change.
- */
 function splitIntoLines(el: HTMLElement): void {
   const text = (el.dataset.text ??= (el.textContent ?? '').replace(/\s+/g, ' ').trim());
   if (!text) return;
@@ -42,8 +45,6 @@ function splitIntoLines(el: HTMLElement): void {
     outer.style.setProperty('--l', String(i));
     const inner = document.createElement('span');
     inner.className = 'ln__i';
-    // The trailing space keeps the words apart for a screen reader and for copied text:
-    // the line boxes are blocks, so nothing separates them in the text content otherwise.
     inner.textContent = line.join(' ') + (i < lines.length - 1 ? ' ' : '');
     outer.append(inner);
     el.append(outer);
@@ -57,27 +58,17 @@ function headings(): void {
   const run = () => targets.forEach(splitIntoLines);
   run();
 
-  // Re-measure when the line breaks can have changed: a new width, or a web font that
-  // arrived after the first paint and re-flowed the heading.
   let timer = 0;
   const again = () => {
     window.clearTimeout(timer);
     timer = window.setTimeout(run, 150);
   };
-  window.addEventListener('resize', again);
+  window.addEventListener('resize', again, { passive: true });
   if (document.fonts) document.fonts.ready.then(run).catch(() => {});
 }
 
 /* ------------------------------------------------------------------ entrances */
 
-/**
- * Sections whose parts rise in, staggered, once.
- *
- * Returns a sweep to run on scroll. The observer alone is not enough: when the page jumps
- * (a link to an anchor, a scroll position restored on back, find-in-page), an element can go
- * from below the screen to above it within one frame. Its intersection ratio never leaves
- * zero, so no entry is ever delivered for it and it would stay at opacity 0 for good.
- */
 function revealOnEnter(): (() => void) | null {
   const targets = [
     ...document.querySelectorAll<HTMLElement>(
@@ -85,13 +76,14 @@ function revealOnEnter(): (() => void) | null {
     ),
   ];
   if (!targets.length) return null;
-  if (!('IntersectionObserver' in window)) {
+  if (reduced || !('IntersectionObserver' in window)) {
     targets.forEach((t) => t.classList.add('is-in'));
     return null;
   }
 
   const pending = new Set(targets);
   const show = (el: HTMLElement) => {
+    if (!pending.has(el)) return;
     el.classList.add('is-in');
     pending.delete(el);
     io.unobserve(el);
@@ -102,13 +94,13 @@ function revealOnEnter(): (() => void) | null {
         if (entry.isIntersecting) show(entry.target as HTMLElement);
       }
     },
-    { rootMargin: '0px 0px -10% 0px', threshold: 0.06 },
+    { rootMargin: '0px 0px -4% 0px', threshold: 0.04 },
   );
   targets.forEach((t) => io.observe(t));
 
   return () => {
     if (!pending.size) return;
-    const line = window.innerHeight * 0.9; // the same line the observer's rootMargin draws
+    const line = window.innerHeight * 0.96;
     const ready: HTMLElement[] = [];
     for (const el of pending) {
       if (el.getBoundingClientRect().top < line) ready.push(el);
@@ -117,12 +109,118 @@ function revealOnEnter(): (() => void) | null {
   };
 }
 
+/* ------------------------------------------------------------------ parallax */
+
+function parallax(): (() => void) | null {
+  if (reduced) return null;
+  const nodes = [...document.querySelectorAll<HTMLElement>('[data-parallax]')];
+  if (!nodes.length) return null;
+  const items = nodes.map((el) => ({
+    el,
+    speed: Math.max(-0.4, Math.min(0.4, parseFloat(el.dataset.parallax || '0.12') || 0.12)),
+  }));
+  return () => {
+    const vh = window.innerHeight || 1;
+    for (const { el, speed } of items) {
+      const rect = el.getBoundingClientRect();
+      if (rect.bottom < -200 || rect.top > vh + 200) continue;
+      const center = rect.top + rect.height / 2 - vh / 2;
+      const shift = Math.round(center * speed * 10) / 10;
+      el.style.setProperty('--py', `${shift}px`);
+    }
+  };
+}
+
+/* ------------------------------------------------------------------ spotlight */
+
+function spotlight(): void {
+  if (reduced || !canHover) return;
+  let active: HTMLElement | null = null;
+  document.addEventListener(
+    'pointermove',
+    (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const target = (e.target as Element | null)?.closest<HTMLElement>('[data-spotlight]') ?? null;
+      if (active && active !== target) {
+        active.style.removeProperty('--spot-o');
+      }
+      active = target;
+      if (!target) return;
+      const rect = target.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const x = ((e.clientX - rect.left) / rect.width) * 100;
+      const y = ((e.clientY - rect.top) / rect.height) * 100;
+      target.style.setProperty('--mx', `${x.toFixed(1)}%`);
+      target.style.setProperty('--my', `${y.toFixed(1)}%`);
+      target.style.setProperty('--spot-o', '1');
+    },
+    { passive: true },
+  );
+  document.addEventListener('pointerleave', () => {
+    if (active) active.style.removeProperty('--spot-o');
+    active = null;
+  });
+}
+
+/* ------------------------------------------------------------------ magnetic */
+
+function magnetic(): void {
+  if (reduced || !canHover) return;
+  const maxShift = 4.5;
+  for (const el of document.querySelectorAll<HTMLElement>('[data-magnetic]')) {
+    el.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const rect = el.getBoundingClientRect();
+      const dx = ((e.clientX - (rect.left + rect.width / 2)) / (rect.width / 2 || 1)) * maxShift;
+      const dy = ((e.clientY - (rect.top + rect.height / 2)) / (rect.height / 2 || 1)) * maxShift;
+      el.style.setProperty('--mag-x', `${dx.toFixed(2)}px`);
+      el.style.setProperty('--mag-y', `${dy.toFixed(2)}px`);
+    });
+    el.addEventListener('pointerleave', () => {
+      el.style.removeProperty('--mag-x');
+      el.style.removeProperty('--mag-y');
+    });
+  }
+}
+
+/* ------------------------------------------------------------------ counters */
+
+function counters(): void {
+  const els = [...document.querySelectorAll<HTMLElement>('[data-count]')];
+  if (!els.length || reduced || !('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const el = entry.target as HTMLElement;
+        io.unobserve(el);
+        const raw = el.textContent?.trim() ?? '';
+        const match = raw.match(/(\d+(?:[.,]\d+)?)/);
+        if (!match) continue;
+        const target = parseFloat(match[1].replace(',', '.'));
+        if (!Number.isFinite(target) || target <= 0) continue;
+        const prefix = raw.slice(0, match.index ?? 0);
+        const suffix = raw.slice((match.index ?? 0) + match[1].length);
+        const decimals = (match[1].split(/[.,]/)[1] ?? '').length;
+        const startTime = performance.now();
+        const duration = 900;
+        const step = (now: number) => {
+          const p = Math.min(1, (now - startTime) / duration);
+          const eased = 1 - Math.pow(1 - p, 4);
+          el.textContent = `${prefix}${(target * eased).toFixed(decimals)}${suffix}`;
+          if (p < 1) requestAnimationFrame(step);
+          else el.textContent = raw;
+        };
+        requestAnimationFrame(step);
+      }
+    },
+    { threshold: 0.3 },
+  );
+  els.forEach((el) => io.observe(el));
+}
+
 /* ------------------------------------------------------------------ header */
 
-/**
- * The header takes a rule once the page has moved, and steps out of the way while the
- * reader is going down the page. It comes straight back on the first upward move.
- */
 function header(): (() => void) | null {
   const el = document.querySelector<HTMLElement>('.site-header');
   if (!el) return null;
@@ -133,8 +231,7 @@ function header(): (() => void) | null {
     el.classList.toggle('is-stuck', y > 8);
     if (!reduced) {
       const down = y > last;
-      // Never hide over the first screen, and ignore the rubber band at either end.
-      const next = down && y > 220;
+      const next = down && y > 240;
       if (next !== away && Math.abs(y - last) > 4) {
         away = next;
         el.classList.toggle('is-away', away);
@@ -144,62 +241,14 @@ function header(): (() => void) | null {
   };
 }
 
-/* ------------------------------------------------------------------ hero */
-
-/** Scroll progress of an element through its own sticky run, 0 to 1. */
-function runProgress(el: HTMLElement): number {
-  const rect = el.getBoundingClientRect();
-  const run = rect.height - window.innerHeight;
-  if (run <= 0) return 0;
-  return Math.min(1, Math.max(0, -rect.top / run));
-}
-
-/** The hero: frames pass through the centre column while the two halves of the sentence hold. */
-function heroReel(): (() => void) | null {
-  const hero = document.querySelector<HTMLElement>('[data-hero]');
-  const reel = hero?.querySelector<HTMLElement>('[data-reel]');
-  const frames = reel ? [...reel.querySelectorAll<HTMLElement>('[data-frame]')] : [];
-  const caption = hero?.querySelector<HTMLElement>('[data-hero-caption]');
-  if (!hero || !reel || frames.length < 2 || reduced) return null;
-
-  // On phones the reel is a row the thumb swipes; the pinned run is for wide screens only.
-  const wide = window.matchMedia('(min-width: 900px)');
-  let current = -1;
-  let step = 1;
-  const syncMode = () => {
-    hero.classList.toggle('is-live', wide.matches);
-    if (wide.matches) {
-      step = frames[1].offsetTop - frames[0].offsetTop || 1;
-    } else {
-      reel.style.transform = '';
-    }
-  };
-  syncMode();
-  wide.addEventListener('change', syncMode);
-  window.addEventListener('resize', () => {
-    if (wide.matches) step = frames[1].offsetTop - frames[0].offsetTop || 1;
-  }, { passive: true });
-  return () => {
-    if (!wide.matches) return;
-    const position = runProgress(hero) * (frames.length - 1);
-    reel.style.transform = `translate3d(0, ${-position * step}px, 0)`;
-    const index = Math.round(position);
-    if (index !== current && caption) {
-      current = index;
-      const frame = frames[index];
-      caption.textContent = frame.dataset.caption ?? '';
-      caption.setAttribute('href', frame.dataset.href ?? '#');
-      frames.forEach((f, i) => f.classList.toggle('is-current', i === index));
-    }
-  };
-}
-
 /* ------------------------------------------------------------------ disclosures */
 
-/** Smooth content fade/slide fallback on <details> toggle when CSS interpolate-size is absent. */
 function disclosures(): void {
   if (reduced) return;
-  const nativeSupported = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('interpolate-size', 'allow-keywords');
+  const nativeSupported =
+    typeof CSS !== 'undefined' &&
+    typeof CSS.supports === 'function' &&
+    CSS.supports('interpolate-size', 'allow-keywords');
   if (nativeSupported) return;
   document.addEventListener(
     'toggle',
@@ -210,10 +259,10 @@ function disclosures(): void {
       for (const node of children) {
         node.animate(
           [
-            { opacity: 0, transform: 'translateY(-4px)' },
+            { opacity: 0, transform: 'translateY(-6px)' },
             { opacity: 1, transform: 'translateY(0)' },
           ],
-          { duration: 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+          { duration: 280, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
         );
       }
     },
@@ -221,7 +270,8 @@ function disclosures(): void {
   );
 }
 
-/** Subtle luxury top progress hairline when navigating between SSR routes. */
+/* ------------------------------------------------------------------ navProgress */
+
 function navProgress(): void {
   if (reduced) return;
   let bar: HTMLElement | null = null;
@@ -229,7 +279,14 @@ function navProgress(): void {
     const a = (e.target as HTMLElement)?.closest<HTMLAnchorElement>('a[href]');
     if (!a || a.target === '_blank' || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const href = a.getAttribute('href') ?? '';
-    if (!href || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:') || href.startsWith('https://wa.me')) return;
+    if (
+      !href ||
+      href.startsWith('#') ||
+      href.startsWith('mailto:') ||
+      href.startsWith('tel:') ||
+      href.startsWith('https://wa.me')
+    )
+      return;
     try {
       const u = new URL(href, window.location.origin);
       if (u.origin !== window.location.origin || u.pathname === window.location.pathname) return;
@@ -244,19 +301,19 @@ function navProgress(): void {
         top: '0',
         left: '0',
         height: '2px',
-        width: '72%',
+        width: '100%',
         zIndex: '999',
         pointerEvents: 'none',
-        background: 'linear-gradient(90deg, var(--accent, #2b3821), var(--champagne, #c9a96e))',
+        background: 'linear-gradient(90deg, var(--gold, #9a804f), var(--champagne, #d9c398), var(--emerald, #165335))',
         transformOrigin: 'left center',
-        transform: 'scaleX(0.08)',
+        transform: 'scaleX(0.06)',
         opacity: '1',
-        transition: 'transform 680ms cubic-bezier(0.16, 1, 0.3, 1)',
+        transition: 'transform 760ms cubic-bezier(0.16, 1, 0.3, 1)',
       });
       document.body.append(bar);
     }
     requestAnimationFrame(() => {
-      if (bar) bar.style.transform = 'scaleX(1)';
+      if (bar) bar.style.transform = 'scaleX(0.84)';
     });
   });
 }
@@ -267,11 +324,13 @@ function start(): void {
   headings();
   disclosures();
   navProgress();
+  spotlight();
+  magnetic();
+  counters();
   const sweep = revealOnEnter();
-  // Tells the inline guard in Base.astro that reveals will run, so it keeps hidden content hidden.
   (window as Window & { __irzanoMotion?: boolean }).__irzanoMotion = true;
 
-  const updates = [sweep, header(), heroReel()].filter((u): u is () => void => u !== null);
+  const updates = [sweep, header(), parallax()].filter((u): u is () => void => u !== null);
   if (!updates.length) return;
   let queued = false;
   const tick = () => {
@@ -284,7 +343,7 @@ function start(): void {
     requestAnimationFrame(tick);
   };
   window.addEventListener('scroll', request, { passive: true });
-  window.addEventListener('resize', request);
+  window.addEventListener('resize', request, { passive: true });
   tick();
 }
 

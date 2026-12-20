@@ -7,7 +7,17 @@ import type { Lang } from './types';
 
 const COOKIE = 'irzano_email_challenge';
 const TTL = 600_000;
-const path = '/api/customer';
+type Purpose = 'login' | 'reset' | 'chg';
+function challenge(purpose: Purpose) {
+  return {
+    cookie: purpose === 'login' ? COOKIE : 'irzano_' + purpose + '_challenge',
+    path: purpose === 'chg' ? '/api/account' : '/api/customer',
+  };
+}
+export function clearChallenge(cookies: AstroCookies, purpose: Purpose) {
+  const { cookie, path } = challenge(purpose);
+  cookies.delete(cookie, { path });
+}
 const idFor = (secret: string) => createHash('sha256').update(secret).digest('hex');
 // A DB snapshot alone cannot check a six-digit guess. The key never enters the DB.
 const hash = (secret: string, email: string, code: string) =>
@@ -27,7 +37,7 @@ export interface AuthEmailProvider {
 }
 
 function env(key: string) {
-  return String(process.env[key] ?? import.meta.env[key] ?? '').trim();
+  return String(process.env[key] ?? (import.meta.env.DEV ? import.meta.env[key] : undefined) ?? '').trim();
 }
 
 function delivery(): AuthEmailProvider | null {
@@ -140,20 +150,28 @@ export async function sendOtp(
   lang: Lang,
   origin: string,
   channel: OtpChannel = 'email',
+  purpose: Purpose = 'login',
+  owner = '',
 ) {
-  const key = channel === 'whatsapp' ? 'wa:' + target : target;
+  const { cookie, path } = challenge(purpose);
+  const address = channel === 'whatsapp' ? 'wa:' + target : target;
+  const key = purpose === 'login' ? address : purpose + ':' + owner + ':' + address;
   const dev = development(origin);
   const preview = dev && env('AUTH_DEV_OTP_PREVIEW') === '1';
   const emailProvider = channel === 'email' && !preview ? delivery() : null;
   const waProvider = channel === 'whatsapp' && !preview ? whatsappDelivery() : null;
   const hasProvider = channel === 'whatsapp' ? Boolean(waProvider) : Boolean(emailProvider);
-  if (!hasProvider && !dev) return { success: false, error: 'unavailable' } as const;
+  if (!hasProvider && !preview) return { success: false, error: 'unavailable' } as const;
   if (
-    !(await allowCustomerAttempts('otp-send', [
+    !(await allowCustomerAttempts(purpose + ':otp-send', [
       [key, 5],
       [ip, 30],
     ])) ||
-    !(await allowCustomerAttempts('otp-cooldown', [[key, 1]], 60_000))
+    !(await allowCustomerAttempts(
+      purpose + ':otp-cooldown',
+      [[purpose === 'chg' ? owner.split(':')[0] + ':' + address : key, 1]],
+      60_000,
+    ))
   ) {
     return { success: false, error: 'limit' } as const;
   }
@@ -176,6 +194,11 @@ export async function sendOtp(
     en: ['Your sign-in code', 'This code expires in 10 minutes. Never share it with anyone.'],
     ru: ['Ваш код для входа', 'Код действует 10 минут. Никому его не сообщайте.'],
   }[lang];
+  if (purpose !== 'login')
+    copy[0] =
+      purpose === 'reset'
+        ? { az: 'Şifrəni yeniləmə kodu', ru: 'Код сброса пароля', en: 'Password reset code' }[lang]
+        : { az: 'Yeni e-poçtun təsdiqi', ru: 'Подтверждение новой почты', en: 'Verify your new email' }[lang];
   try {
     if (waProvider) {
       await waProvider.send({
@@ -192,12 +215,12 @@ export async function sendOtp(
         subject: 'Irzano Beauty · ' + copy[0],
         text: copy[0] + ' · ' + code + '\n\n' + copy[1],
       });
-    } else if (dev && !preview) console.info('[Irzano local OTP]', channel, code);
+    }
   } catch {
     await client.execute({ sql: 'DELETE FROM customer_otps WHERE id=?', args: [id] });
     return { success: false, error: 'unavailable' } as const;
   }
-  cookies.set(COOKIE, secret, {
+  cookies.set(cookie, secret, {
     path,
     httpOnly: true,
     sameSite: 'lax',
@@ -207,15 +230,24 @@ export async function sendOtp(
   return { success: true, ...(preview ? { devCode: code } : {}) } as const;
 }
 
-export async function verifyOtp(cookies: AstroCookies, email: string, ip: string, code: string) {
+export async function verifyOtp(
+  cookies: AstroCookies,
+  email: string,
+  ip: string,
+  code: string,
+  purpose: Purpose = 'login',
+  owner = '',
+) {
+  const { cookie, path } = challenge(purpose);
+  if (purpose !== 'login') email = purpose + ':' + owner + ':' + email;
   if (
-    !(await allowCustomerAttempts('otp-check', [
+    !(await allowCustomerAttempts(purpose + ':otp-check', [
       [email, 20],
       [ip, 60],
     ]))
   )
     return 'limit';
-  const secret = cookies.get(COOKIE)?.value;
+  const secret = cookies.get(cookie)?.value;
   if (!secret) return 'invalid';
   const id = idFor(secret);
   // Reserve an attempt before checking. Concurrent requests cannot exceed the bound.
@@ -227,18 +259,32 @@ export async function verifyOtp(cookies: AstroCookies, email: string, ip: string
     })
   ).rows;
   const expected = row ? Buffer.from(String(row.code_hash), 'hex') : Buffer.alloc(32);
-  if (
-    expected.length !== 32 ||
-    !timingSafeEqual(hash(secret, email, code), expected) ||
-    !row ||
-    !/^\d{6}$/.test(code)
-  )
+  if (expected.length !== 32 || !timingSafeEqual(hash(secret, email, code), expected) || !row || !/^\d{6}$/.test(code))
     return 'invalid';
   const result = await client.execute({
     sql: 'DELETE FROM customer_otps WHERE id=? AND email=? AND expires_at>?',
     args: [id, email, Date.now()],
   });
   if (!result.rowsAffected) return 'invalid';
-  cookies.delete(COOKIE, { path });
+  cookies.delete(cookie, { path });
   return 'success';
+}
+
+export async function notifyChange(to: string, lang: Lang, completed: boolean, origin: string) {
+  if (development(origin) && env('AUTH_DEV_OTP_PREVIEW') === '1') return;
+  const text = completed
+    ? { az: 'E-poçt ünvanınız dəyişdirildi.', ru: 'Адрес вашей почты изменён.', en: 'Your email was changed.' }[lang]
+    : {
+        az: 'E-poçt ünvanınızın dəyişdirilməsi istənildi.',
+        ru: 'Запрошена смена почты.',
+        en: 'An email change was requested.',
+      }[lang];
+  const warning = {
+    az: 'Bunu siz etməmisinizsə, dərhal dəstəklə əlaqə saxlayın.',
+    ru: 'Если это были не вы, срочно свяжитесь с поддержкой.',
+    en: 'Contact support immediately if this was not you.',
+  }[lang];
+  await delivery()
+    ?.send({ to, lang, from: env('AUTH_EMAIL_FROM'), subject: 'Irzano Beauty · ' + text, text: text + ' ' + warning })
+    .catch(() => console.warn('Email change notification delivery failed'));
 }

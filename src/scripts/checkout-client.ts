@@ -16,6 +16,7 @@ import type { Lang } from '../lib/types';
 import { trackEvent } from './analytics-client';
 import { catalogFeed } from './catalog-feed';
 import { toast } from './toast';
+import { openDialog, closeDialog } from './dialog';
 
 interface ClientCatalogItem extends OrderableProduct {
   slug: string;
@@ -141,7 +142,8 @@ function initCheckout(): void {
 
   let catalogMap = new Map<string, ClientCatalogItem>();
   let lines: BasketLine[] = [];
-  let savedAddresses: SavedAddress[] = readSavedAddresses();
+  const dbAddresses=document.querySelector<HTMLElement>('[data-db-addresses]');
+  let savedAddresses: SavedAddress[] = dbAddresses ? JSON.parse(dbAddresses.dataset.dbAddresses || '[]') : readSavedAddresses();
   let selectedAddressId = savedAddresses[0]?.id ?? '';
   let editingAddressId = '';
   let activePromo: PromoCache | null = readPromo();
@@ -281,7 +283,8 @@ function initCheckout(): void {
           e.preventDefault();
           openAddressModal(addr);
         });
-        top.append(title, editBtn);
+        top.append(title);
+        if (!addr.id.startsWith('db:')) top.append(editBtn);
 
         const line1 = document.createElement('small');
         line1.className = 'checkout__hint';
@@ -718,7 +721,7 @@ function initCheckout(): void {
     const countEl = addrModalForm.querySelector<HTMLElement>('[data-m-addr-count]');
     if (countEl) countEl.textContent = `${(existing?.address ?? '').length} / 250`;
 
-    if (!addrModal.open) addrModal.showModal();
+    openDialog(addrModal);
   }
 
   // Address modal inputs sync
@@ -764,7 +767,7 @@ function initCheckout(): void {
     if (idx >= 0) savedAddresses[idx] = finalAddr;
     else savedAddresses.unshift(finalAddr);
     selectedAddressId = finalAddr.id;
-    writeSavedAddresses(savedAddresses);
+    if(!dbAddresses) writeSavedAddresses(savedAddresses);
     renderSavedAddresses();
     applySavedAddressToForm(finalAddr);
 
@@ -776,9 +779,9 @@ function initCheckout(): void {
     }
     renderSummary();
     hideTooltip();
-    if (phoneOtpModal?.open) phoneOtpModal.close();
-    if (finConfirmModal?.open) finConfirmModal.close();
-    if (addrModal?.open) addrModal.close();
+    closeDialog(phoneOtpModal, { immediate: true });
+    closeDialog(finConfirmModal, { immediate: true });
+    closeDialog(addrModal);
     toast(cfg.checkoutUi.verifiedPhoneBadge, { type: 'success' });
   }
 
@@ -848,8 +851,7 @@ function initCheckout(): void {
           devBox.hidden = false;
         }
       }
-      if (!phoneOtpModal.open) phoneOtpModal.showModal();
-      digits[0]?.focus();
+      openDialog(phoneOtpModal, { allowNested: true, initialFocus: digits[0] });
     } catch {
       toast(feedback.error, { type: 'error' });
     }
@@ -928,7 +930,7 @@ function initCheckout(): void {
         strong.textContent = finCode;
         qEl.replaceChildren(parts[0] ?? '', strong, parts[1] ?? '');
       }
-      if (!finConfirmModal.open) finConfirmModal.showModal();
+      openDialog(finConfirmModal, { allowNested: true });
     } else {
       void startPhoneOtpFlow(pendingAddressDraft);
     }
@@ -936,11 +938,11 @@ function initCheckout(): void {
 
   // FIN Confirm Modal actions
   document.querySelector('[data-fin-confirm-yes]')?.addEventListener('click', () => {
-    if (finConfirmModal?.open) finConfirmModal.close();
+    closeDialog(finConfirmModal, { immediate: true });
     if (pendingAddressDraft) void startPhoneOtpFlow(pendingAddressDraft);
   });
   document.querySelector('[data-fin-confirm-edit]')?.addEventListener('click', () => {
-    if (finConfirmModal?.open) finConfirmModal.close();
+    closeDialog(finConfirmModal, { immediate: true });
     mFinInp?.focus();
   });
 
@@ -1032,20 +1034,20 @@ function initCheckout(): void {
       return;
     }
     if (target.closest('[data-open-fin-help]')) {
-      if (finHelpModal && !finHelpModal.open) finHelpModal.showModal();
+      openDialog(finHelpModal);
       return;
     }
     if (target.closest('[data-open-gel-al-help]')) {
-      if (gelAlModal && !gelAlModal.open) gelAlModal.showModal();
+      openDialog(gelAlModal);
       return;
     }
     const closeId = target.closest<HTMLElement>('[data-modal-close]')?.dataset.modalClose;
     if (closeId) {
-      document.getElementById(closeId)?.closest('dialog')?.close();
+      closeDialog(document.getElementById(closeId)?.closest('dialog') ?? null);
       return;
     }
     if (target instanceof HTMLDialogElement && target.classList.contains('co-modal')) {
-      target.close();
+      closeDialog(target);
     }
   });
 
@@ -1318,7 +1320,16 @@ function initCheckout(): void {
       catalogMap = new Map(list.map((p) => [p.id, p]));
       loadBasketLines();
       renderSavedAddresses();
-      if (savedAddresses[0]) applySavedAddressToForm(savedAddresses[0]);
+      if (savedAddresses[0]) {
+        const preserved=Array.from(form!.querySelectorAll<HTMLInputElement>('input')).filter(i=>i.value && i.value!==i.defaultValue && i.type!=='radio' && i.type!=='checkbox' && i.type!=='hidden').map(i=>[i,i.value] as const);
+        applySavedAddressToForm(savedAddresses[0]);
+        for(const [input,value] of preserved) input.value=value;
+        if (phoneInput && phoneInput.value !== savedAddresses[0].phone) {
+          if (phoneVerifiedHidden) phoneVerifiedHidden.value = '0';
+          if (verifiedPhonePill) verifiedPhonePill.hidden = true;
+          if (verifiedStrip && !savedAddresses[0].finCode) verifiedStrip.hidden = true;
+        }
+      }
       syncPickupCityFilter();
       toggleDeliveryFields();
       renderSummary();

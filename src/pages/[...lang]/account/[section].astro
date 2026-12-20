@@ -1,0 +1,50 @@
+---
+import Base from '../../../layouts/Base.astro';
+import AccountShell from '../../../components/account/AccountShell.astro';
+import ProfileSection from '../../../components/account/ProfileSection.astro';
+import OrdersSection from '../../../components/account/OrdersSection.astro';
+import FavoritesSection from '../../../components/account/FavoritesSection.astro';
+import AddressesSection from '../../../components/account/AddressesSection.astro';
+import SecuritySection from '../../../components/account/SecuritySection.astro';
+import NotificationsSection from '../../../components/account/NotificationsSection.astro';
+import { account } from '../../../i18n/account';
+import { member } from '../../../i18n/member';
+import { localePath } from '../../../i18n/ui';
+import { customer } from '../../../lib/customer';
+import { hasGoogleIdentity } from '../../../lib/customer-security';
+import { resolveLang } from '../../../lib/routes';
+import { sectionFromSlug } from '../../../lib/account-nav';
+
+export const prerender = false;
+const lang = resolveLang(Astro.params.lang);
+if (!lang) return new Response('Not found', { status: 404 });
+const section = sectionFromSlug(String(Astro.params.section ?? ''));
+if (!section || section.key === 'overview') return Astro.redirect(localePath(lang, '/account'), 302);
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+
+const user = await customer(Astro.cookies);
+if (!user) return Astro.redirect(localePath(lang, '/account'), 302);
+
+const ac = account(lang);
+const m = member(lang);
+const intros: Record<string, string> = {
+  addresses: ac.addressesIntro,
+  profile: ac.profileIntro,
+  security: ac.securityIntro,
+  notifications: ac.notificationsIntro,
+};
+const intro = intros[section.key] ?? '';
+const hasGoogle = section.key === 'profile' ? await hasGoogleIdentity(user.id) : false;
+---
+<Base lang={lang} title={`${ac.nav[section.key]} · ${m.title}`} description={m.intro}>
+  <AccountShell lang={lang} user={user} active={section.key} intro={intro}>
+    {section.key === 'profile' && <ProfileSection lang={lang} user={user} hasGoogle={hasGoogle} />}
+    {section.key === 'orders' && <OrdersSection lang={lang} user={user} />}
+    {section.key === 'favorites' && <FavoritesSection lang={lang} user={user} />}
+    {section.key === 'addresses' && <AddressesSection lang={lang} user={user} />}
+    {section.key === 'security' && <SecuritySection lang={lang} user={user} />}
+    {section.key === 'notifications' && <NotificationsSection lang={lang} user={user} />}
+  </AccountShell>
+</Base>

@@ -14,7 +14,7 @@ export interface ImageMedia {
   readonly color: string;
   /** The darkest large tone of the picture, used for colour fields. */
   readonly dark: string;
-  /** How text-heavy the picture is, 0..1; low means a clean product shot (see sync-catalog.mjs). */
+  /** How text-heavy the picture is, 0..1; low means a clean product shot. */
   readonly busy: number;
 }
 
@@ -26,7 +26,7 @@ export interface VideoMedia {
 
 export type Media = ImageMedia | VideoMedia;
 
-/** One listing as written by scripts/sync-catalog.mjs into src/data/catalog.json. */
+/** One listing as stored in the catalog seed / database representation. */
 export interface RawItem {
   readonly id: string;
   readonly type: 'product' | 'guide';

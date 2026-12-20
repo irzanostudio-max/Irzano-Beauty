@@ -13,7 +13,7 @@ import { DECLARED_COLUMNS, addMissingColumns, migrate } from './migrate';
 const OLD_PRODUCTS = `CREATE TABLE products (
   id TEXT PRIMARY KEY, slug TEXT NOT NULL UNIQUE,
   type TEXT NOT NULL DEFAULT 'product', status TEXT NOT NULL DEFAULT 'published',
-  source TEXT NOT NULL DEFAULT 'vault', idx INTEGER NOT NULL DEFAULT 0,
+  source TEXT NOT NULL DEFAULT 'studio', idx INTEGER NOT NULL DEFAULT 0,
   brand_key TEXT NOT NULL, title TEXT NOT NULL, official_name TEXT NOT NULL,
   category TEXT NOT NULL, subcategory TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
@@ -34,12 +34,20 @@ const OLD_REVIEWS = `CREATE TABLE reviews (
 
 async function legacyDb(): Promise<Client> {
   const client = createClient({ url: ':memory:' });
+  await client.executeMultiple(String.raw`
+    CREATE TABLE customers(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,password_hash TEXT NOT NULL,created_at INTEGER NOT NULL);
+    CREATE TABLE customer_sessions(digest TEXT PRIMARY KEY,customer_id TEXT NOT NULL REFERENCES customers(id),expires INTEGER NOT NULL);
+    CREATE TABLE orders(id TEXT PRIMARY KEY,code TEXT NOT NULL UNIQUE,customer_id TEXT REFERENCES customers(id),customer_name TEXT NOT NULL,phone TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+    INSERT INTO customers VALUES ('cust_legacy','legacy@example.test','unused',1);
+    INSERT INTO customer_sessions VALUES ('digest','cust_legacy',9999);
+    INSERT INTO orders VALUES ('old','IRZ-123456','cust_legacy','Ayla','1234',1,1);
+  `);
   await client.execute(OLD_PRODUCTS);
   await client.execute(OLD_ORDER_ITEMS);
   await client.execute(OLD_REVIEWS);
   await client.execute({
     sql: `INSERT INTO products (id, slug, type, status, source, idx, brand_key, title, official_name, category, subcategory, created_at, updated_at)
-          VALUES (?, ?, 'product', 'published', 'vault', 1, 'Test_Brand', 'Test Serum', 'Test Serum', 'skincare', '', 1, 1)`,
+          VALUES (?, ?, 'product', 'published', 'studio', 1, 'Test_Brand', 'Test Serum', 'Test Serum', 'skincare', '', 1, 1)`,
     args: ['test_p_legacy', 'test-serum-legacy'],
   });
   await client.execute({
@@ -95,6 +103,12 @@ describe('additive migration', () => {
     const objects = (
       await client.execute("SELECT name FROM sqlite_master WHERE type IN ('index', 'table', 'trigger')")
     ).rows.map((r) => String(r.name));
+    const row=(await client.execute("SELECT email,pending_email_expires_at,last_seen_at,claimable,code FROM customers c JOIN customer_sessions s ON s.customer_id=c.id JOIN orders o ON o.customer_id=c.id")).rows[0];
+    expect(row).toMatchObject({email:'legacy@example.test',pending_email_expires_at:0,last_seen_at:0,claimable:1,code:'IRZ-123456'});
+    expect(objects).toContain('customer_sessions_owner');
+    expect(await columnsOf(client,'customers')).toContain('pending_email_expires_at');
+    expect(await columnsOf(client,'orders')).toContain('claimable');
+    expect(await columnsOf(client,'customer_sessions')).toContain('last_seen_at');
     expect(objects).toContain('products_search');
     expect(objects).toContain('products_fts');
     client.close();

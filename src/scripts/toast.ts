@@ -1,24 +1,104 @@
 import { feedback, type Feedback } from '../i18n/feedback';
 
-type Kind = 'info' | 'success' | 'warning' | 'error';
-type Options = { key?: string; type?: Kind; action?: { label: string; run: () => unknown } };
-type Notice = { message: string; options: Options; key: string };
-const icons = { success:'M3 8l3 3 7-7', error:'M8 1.5 15 14H1Z M8 5.5V10 M8 11.5V13', warning:'M8 2v7m0 3v1', info:'M8 3v1m0 3v6' };
-const pending: Notice[] = [];
-const visible = new Map<string, () => void>();
-const host = () => document.querySelector<HTMLElement>('[data-toast-host]');
-let mounted = false;
-let sticky: HTMLElement | null;
-let size: ResizeObserver;
+export type Kind = 'info' | 'success' | 'warning' | 'error';
+export interface ToastAction {
+  label: string;
+  run: () => unknown;
+}
+export interface ToastOptions {
+  id?: string;
+  key?: string;
+  type?: Kind;
+  duration?: number | null;
+  persistent?: boolean;
+  action?: ToastAction;
+}
+export interface ToastPayload extends ToastOptions {
+  message: string;
+}
+
+interface NoticeItem {
+  id: string;
+  message: string;
+  options: ToastOptions;
+  dedupeKey: string;
+}
+
+interface ActiveToast {
+  id: string;
+  dedupeKey: string;
+  card: HTMLElement;
+  iconPath: SVGPathElement;
+  statusEl: HTMLElement;
+  bodyEl: HTMLElement;
+  bar: HTMLSpanElement;
+  actionBtn: HTMLButtonElement | null;
+  type: Kind;
+  left: number;
+  persistent: boolean;
+  animation: Animation | undefined;
+  timer: number;
+  start: number;
+  closing: boolean;
+  pause: () => void;
+  resume: () => void;
+  dismiss: () => void;
+  update: (next: NoticeItem) => void;
+}
+
+const ICONS: Record<Kind, string> = {
+  success: 'M3 8.2 6.2 11.4 13.4 4.2',
+  error: 'M8 2.2 14.5 13.5H1.5Z M8 6.2v3.6 M8 11.4v.9',
+  warning: 'M8 2.2v6.6 M8 11.4v1.1',
+  info: 'M8 3.6v1 M8 6.6v5.8',
+};
+
+const pending: NoticeItem[] = [];
+const visible = new Map<string, ActiveToast>();
 const modalOrder: HTMLDialogElement[] = [];
-function position() {
+let mounted = false;
+let sticky: HTMLElement | null = null;
+let resizeObs: ResizeObserver | undefined;
+let autoSeq = 0;
+
+const host = () => document.querySelector<HTMLElement>('[data-toast-host]');
+const maxVisible = () => (window.matchMedia('(max-width: 768px)').matches ? 1 : 2);
+const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function resolveLifetime(type: Kind, options: ToastOptions): { ms: number; persistent: boolean } {
+  if (options.persistent === true || options.duration === Infinity || options.duration === null) {
+    return { ms: 0, persistent: true };
+  }
+  if (typeof options.duration === 'number' && options.duration > 0) {
+    return { ms: options.duration, persistent: false };
+  }
+  if (type === 'error' && options.persistent !== false) {
+    return { ms: 0, persistent: true };
+  }
+  if (options.action || type === 'warning') {
+    return { ms: 8500, persistent: false };
+  }
+  return { ms: 3500, persistent: false };
+}
+
+function position(): void {
   const region = host();
   if (!region) return;
-  // Descendants of the active modal remain interactive. A body-level popover alone can be inert.
-  const parent = [...modalOrder].reverse().find(dialog => dialog.open && dialog.isConnected)
-    ?? document.querySelector<HTMLDialogElement>('dialog:modal') ?? document.body;
+  const parent =
+    [...modalOrder].reverse().find((dialog) => dialog.open && dialog.isConnected) ??
+    document.querySelector<HTMLDialogElement>('dialog:modal') ??
+    document.body;
   if (region.parentElement !== parent) parent.append(region);
-  region.style.setProperty('--buy-height', (sticky?.matches('.is-visible') ? sticky.offsetHeight : 0) + 'px');
+
+  const stickyRect = sticky?.classList.contains('is-visible') ? sticky.getBoundingClientRect() : null;
+  const stickyH = stickyRect && stickyRect.height > 0 ? Math.ceil(stickyRect.height) : 0;
+  region.style.setProperty('--buy-height', `${stickyH}px`);
+
+  // Respect mobile virtual keyboard (visualViewport shrink)
+  const vv = window.visualViewport;
+  const kbInset = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+  region.style.setProperty('--toast-kb-offset', `${kbInset}px`);
+
   if (typeof region.showPopover === 'function') {
     if (!region.childElementCount) {
       if (region.popover && region.matches(':popover-open')) {
@@ -32,78 +112,270 @@ function position() {
     }
   }
 }
-export function toast(message: string, options: Options = {}) {
-  const key = JSON.stringify([options.key, options.type ?? 'success', message, options.action?.label]);
-  if (!message || visible.has(key) || pending.some(row => row.key === key)) return;
-  pending.push({message, options, key});
-  drain();
+
+function createActiveToast(item: NoticeItem): ActiveToast {
+  const region = host()!;
+  const card = document.createElement('div');
+  card.className = 'notice store-notice';
+  card.dataset.state = 'entering';
+
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.classList.add('store-notice__icon');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', '18');
+  svg.setAttribute('height', '18');
+  svg.setAttribute('aria-hidden', 'true');
+  const iconPath = document.createElementNS(svg.namespaceURI, 'path') as SVGPathElement;
+  iconPath.setAttribute('stroke', 'currentColor');
+  iconPath.setAttribute('fill', 'none');
+  iconPath.setAttribute('stroke-width', '1.6');
+  iconPath.setAttribute('stroke-linecap', 'square');
+  svg.append(iconPath);
+
+  const bodyEl = document.createElement('div');
+  bodyEl.className = 'store-notice__body';
+  const statusEl = document.createElement('div');
+  statusEl.className = 'store-notice__text';
+  bodyEl.append(statusEl);
+
+  const bar = document.createElement('span');
+  bar.className = 'lifetime';
+  bar.setAttribute('aria-hidden', 'true');
+
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'store-notice__close';
+  closeBtn.type = 'button';
+  closeBtn.setAttribute('aria-label', feedback('close'));
+  closeBtn.textContent = '×';
+
+  card.append(svg, bodyEl, bar, closeBtn);
+  region.append(card);
+
+  const entry: ActiveToast = {
+    id: item.id,
+    dedupeKey: item.dedupeKey,
+    card,
+    iconPath,
+    statusEl,
+    bodyEl,
+    bar,
+    actionBtn: null,
+    type: item.options.type ?? 'success',
+    left: 3500,
+    persistent: false,
+    animation: undefined,
+    timer: 0,
+    start: 0,
+    closing: false,
+    pause() {
+      this.animation?.pause();
+      if (this.timer) {
+        window.clearTimeout(this.timer);
+        this.left = Math.max(0, this.left - (performance.now() - this.start));
+        this.timer = 0;
+      }
+    },
+    resume() {
+      if (
+        this.closing ||
+        this.persistent ||
+        this.timer ||
+        !this.card.isConnected ||
+        document.visibilityState === 'hidden' ||
+        this.card.matches(':hover,:focus-within')
+      ) {
+        return;
+      }
+      if (!reduceMotion() && this.left > 0) {
+        if (!this.animation) {
+          this.animation = this.bar.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], {
+            duration: this.left,
+            fill: 'forwards',
+          });
+        }
+        this.animation.play();
+      }
+      this.start = performance.now();
+      this.timer = window.setTimeout(() => this.dismiss(), this.left);
+    },
+    dismiss() {
+      if (this.closing) return;
+      this.closing = true;
+      window.clearTimeout(this.timer);
+      this.timer = 0;
+      this.animation?.cancel();
+      visible.delete(this.id);
+      this.card.style.pointerEvents = 'none';
+      this.card.dataset.state = 'leaving';
+      drain();
+      const removeNow = () => {
+        if (!this.card.isConnected) return;
+        this.card.remove();
+        position();
+      };
+      if (reduceMotion()) {
+        removeNow();
+        return;
+      }
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        this.card.removeEventListener('animationend', finish);
+        removeNow();
+      };
+      this.card.addEventListener('animationend', finish, { once: true });
+      window.setTimeout(finish, 200);
+    },
+    update(next: NoticeItem) {
+      this.closing = false;
+      window.clearTimeout(this.timer);
+      this.timer = 0;
+      this.animation?.cancel();
+      this.animation = undefined;
+      this.id = next.id;
+      this.dedupeKey = next.dedupeKey;
+      const type: Kind = next.options.type ?? 'success';
+      this.type = type;
+      this.card.dataset.type = type;
+      this.iconPath.setAttribute('d', ICONS[type]);
+      this.statusEl.setAttribute('role', type === 'error' ? 'alert' : 'status');
+      const inModal = !!this.card.closest('dialog[open]');
+      this.statusEl.setAttribute('aria-live', type === 'error' || inModal ? 'assertive' : 'polite');
+      // Populate on the next animation frame so screen readers reliably detect live-region updates.
+      this.statusEl.textContent = '';
+      const msg = next.message;
+      requestAnimationFrame(() => {
+        if (this.id === next.id && !this.closing) this.statusEl.textContent = msg;
+      });
+
+      if (this.actionBtn) {
+        this.actionBtn.remove();
+        this.actionBtn = null;
+      }
+      if (next.options.action) {
+        const act = next.options.action;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'store-notice__action';
+        btn.textContent = act.label;
+        btn.onclick = async () => {
+          this.dismiss();
+          try {
+            await act.run();
+          } catch {
+            toast(feedback('failed'), { type: 'error' });
+          }
+        };
+        this.bodyEl.append(btn);
+        this.actionBtn = btn;
+      }
+
+      const life = resolveLifetime(type, next.options);
+      this.left = life.ms;
+      this.persistent = life.persistent;
+      this.bar.hidden = life.persistent;
+      this.bar.style.transform = 'scaleX(1)';
+      this.card.dataset.state = 'entering';
+      position();
+      this.resume();
+    },
+  };
+
+  closeBtn.onclick = () => entry.dismiss();
+  card.addEventListener('mouseenter', () => entry.pause());
+  card.addEventListener('mouseleave', () => entry.resume());
+  card.addEventListener('focusin', () => entry.pause());
+  card.addEventListener('focusout', () => queueMicrotask(() => entry.resume()));
+  entry.update(item);
+  return entry;
 }
-function drain() {
+
+export function dismissToast(id?: string): void {
+  if (!id) {
+    pending.length = 0;
+    [...visible.values()].forEach((t) => t.dismiss());
+    return;
+  }
+  const idx = pending.findIndex((row) => row.id === id);
+  if (idx >= 0) pending.splice(idx, 1);
+  visible.get(id)?.dismiss();
+}
+
+export function toast(messageOrPayload: string | ToastPayload, options: ToastOptions = {}): string {
+  const payload = typeof messageOrPayload === 'string'
+    ? { message: messageOrPayload, ...options }
+    : { ...options, ...messageOrPayload };
+  const message = payload.message?.trim() ?? '';
+  if (!message) return '';
+
+  const opts: ToastOptions = {
+    id: payload.id,
+    key: payload.key,
+    type: payload.type ?? 'success',
+    duration: payload.duration,
+    persistent: payload.persistent,
+    action: payload.action,
+  };
+  const dedupeKey = JSON.stringify([opts.key, opts.type, message, opts.action?.label]);
+
+  // 1. Update matching ID in place if visible or queued
+  if (opts.id) {
+    const activeById = visible.get(opts.id);
+    if (activeById) {
+      activeById.update({ id: opts.id, message, options: opts, dedupeKey });
+      return opts.id;
+    }
+    const qIdx = pending.findIndex((row) => row.id === opts.id);
+    if (qIdx >= 0) {
+      pending[qIdx] = { id: opts.id, message, options: opts, dedupeKey };
+      drain();
+      return opts.id;
+    }
+  }
+
+  // 2. Deduplicate identical notice without spamming duplicates
+  for (const active of visible.values()) {
+    if (active.dedupeKey === dedupeKey) {
+      active.update({ id: active.id, message, options: opts, dedupeKey });
+      return active.id;
+    }
+  }
+  if (pending.some((row) => row.dedupeKey === dedupeKey)) return '';
+
+  const id = opts.id ?? opts.key ?? `t-${++autoSeq}`;
+  pending.push({ id, message, options: opts, dedupeKey });
+  drain();
+  return id;
+}
+
+function drain(): void {
   const region = host();
   if (!region) return;
-  while (visible.size < 3 && pending.length) {
-    const { message, options: { type = 'success', action }, key } = pending.shift()!;
-    const card = document.createElement('div');
-    card.className = 'notice';
-    card.dataset.type = type;
-    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
-    const path = document.createElementNS(svg.namespaceURI,'path');
-    svg.setAttribute('width','16'); svg.setAttribute('height','16'); svg.setAttribute('aria-hidden','true');
-    path.setAttribute('d',icons[type]); path.setAttribute('stroke','currentColor'); path.setAttribute('fill','none');
-    path.setAttribute('stroke-width','1.6'); svg.append(path);
-    const content = document.createElement('div');
-    const status = document.createElement('div');
-    status.setAttribute('role', type === 'error' ? 'alert' : 'status');
-    status.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
-    content.append(status);
-    let left = action || type === 'error' ? 6000 : 3500;
-    const bar = document.createElement('span');
-    bar.className = 'lifetime';
-    bar.setAttribute('aria-hidden','true');
-    let animation: Animation | undefined;
-    let timer = 0, start = 0;
-    const dismiss = () => {
-      clearTimeout(timer); animation?.cancel(); card.remove(); visible.delete(key); position(); drain();
-    };
-    const pause = () => {
-      animation?.pause();
-      if (timer) { clearTimeout(timer); left -= performance.now() - start; timer = 0; }
-    };
-    const resume = () => {
-      if (timer || !card.isConnected || card.matches(':hover,:focus-within')) return;
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        animation ??= bar.animate([{transform:'scaleX(1)'},{transform:'scaleX(0)'}],{duration:left,fill:'forwards'});
-        animation.play();
-      }
-      start = performance.now(); timer = window.setTimeout(dismiss, left);
-    };
-    card.onmouseenter = pause; card.onmouseleave = resume;
-    card.addEventListener('focusin',pause);
-    card.addEventListener('focusout',()=>queueMicrotask(resume));
-    if (action) {
-      const button = document.createElement('button');
-      button.type = 'button'; button.textContent = action.label;
-      button.onclick = async () => {
-        dismiss();
-        try { await action.run(); } catch { toast(feedback('failed'), {type:'error'}); }
-      };
-      content.append(button);
-    }
-    const close = document.createElement('button');
-    close.setAttribute('aria-label',feedback('close')); close.type = 'button'; close.textContent = '×';
-    close.onclick = dismiss;
-    card.append(svg,content,bar,close); region.append(card);
-    visible.set(key,dismiss); position(); status.textContent = message; resume();
+  const cap = maxVisible();
+  while (visible.size < cap && pending.length) {
+    const item = pending.shift()!;
+    const active = createActiveToast(item);
+    visible.set(item.id, active);
   }
 }
+
 const flashKey = 'irzano.flash';
-export function flash(key: Feedback) {
-  try { sessionStorage.setItem(flashKey, JSON.stringify({key, time:Date.now()})); } catch { toast(feedback(key)); }
+export function flash(key: Feedback): void {
+  try {
+    sessionStorage.setItem(flashKey, JSON.stringify({ key, time: Date.now() }));
+  } catch {
+    toast(feedback(key));
+  }
 }
-function init() {
+
+function init(): void {
   sticky = document.querySelector('.pdp-sticky');
-  size.disconnect(); if(sticky) size.observe(sticky);
-  position(); drain();
+  resizeObs?.disconnect();
+  if (sticky) resizeObs?.observe(sticky);
+  position();
+  drain();
+
   const url = new URL(location.href);
   const admin = url.pathname.startsWith('/admin');
   const failure = document.querySelector<HTMLElement>(admin ? '.auth__error,.field__err,[role=alert]:not([hidden])' : 'main [data-flash-error]');
@@ -112,67 +384,114 @@ function init() {
   try {
     const value = JSON.parse(sessionStorage.getItem(flashKey) || 'null');
     sessionStorage.removeItem(flashKey);
-    if (value && Date.now()-value.time < 30000 && ['uploaded','removed','created','login','logout','register'].includes(value.key)) key = value.key;
+    if (value && Date.now() - value.time < 30000 && ['uploaded', 'removed', 'created', 'login', 'logout', 'register'].includes(value.key)) {
+      key = value.key;
+    }
   } catch { /* disabled browser storage */ }
   if (failure || url.searchParams.has('error') || (admin && url.searchParams.has('e'))) {
-    toast(failure?.innerText || feedback('invalid'),{type:'error'});
+    toast(failure?.innerText || feedback('invalid'), { type: 'error' });
   } else if (key) toast(feedback(key));
   else if (saved) toast(saved.innerText);
   else if (url.searchParams.has('signedIn')) toast(feedback('login'));
   else if (url.searchParams.has('registered')) toast(feedback('register'));
   else if (url.searchParams.has('signedOut')) toast(feedback('logout'));
   else if (url.searchParams.get('result') === 'saved') toast(feedback('review'));
-  else if (url.searchParams.get('result') === 'denied') toast(feedback('denied'),{type:'error'});
+  else if (url.searchParams.get('result') === 'denied') toast(feedback('denied'), { type: 'error' });
 }
-export function mountFeedback() {
+
+export function mountFeedback(): void {
   if (mounted) return;
   mounted = true;
-  size = new ResizeObserver(position);
-  const observer = new MutationObserver(records=>{
+  resizeObs = new ResizeObserver(position);
+
+  const observer = new MutationObserver((records) => {
     for (const record of records) {
       const el = record.target;
       if (!(el instanceof HTMLDialogElement) || record.attributeName !== 'open') continue;
       const i = modalOrder.indexOf(el);
-      if (i >= 0) modalOrder.splice(i,1);
+      if (i >= 0) modalOrder.splice(i, 1);
       if (el.open && el.matches(':modal')) modalOrder.push(el);
     }
-    if(records.some(r=>r.target===sticky || r.target instanceof HTMLDialogElement)) position();
+    if (records.some((r) => r.target === sticky || r.target instanceof HTMLDialogElement)) position();
   });
+
   const watchTargets = () => {
     observer.disconnect();
     document.querySelectorAll('dialog').forEach((d) => observer.observe(d, { attributes: true, attributeFilter: ['open'] }));
     if (sticky) observer.observe(sticky, { attributes: true, attributeFilter: ['class'] });
   };
-  const initWithWatch = () => { init(); watchTargets(); };
-  document.addEventListener('astro:before-swap',()=>{
-    modalOrder.length=0; pending.length=0; [...visible.values()].forEach(close=>close());
-    const region=host(); if(region) document.body.append(region);
+  const initWithWatch = () => {
+    init();
+    watchTargets();
+  };
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      visible.forEach((t) => t.pause());
+    } else {
+      visible.forEach((t) => t.resume());
+    }
   });
-  document.addEventListener('astro:page-load',initWithWatch);
-  window.addEventListener('offline',()=>toast(feedback('offline'),{type:'warning'}));
-  document.addEventListener('invalid',()=>toast(feedback('invalid'),{type:'error'}),true);
-  document.addEventListener('submit',event=>{
-    const form=event.target;
+
+  window.visualViewport?.addEventListener('resize', position);
+  window.visualViewport?.addEventListener('scroll', position);
+  window.addEventListener('resize', () => {
+    position();
+    drain();
+  });
+  window.addEventListener('irzano:sticky-change', position);
+  window.addEventListener('irzano:dialog-change', () => {
+    watchTargets();
+    position();
+  });
+
+  document.addEventListener('astro:before-swap', () => {
+    modalOrder.length = 0;
+    pending.length = 0;
+    visible.forEach((t) => {
+      window.clearTimeout(t.timer);
+      t.animation?.cancel();
+      t.card.remove();
+    });
+    visible.clear();
+    const region = host();
+    if (region) document.body.append(region);
+  });
+  document.addEventListener('astro:page-load', initWithWatch);
+
+  window.addEventListener('offline', () => toast(feedback('offline'), { id: 'net-status', type: 'warning' }));
+  window.addEventListener('online', () => dismissToast('net-status'));
+  document.addEventListener('invalid', () => toast(feedback('invalid'), { id: 'form-invalid', type: 'error' }), true);
+
+  document.addEventListener('submit', (event) => {
+    const form = event.target;
     if (!(form instanceof HTMLFormElement) || event.defaultPrevented) return;
     const rawAction = form.getAttribute('action') || location.href;
     const path = new URL(rawAction, location.href).pathname;
-    if (path==='/api/customer' || path==='/api/admin/auth') {
-      const action=new FormData(form,event.submitter).get('action') ?? 'login';
-      if(action==='login'||action==='register'||action==='logout') flash(action);
+    if (path === '/api/customer' || path === '/api/admin/auth') {
+      const action = new FormData(form, event.submitter).get('action') ?? 'login';
+      if (action === 'login' || action === 'register' || action === 'logout') flash(action);
     }
-    if(path==='/admin/products/new') flash('created');
+    if (path === '/admin/products/new') flash('created');
   });
-  document.addEventListener('click',async e=>{
+
+  document.addEventListener('click', async (e) => {
     const link = e.target instanceof Element && e.target.closest<HTMLAnchorElement>('a[download][href="/api/admin/manifest"]');
     if (!link) return;
     e.preventDefault();
     try {
       const res = await fetch(link.href);
       if (!res.ok || !res.headers.get('Content-Type')?.includes('text/csv')) throw Error();
-      const a=document.createElement('a'); a.href=URL.createObjectURL(await res.blob());
-      a.download='irzano-cargo-manifest.csv'; a.click();
-      setTimeout(()=>URL.revokeObjectURL(a.href),30000); toast(feedback('manifest'));
-    } catch { toast(feedback('failed'),{type:'error'}); }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(await res.blob());
+      a.download = 'irzano-cargo-manifest.csv';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      toast(feedback('manifest'), { id: 'manifest-export' });
+    } catch {
+      toast(feedback('failed'), { id: 'manifest-export', type: 'error' });
+    }
   });
+
   initWithWatch();
 }

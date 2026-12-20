@@ -26,7 +26,7 @@ export function productSlug(name: string, id: string): string {
   return `${slugify(name)}-${slugify(id)}`;
 }
 
-/** Removes markers that were written for the vault, not for customers. */
+/** Removes markers that were written for the studio, not for customers. */
 export function cleanName(officialName: string): string {
   return officialName
     .replace(/\s*\(\s*BAKU IN-STOCK!?\s*\)\s*/gi, ' ')
@@ -72,7 +72,7 @@ const BRAND_NAMES: Readonly<Record<string, string>> = {
   ZOEVA: 'ZOEVA',
 };
 
-/** Customer-facing spelling of a vault brand key. */
+/** Customer-facing spelling of a studio brand key. */
 export function brandName(key: string): string {
   return BRAND_NAMES[key] ?? key.replace(/_/g, ' ').trim();
 }
