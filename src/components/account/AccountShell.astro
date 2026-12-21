@@ -3,6 +3,7 @@ import { account } from '../../i18n/account';
 import { localePath,t } from '../../i18n/ui';
 import { ACCOUNT_SECTIONS, sectionPath, type AccountSectionKey } from '../../lib/account-nav';
 import { avatarUrl, initials } from '../../lib/avatar';
+import { formatPersonName } from '../../lib/customer-input';
 import type { CustomerProfile } from '../../lib/customer';
 import type { Lang } from '../../lib/types';
 import '../../styles/account.css';
@@ -22,7 +23,8 @@ const a = account(lang);
 
 const avatar = avatarUrl(user.avatarKey);
 const mono = initials(user.firstName, user.lastName, user.name, user.email);
-const fullName = `${user.firstName} ${user.lastName}`.replace(/\s+/g, ' ').trim() || user.name || user.email.replace(/^wa:/, '');
+const rawName = `${user.firstName} ${user.lastName}`.replace(/\s+/g, ' ').trim() || user.name;
+const fullName = rawName ? formatPersonName(rawName, lang) : user.email.replace(/^wa:/, '');
 const activeLabel = a.nav[active];
 
 // Thin-line section icons (20×20, stroke currentColor), injected as trusted static markup.

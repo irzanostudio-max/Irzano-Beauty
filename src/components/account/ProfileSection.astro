@@ -1,7 +1,7 @@
 ---
 import { account } from '../../i18n/account';
 import { localePath } from '../../i18n/ui';
-import { maskedPhone } from '../../lib/customer-input';
+import { formatPersonName, maskedPhone } from '../../lib/customer-input';
 import { avatarUrl, initials } from '../../lib/avatar';
 import type { CustomerProfile } from '../../lib/customer';
 import type { Lang } from '../../lib/types';
@@ -128,12 +128,12 @@ const flashErr = errCode === 'phone' ? a.invalidPhone : errCode ? a.unavailable 
     <div class="acct-rows">
       <div class="acct-row">
         <span class="acct-row__label">{a.firstName}</span>
-        <span class="acct-row__value" data-profile-value="firstName">{user.firstName || a.notSet}</span>
+        <span class="acct-row__value" data-profile-value="firstName">{formatPersonName(user.firstName, lang) || a.notSet}</span>
         <span></span>
       </div>
       <div class="acct-row">
         <span class="acct-row__label">{a.lastName}</span>
-        <span class="acct-row__value" data-profile-value="lastName">{user.lastName || a.notSet}</span>
+        <span class="acct-row__value" data-profile-value="lastName">{formatPersonName(user.lastName, lang) || a.notSet}</span>
         <span></span>
       </div>
       {!isWhatsapp && <div class="acct-row">

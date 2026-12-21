@@ -3,6 +3,7 @@ import {
   addressErrors,
   addressSchema,
   composeDisplayName,
+  formatPersonName,
   localeSchema,
   normalizePhone,
   profileSchema,
@@ -36,6 +37,18 @@ describe('composeDisplayName', () => {
 
   test('falls back when both parts are empty', () => {
     expect(composeDisplayName('', '', 'name@example.com')).toBe('name@example.com');
+  });
+
+  test('capitalizes lowercase and all-caps names while preserving mixed-case and emails', () => {
+    expect(formatPersonName('cavid huseyn', 'az')).toBe('Cavid Huseyn');
+    expect(formatPersonName('ilkin', 'az')).toBe('İlkin');
+    expect(formatPersonName('əli-məmməd', 'az')).toBe('Əli-Məmməd');
+    expect(formatPersonName('CAVİD HUSEYN', 'az')).toBe('Cavid Huseyn');
+    expect(formatPersonName('CAVID HUSEYN', 'en')).toBe('Cavid Huseyn');
+    expect(formatPersonName('McDonald', 'en')).toBe('McDonald');
+    expect(formatPersonName("o'connor", 'en')).toBe("O'Connor");
+    expect(formatPersonName('irzanostudio@gmail.com', 'az')).toBe('irzanostudio@gmail.com');
+    expect(formatPersonName('+994501234567', 'az')).toBe('+994501234567');
   });
 });
 

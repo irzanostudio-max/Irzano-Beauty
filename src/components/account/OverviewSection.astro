@@ -3,6 +3,7 @@ import { account } from '../../i18n/account';
 import { localePath,t } from '../../i18n/ui';
 import { latestOrder,favoriteCount } from '../../lib/account-data';
 import { listAddresses } from '../../lib/customer-address';
+import { formatPersonName } from '../../lib/customer-input';
 import type { CustomerProfile } from '../../lib/customer';
 import type { Lang } from '../../lib/types';
 
@@ -17,7 +18,11 @@ const [latest, saved, addresses] = await Promise.all([
 ]);
 const statuses:Record<string,string>=t(lang).track.statuses;
 const defaultAddr = addresses.find((x) => x.isDefault) ?? addresses[0];
-const greetName = (user.firstName || user.name || user.email.replace(/^wa:/, '')).split(/\s+/)[0];
+const rawGreet = (user.firstName || user.name).split(/\s+/)[0];
+const greetName = rawGreet ? formatPersonName(rawGreet, lang) : user.email.replace(/^wa:/, '');
+const profileCardName = (user.firstName || user.lastName || user.name)
+  ? formatPersonName(`${user.firstName} ${user.lastName}`.trim() || user.name, lang)
+  : user.email.replace(/^wa:/, '');
 const fmtDate = (ts: number) => new Date(ts).toLocaleDateString(lang === 'ru' ? 'ru-RU' : lang === 'en' ? 'en-GB' : 'az-AZ');
 const okCode = Astro.url.searchParams.get('ok');
 const signedIn = Astro.url.searchParams.has('registered') || Astro.url.searchParams.has('signedIn');
@@ -69,7 +74,7 @@ const signedIn = Astro.url.searchParams.has('registered') || Astro.url.searchPar
 
   <article class="acct-tile acc-card">
     <h3>{a.nav.profile}</h3>
-    <p>{(user.firstName || user.lastName) ? `${user.firstName} ${user.lastName}`.trim() : user.email.replace(/^wa:/, '')}</p>
+    <p>{profileCardName}</p>
     <a class="acc-link" href={localePath(lang, '/account/profil')}>{a.edit} →</a>
   </article>
 </div>

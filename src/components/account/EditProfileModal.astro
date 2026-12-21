@@ -2,6 +2,7 @@
 import { account } from '../../i18n/account';
 import { localePath } from '../../i18n/ui';
 import { avatarUrl, initials } from '../../lib/avatar';
+import { formatPersonName } from '../../lib/customer-input';
 import type { CustomerProfile } from '../../lib/customer';
 import type { Lang } from '../../lib/types';
 
@@ -43,12 +44,12 @@ const displayEmail = user.email.replace(/^wa:/, '');
       <div class="acct-modal__grid">
         <label class="acc-field">
           <span>{a.firstName}</span>
-          <input class="acc-input" name="firstName" maxlength="60" autocomplete="given-name" value={user.firstName} />
+          <input class="acc-input" name="firstName" maxlength="60" autocomplete="given-name" value={formatPersonName(user.firstName, lang)} />
           <small class="acc-error" id="invalid-firstName" hidden></small>
         </label>
         <label class="acc-field">
           <span>{a.lastName}</span>
-          <input class="acc-input" name="lastName" maxlength="60" autocomplete="family-name" value={user.lastName} />
+          <input class="acc-input" name="lastName" maxlength="60" autocomplete="family-name" value={formatPersonName(user.lastName, lang)} />
           <small class="acc-error" id="invalid-lastName" hidden></small>
         </label>
         <label class="acc-field acct-modal__full">

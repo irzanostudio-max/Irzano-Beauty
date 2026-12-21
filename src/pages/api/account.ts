@@ -1,5 +1,5 @@
 import { initials } from '../../lib/avatar';
-import { composeDisplayName, maskedPhone } from '../../lib/customer-input';
+import { composeDisplayName, formatPersonName, maskedPhone } from '../../lib/customer-input';
 import type { APIRoute } from 'astro';
 import { customer, CUSTOMER_COOKIE, logout } from '../../lib/customer';
 import { addressErrors, addressSchema, localeSchema, normalizePhone, profileSchema } from '../../lib/customer-input';
@@ -69,10 +69,11 @@ export const POST: APIRoute = async (ctx) => {
         if (!parsed.success) return err('profil', 'invalid');
         const phone = normalizePhone(parsed.data.phone);
         if (phone === null) return err('profil', 'phone');
-        await updateProfile(user.id, { firstName: parsed.data.firstName, lastName: parsed.data.lastName, phone });
+        const firstName = formatPersonName(parsed.data.firstName, lang);
+        const lastName = formatPersonName(parsed.data.lastName, lang);
+        await updateProfile(user.id, { firstName, lastName, phone });
         if (wantsJson) {
-          const { firstName, lastName } = parsed.data;
-          const display = composeDisplayName(firstName, lastName, user.firstName || user.lastName ? '' : user.name);
+          const display = composeDisplayName(firstName, lastName, user.firstName || user.lastName ? '' : user.name, lang);
           return Response.json(
             {
               success: true,

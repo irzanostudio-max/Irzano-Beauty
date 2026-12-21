@@ -24,10 +24,37 @@ export const profileSchema = z.object({
 });
 export type ProfileInput = z.infer<typeof profileSchema>;
 
+/**
+ * Formats a person's name into clean Title Case while preserving intentional mixed-case surnames
+ * (e.g. McDonald, DeVries), emails, and phone fallbacks. Respects Azerbaijani `i → İ` when lang='az'.
+ */
+export function formatPersonName(raw: string, lang: string = 'az'): string {
+  const clean = raw.replace(/\s+/g, ' ').trim();
+  if (!clean || clean.includes('@') || /^wa:/i.test(clean) || /^\+?\d[\d\s\-()]*$/.test(clean)) {
+    return clean;
+  }
+  const locale = lang === 'ru' ? 'ru-RU' : lang === 'en' ? 'en-US' : 'az-AZ';
+  const capWord = (word: string) =>
+    word
+      .split(/([-’'])/)
+      .map((part) => {
+        if (!part || /^[-’']$/.test(part) || !/\p{L}/u.test(part)) return part;
+        const lower = part.toLocaleLowerCase(locale);
+        const upper = part.toLocaleUpperCase(locale);
+        // Preserve deliberate mixed case like McDonald or DeVries.
+        if (part !== lower && part !== upper) return part;
+        const chars = Array.from(lower);
+        chars[0] = chars[0].toLocaleUpperCase(locale);
+        return chars.join('');
+      })
+      .join('');
+  return clean.split(' ').map(capWord).join(' ');
+}
+
 /** The display name we keep in sync with the two name parts, so legacy `display_name` stays coherent. */
-export function composeDisplayName(firstName: string, lastName: string, fallback = ''): string {
-  const joined = `${firstName} ${lastName}`.replace(/\s+/g, ' ').trim();
-  return joined || fallback;
+export function composeDisplayName(firstName: string, lastName: string, fallback = '', lang = 'az'): string {
+  const joined = [formatPersonName(firstName, lang), formatPersonName(lastName, lang)].filter(Boolean).join(' ');
+  return joined || (fallback.includes('@') || /^wa:/i.test(fallback) ? fallback : formatPersonName(fallback, lang));
 }
 
 export const localeSchema = z.enum(['', ...LANGS] as [string, ...string[]]);

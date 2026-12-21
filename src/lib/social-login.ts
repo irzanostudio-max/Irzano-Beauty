@@ -3,6 +3,7 @@ import { createHash, createHmac, createPublicKey, verify, timingSafeEqual } from
 import { z } from 'zod';
 import { client, ensureReady } from '../db';
 import { generateToken } from './auth';
+import { formatPersonName } from './customer-input';
 
 export const providers = ['google'] as const;
 type Provider = (typeof providers)[number];
@@ -84,10 +85,12 @@ async function json(url: string, init: RequestInit = {}) {
 
 function profileName(raw: unknown): string {
   if (typeof raw !== 'string' || /[@<>]/.test(raw)) return '';
-  return raw
-    .replace(/[\p{C}]/gu, '')
-    .trim()
-    .slice(0, 100);
+  return formatPersonName(
+    raw
+      .replace(/[\p{C}]/gu, '')
+      .trim()
+      .slice(0, 100),
+  );
 }
 
 const jwksSchema = z.object({
