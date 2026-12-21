@@ -5,7 +5,7 @@ import { recoverPassword } from '../../lib/customer-security';
 import { client } from '../../db';
 import { authenticate, claimOrder, customer, favorites, logout, startCustomerSession } from '../../lib/customer';
 import { normalizeWhatsappPhone, sendOtp, verifyOtp } from '../../lib/customer-otp';
-import { takeIdentity, verifiedCustomer } from '../../lib/social-login';
+import { safeAuthNext, takeIdentity, verifiedCustomer } from '../../lib/social-login';
 import { localePath } from '../../i18n/ui';
 import { resolveLang } from '../../lib/routes';
 
@@ -36,11 +36,7 @@ export const POST: APIRoute = async (ctx) => {
   const account = localePath(lang, '/account');
   const action = value('action');
   const next = value('next');
-  const target =
-    /^\/(?:en\/|ru\/)?(?:checkout|catalog|product\/[\w%-]+)\/?(?:\?[^#\s\\]*)?(?:#reviews)?$/.test(next) &&
-    next.length <= 512
-      ? next
-      : account;
+  const target = safeAuthNext(next, account);
   const json = action.startsWith('otp-') || request.headers.get('accept')?.includes('application/json');
   const errorStatus = (error: string) =>
     error === 'limit' || error === 'rate_limit' || error === 'cooldown'
@@ -94,9 +90,8 @@ export const POST: APIRoute = async (ctx) => {
         if (!phone) return fail('invalid');
         const key = 'wa:' + phone;
         if (action === 'otp-send') {
-          return Response.json(await sendOtp(cookies, phone, ctx.clientAddress, lang, ctx.url.origin, 'whatsapp'), {
-            headers,
-          });
+          const sent = await sendOtp(cookies, phone, ctx.clientAddress, lang, ctx.url.origin, 'whatsapp');
+          return Response.json(sent, { headers, status: sent.success ? 200 : errorStatus(sent.error) });
         }
         const result = await verifyOtp(cookies, key, ctx.clientAddress, value('code'));
         if (result !== 'success') return fail(result);
@@ -108,9 +103,8 @@ export const POST: APIRoute = async (ctx) => {
       const email = value('email').trim().toLowerCase();
       if (!z.email().max(254).safeParse(email).success) return fail('invalid');
       if (action === 'otp-send') {
-        return Response.json(await sendOtp(cookies, email, ctx.clientAddress, lang, ctx.url.origin, 'email'), {
-          headers,
-        });
+        const sent = await sendOtp(cookies, email, ctx.clientAddress, lang, ctx.url.origin, 'email');
+        return Response.json(sent, { headers, status: sent.success ? 200 : errorStatus(sent.error) });
       }
       if (action === 'otp-verify') {
         const result = await verifyOtp(cookies, email, ctx.clientAddress, value('code'));

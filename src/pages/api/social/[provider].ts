@@ -11,6 +11,7 @@ import {
   profile,
   socialCustomer,
   safeEqual,
+  safeAuthNext,
   pendingIdentity,
 } from '../../../lib/social-login';
 import { localePath } from '../../../i18n/ui';
@@ -41,6 +42,7 @@ async function finish(ctx: APIContext, cfg: Config, params: URLSearchParams | Fo
   if (!parsed.success) return redirect('/account?error=social');
   const [verifier, lang, next, time, link] = parsed.data;
   const fail = (error: string) => redirect(localePath(lang, '/account') + '?' + new URLSearchParams({ error, next }));
+  if (String(params.get('error') || '') === 'access_denied') return fail('cancelled');
   const code = String(params.get('code') || '');
   if (!code || Date.now() - time > 600000) return fail('social');
   try {
@@ -59,6 +61,8 @@ async function finish(ctx: APIContext, cfg: Config, params: URLSearchParams | Fo
       identity.email,
       identity.verified,
       identity.name,
+      identity.firstName,
+      identity.lastName,
     );
     if (!user) {
       pendingIdentity(ctx.cookies, cfg, identity.subject, identity.email);
@@ -83,12 +87,8 @@ export const POST: APIRoute = async (ctx) => {
   const account = localePath(lang, '/account');
   const cfg = config(params.provider, url.origin);
   if (!cfg) return redirect(account + '?error=social');
-  const next = String(fields.get('next') || '');
-  const target =
-    /^\/(?:ru\/|en\/)?(?:checkout|account|catalog|product\/[\w%-]+)?(?:\?[^#\s\\]*)?(?:#reviews)?$/.test(next) &&
-    next.length <= 512
-      ? new URL(next, url.origin)
-      : new URL(account, url.origin);
+  const next = safeAuthNext(String(fields.get('next') || ''), account);
+  const target = new URL(next, url.origin);
   let link='';
   if(fields.get('intent')==='link') {
     const user=await customer(cookies);

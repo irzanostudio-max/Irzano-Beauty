@@ -3,6 +3,7 @@ import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto'
 import { client } from '../db';
 import { generateToken } from './auth';
 import { allowCustomerAttempts } from './customer';
+import { getWhatsappSender } from './whatsapp-provider';
 import type { Lang } from './types';
 
 const COOKIE = 'irzano_email_challenge';
@@ -83,66 +84,6 @@ export function normalizeWhatsappPhone(raw: string): string | null {
   return /^\+[1-9]\d{7,14}$/.test(clean) ? clean : null;
 }
 
-interface WhatsappMessage {
-  to: string;
-  code: string;
-  text: string;
-  lang: Lang;
-}
-
-function whatsappDelivery(): { send(message: WhatsappMessage): Promise<void> } | null {
-  const webhook = env('WHATSAPP_OTP_WEBHOOK_URL');
-  if (webhook && webhook.startsWith('https://')) {
-    const token = env('WHATSAPP_OTP_WEBHOOK_TOKEN');
-    return {
-      async send(message) {
-        const result = await fetch(webhook, {
-          method: 'POST',
-          redirect: 'error',
-          signal: AbortSignal.timeout(8000),
-          headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
-          body: JSON.stringify(message),
-        });
-        if (!result.ok) throw new Error('delivery_failed');
-      },
-    };
-  }
-  const cloudToken = env('WHATSAPP_CLOUD_TOKEN');
-  const phoneId = env('WHATSAPP_PHONE_NUMBER_ID');
-  if (!cloudToken || !phoneId) return null;
-  const template = env('WHATSAPP_OTP_TEMPLATE');
-  return {
-    async send({ to, code, text, lang }) {
-      const digits = to.replace(/^\+/, '');
-      const payload = template
-        ? {
-            messaging_product: 'whatsapp',
-            to: digits,
-            type: 'template',
-            template: {
-              name: template,
-              language: { code: lang === 'ru' ? 'ru' : lang === 'en' ? 'en_US' : 'az' },
-              components: [{ type: 'body', parameters: [{ type: 'text', text: code }] }],
-            },
-          }
-        : {
-            messaging_product: 'whatsapp',
-            to: digits,
-            type: 'text',
-            text: { body: text },
-          };
-      const result = await fetch(`https://graph.facebook.com/v24.0/${encodeURIComponent(phoneId)}/messages`, {
-        method: 'POST',
-        redirect: 'error',
-        signal: AbortSignal.timeout(8000),
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cloudToken },
-        body: JSON.stringify(payload),
-      });
-      if (!result.ok) throw new Error('delivery_failed');
-    },
-  };
-}
-
 export async function sendOtp(
   cookies: AstroCookies,
   target: string,
@@ -159,7 +100,7 @@ export async function sendOtp(
   const dev = development(origin);
   const preview = dev && env('AUTH_DEV_OTP_PREVIEW') === '1';
   const emailProvider = channel === 'email' && !preview ? delivery() : null;
-  const waProvider = channel === 'whatsapp' && !preview ? whatsappDelivery() : null;
+  const waProvider = channel === 'whatsapp' && !preview ? getWhatsappSender() : null;
   const hasProvider = channel === 'whatsapp' ? Boolean(waProvider) : Boolean(emailProvider);
   if (!hasProvider && !preview) return { success: false, error: 'unavailable' } as const;
   if (

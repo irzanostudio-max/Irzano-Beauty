@@ -144,6 +144,18 @@
     color: var(--acc-olive);
     text-underline-offset: 3px;
   }
+  .acct .auth-alt-links { justify-content: center; }
+  .acct .auth-otp-slots [data-otp-cell] { height: 58px; }
+  .acct .auth-shell .auth-otp-field input[name=code],
+  .acct .auth-shell .auth-otp-field input[name=code]:focus-visible {
+    position: absolute;
+    inset: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    outline: none;
+  }
 
   /* Social buttons → rounded, soft. */
   .acct .auth-networks button {

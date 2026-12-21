@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import type { AstroCookies } from 'astro';
 import { client } from '../db';
 import { GET, POST } from '../pages/api/social/[provider]';
 import { POST as auth } from '../pages/api/customer';
-import { config, profile, socialCustomer, verifiedCustomer } from './social-login';
+import { clearJwksCache, config, profile, safeAuthNext, socialCustomer, verifiedCustomer } from './social-login';
+import { buildWhatsappCloudPayload, getAuthReadiness } from './whatsapp-provider';
 import { unlinkGoogle, hasGoogleIdentity } from './customer-security';
 import { claimOrder, customer, startCustomerSession } from './customer';
 import { normalizeWhatsappPhone, sendOtp, verifyOtp } from './customer-otp';
@@ -40,6 +43,8 @@ const token = (nonce: string, email: string, apple = false) => {
       nonce,
       email_verified: apple ? 'true' : true,
       name: 'Test Customer',
+      given_name: 'Leyla',
+      family_name: 'Huseynova',
     });
   return data + '.' + sign('sha256', Buffer.from(data), signing.privateKey).toString('base64url');
 };
@@ -55,6 +60,7 @@ function jar() {
 }
 
 beforeEach(async () => {
+  clearJwksCache();
   vi.stubEnv('SITE_URL', origin);
   vi.stubEnv('AUTH_DEV_OTP_PREVIEW', '1');
   vi.stubEnv('TURSO_DATABASE_URL', 'file:local.db');
@@ -114,6 +120,7 @@ describe('social sign-in', () => {
     const authorize = new URL(initial.headers.get('location')!);
     expect(authorize.searchParams.get('redirect_uri')).toEqual(url.href);
     expect(authorize.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(authorize.searchParams.get('prompt')).toBe('select_account');
     const email = provider + '@example.test';
     const mock = vi
       .fn()
@@ -134,9 +141,42 @@ describe('social sign-in', () => {
     const user = await customer(cookies);
     expect(user?.email).toBe(email);
     expect(user?.verified).toBe(true);
+    expect(user?.firstName).toBe('Leyla');
+    expect(user?.lastName).toBe('Huseynova');
     expect((await socialCustomer(provider, 'sub123', null))?.id).toBe(user?.id);
     expect((await GET(ctx as never)).headers.get('location')).toContain('error=social');
     expect(mock).toHaveBeenCalledTimes(2);
+  });
+  it('handles Google consent cancellation cleanly and allows Accounts CSP form-action', async () => {
+    const cfg = JSON.parse(readFileSync(resolve(process.cwd(), 'vercel.json'), 'utf8'));
+    const allHeaders = cfg.headers.find((h: { source: string }) => h.source === '/(.*)')?.headers ?? [];
+    const csp = allHeaders.find((h: { key: string }) => h.key === 'Content-Security-Policy')?.value ?? '';
+    expect(csp).toContain("form-action 'self' https://accounts.google.com");
+
+    const cookies = jar();
+    const url = new URL(origin + '/api/social/google');
+    const request = new Request(url, { method: 'POST', body: new URLSearchParams({ lang: 'az', next: '/checkout/' }) });
+    const ctx = { url, params: { provider: 'google' }, cookies, request };
+    const authUrl = new URL((await POST(ctx as never)).headers.get('location')!);
+    url.search = new URLSearchParams({ error: 'access_denied', state: authUrl.searchParams.get('state')! }).toString();
+    const cancelled = (await GET(ctx as never)).headers.get('location')!;
+    expect(cancelled).toContain('error=cancelled');
+    expect(safeAuthNext('/en/checkout/', '/en/account')).toBe('/en/checkout/');
+    expect(safeAuthNext('//evil.example/steal', '/account')).toBe('/account');
+    expect(safeAuthNext('https://evil.example', '/account')).toBe('/account');
+  });
+  it('caches Google JWKS keys across repeated token verifications', async () => {
+    const mock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ id_token: token('n1', localEmail) }))
+      .mockResolvedValueOnce(Response.json({ keys: [key] }))
+      .mockResolvedValueOnce(Response.json({ id_token: token('n2', localEmail) }));
+    vi.stubGlobal('fetch', mock);
+    const cfg = config('google', origin)!;
+    // Both fail nonce check AFTER signature verification; JWKS should only be fetched once!
+    await expect(profile(cfg, 'c1', 'v1')).rejects.toThrow('claims');
+    await expect(profile(cfg, 'c2', 'v2')).rejects.toThrow('claims');
+    expect(mock).toHaveBeenCalledTimes(3);
   });
   it('links the verified session owner and protects the last sign-in method', async () => {
     const cookies = jar();
@@ -212,10 +252,13 @@ describe('social sign-in', () => {
 });
 
 describe('one-time codes and guest orders', () => {
-  it('normalizes and verifies a 6-digit WhatsApp OTP login', async () => {
+  it('normalizes and verifies a 6-digit WhatsApp OTP login, populates phone and claims guest orders', async () => {
     expect(normalizeWhatsappPhone('050 123-45-67')).toBe('+994501234567');
     expect(normalizeWhatsappPhone('+994 55 987 65 43')).toBe('+994559876543');
     expect(normalizeWhatsappPhone('123')).toBeNull();
+    await client.execute(
+      "INSERT INTO orders(id,code,customer_name,phone,contact,created_at,updated_at) VALUES ('wa_o','IRZ-555111','Guest','+994501234567','',1,1)",
+    );
     const cookies = jar();
     const sent = await post(cookies, { action: 'otp-send', channel: 'whatsapp', phone: '050 123 45 67' });
     expect(sent.success).toBe(true);
@@ -226,10 +269,34 @@ describe('one-time codes and guest orders', () => {
       phone: '+994501234567',
       code: sent.devCode,
     });
-    expect(verified.success).toBe(true);
+    expect(verified).toMatchObject({ success: true, registered: true, claimed: 1 });
     const user = await customer(cookies);
     expect(user?.email).toBe('wa:+994501234567');
+    expect(user?.phone).toBe('+994501234567');
     expect(user?.verified).toBe(true);
+  });
+  it('builds Meta Authentication COPY_CODE template payloads and reports safe readiness', () => {
+    vi.stubEnv('WHATSAPP_OTP_TEMPLATE', 'irzano_otp');
+    vi.stubEnv('WHATSAPP_OTP_TEMPLATE_BUTTON', '1');
+    vi.stubEnv('WHATSAPP_OTP_TEMPLATE_LANG', 'en_US');
+    const payload = buildWhatsappCloudPayload('+994501234567', '123456', 'Code 123456', 'az') as {
+      type: string;
+      template: { name: string; language: { code: string }; components: Array<{ type: string; sub_type?: string }> };
+    };
+    expect(payload.type).toBe('template');
+    expect(payload.template.name).toBe('irzano_otp');
+    expect(payload.template.language.code).toBe('en_US');
+    expect(payload.template.components.map((c) => c.type)).toEqual(['body', 'button']);
+    expect(payload.template.components[1].sub_type).toBe('url');
+
+    vi.stubEnv('WHATSAPP_CLOUD_TOKEN', '');
+    vi.stubEnv('WHATSAPP_PHONE_NUMBER_ID', '');
+    vi.stubEnv('WHATSAPP_OTP_WEBHOOK_URL', '');
+    const readiness = getAuthReadiness(origin);
+    expect(readiness.google.configured).toBe(true);
+    expect(readiness.whatsapp.configured).toBe(false);
+    expect(readiness.whatsapp.missingEnv).toContain('WHATSAPP_CLOUD_TOKEN');
+    expect(JSON.stringify(readiness)).not.toContain('test-secret');
   });
   it('accepts a code once in the issuing browser, enforces cooldown and restores guest orders by exact email', async () => {
     await client.execute(

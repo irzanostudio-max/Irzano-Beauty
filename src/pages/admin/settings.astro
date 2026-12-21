@@ -3,6 +3,7 @@ import AdminShell from '../../components/admin/AdminShell.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { canAccess } from '../../lib/auth';
 import { getSiteSettings, saveSetting } from '../../lib/settings-repo';
+import { getAuthReadiness } from '../../lib/whatsapp-provider';
 
 export const prerender = false;
 
@@ -77,6 +78,7 @@ if (Astro.request.method === 'POST') {
 }
 
 const s = await getSiteSettings();
+const authReady = getAuthReadiness(Astro.url.origin);
 ---
 <AdminLayout title="Tənzimləmələr">
   <AdminShell user={user} active="settings" back={{ href: '/admin', label: 'İdarə paneli' }}>
@@ -206,5 +208,66 @@ const s = await getSiteSettings();
         <button type="submit" class="btn">Dəyişiklikləri saxla</button>
       </div>
     </form>
+
+    <section class="studio-section" style="margin-top: 28px;">
+      <div class="studio-section__head">
+        <div>
+          <span class="studio-section__eyebrow">04 · Müştəri Girişi &amp; Təhlükəsizlik</span>
+          <h2 class="studio-section__title">Google OAuth, WhatsApp OTP və E-poçt Statusu</h2>
+        </div>
+        <span class="studio-section__note">Yalnız oxu rejimi · gizli açarlar heç vaxt göstərilmir</span>
+      </div>
+      <div class="studio__grid">
+        <div class="field">
+          <span>Google OAuth (OIDC + PKCE)</span>
+          <p class={authReady.google.configured ? 'saved' : 'auth__error'} style="margin: 6px 0 4px;">
+            {authReady.google.configured ? 'Aktivdir' : 'Quraşdırılmayıb / Origin uyğun deyil'}
+          </p>
+          <small style="color: var(--muted); display: block; word-break: break-all;">
+            Callback: <code>{authReady.google.callbackUrl}</code>
+          </small>
+          {authReady.google.missingEnv.length > 0 && (
+            <small style="color: var(--muted); display: block; margin-top: 4px;">
+              Əskik env: <code>{authReady.google.missingEnv.join(', ')}</code>
+            </small>
+          )}
+        </div>
+        <div class="field">
+          <span>WhatsApp 6-rəqəmli OTP</span>
+          <p class={authReady.whatsapp.configured ? 'saved' : 'auth__error'} style="margin: 6px 0 4px;">
+            {authReady.whatsapp.mode === 'meta_cloud'
+              ? 'Aktivdir (Meta Cloud API)'
+              : authReady.whatsapp.mode === 'webhook'
+                ? 'Aktivdir (HTTPS Webhook)'
+                : 'Quraşdırılmayıb (Vercel env gözləyir)'}
+          </p>
+          {authReady.whatsapp.missingEnv.length > 0 && (
+            <small style="color: var(--muted); display: block;">
+              Əskik env: <code>{authReady.whatsapp.missingEnv.join(', ')}</code>
+            </small>
+          )}
+          {authReady.whatsapp.mode === 'meta_cloud' && (
+            <small style="color: var(--muted); display: block; margin-top: 4px;">
+              Şablon: <code>{authReady.whatsapp.hasTemplate ? 'Aktiv' : 'Təyin edilməyib (text mode)'}</code>
+            </small>
+          )}
+        </div>
+        <div class="field">
+          <span>E-poçt 6-rəqəmli OTP</span>
+          <p class={authReady.email.configured ? 'saved' : 'auth__error'} style="margin: 6px 0 4px;">
+            {authReady.email.mode === 'resend'
+              ? 'Aktivdir (Resend API)'
+              : authReady.email.mode === 'webhook'
+                ? 'Aktivdir (HTTPS Webhook)'
+                : 'Quraşdırılmayıb'}
+          </p>
+          {authReady.email.missingEnv.length > 0 && (
+            <small style="color: var(--muted); display: block;">
+              Əskik env: <code>{authReady.email.missingEnv.join(', ')}</code>
+            </small>
+          )}
+        </div>
+      </div>
+    </section>
   </AdminShell>
 </AdminLayout>

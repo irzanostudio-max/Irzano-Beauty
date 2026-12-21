@@ -12,18 +12,34 @@ const account = (lang === 'az' ? '' : '/' + lang) + '/account';
 const panel = document.querySelector<HTMLElement>('.auth-panel');
 const modal = panel instanceof HTMLDialogElement ? panel : null;
 const pendingKey = 'irzano-pending-fav';
+const SAFE_NEXT =
+  /^\/(?:(?:ru|en)(?:\/|$))?(?:checkout|basket|account(?:\/[\w-]+)?|catalog|brands|brand\/[\w%-]+|guide\/[\w%-]+|product\/[\w%-]+|routine|in-baku|about)?\/?(?:\?[^#\s\\]*)?(?:#reviews)?$/;
 
 function destination() {
   const here = new URL(location.href);
   const next = here.searchParams.get('next') || '';
   if (here.pathname.replace(/\/$/, '') === account) {
-    return /^\/(?:en\/|ru\/)?(?:checkout|catalog|product\/[\w%-]+)\/?(?:\?[^#\s\\]*)?(?:#reviews)?$/.test(next)
-      ? next
-      : account;
+    return SAFE_NEXT.test(next) && !next.startsWith('//') && next.length <= 512 ? next : account;
   }
   const path = here.pathname;
   if (panel?.dataset.reviews === 'yes') return path + '#reviews';
   return path + (/\/catalog\/?$/.test(path) ? here.search : '');
+}
+
+function formatAzPhoneInput(raw: string): string {
+  const hasPlus = raw.trim().startsWith('+');
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return hasPlus ? '+' : '';
+  if (digits.startsWith('994') && digits.length <= 12) {
+    const rest = digits.slice(3);
+    const parts = [rest.slice(0, 2), rest.slice(2, 5), rest.slice(5, 7), rest.slice(7, 9)].filter(Boolean);
+    return '+994' + (parts.length ? ' ' + parts.join(' ') : '');
+  }
+  if (!hasPlus && digits.startsWith('0') && digits.length <= 10) {
+    const parts = [digits.slice(0, 3), digits.slice(3, 6), digits.slice(6, 8), digits.slice(8, 10)].filter(Boolean);
+    return parts.join(' ');
+  }
+  return (hasPlus ? '+' : '') + digits.slice(0, 15);
 }
 
 export function openAuth(favorite = '', reviews = false) {
@@ -34,7 +50,11 @@ export function openAuth(favorite = '', reviews = false) {
   panel.dataset.reviews = reviews ? 'yes' : '';
   panel.dataset.pending = favorite;
   if (modal) {
-    openDialog(modal, { initialFocus: panel.querySelector<HTMLInputElement>('[name=email]') });
+    openDialog(modal, {
+      initialFocus:
+        panel.querySelector<HTMLInputElement>('[name=email]:not(:disabled)') ??
+        panel.querySelector<HTMLInputElement>('[name=phone]:not(:disabled)'),
+    });
   }
   if (favorite) toast(words.signIn, { id: 'auth-fav-hint', type: 'info' });
 }
@@ -44,9 +64,12 @@ function bind(panel: HTMLElement) {
   const channelInput = form.querySelector<HTMLInputElement>('input[name=channel]');
   const emailField = form.querySelector<HTMLElement>('[data-email-field]');
   const phoneField = form.querySelector<HTMLElement>('[data-phone-field]');
+  const waNotice = form.querySelector<HTMLElement>('[data-wa-notice]');
+  const switchEmailBtn = form.querySelector<HTMLButtonElement>('[data-switch-email]');
   const email = form.querySelector<HTMLInputElement>('input[name=email]')!;
   const phone = form.querySelector<HTMLInputElement>('input[name=phone]');
   const code = form.querySelector<HTMLInputElement>('input[name=code]')!;
+  const otpSlots = Array.from(form.querySelectorAll<HTMLElement>('[data-otp-cell]'));
   const pw = form.querySelector<HTMLInputElement>('input[name=password]')!;
   const submit = form.querySelector<HTMLButtonElement>('[data-auth-submit]')!;
   const resend = form.querySelector<HTMLButtonElement>('[data-resend]')!;
@@ -55,6 +78,7 @@ function bind(panel: HTMLElement) {
   const message = form.querySelector<HTMLElement>('[data-auth-error]')!;
   const preview = form.querySelector<HTMLElement>('[data-preview]')!;
   const tabs = Array.from(form.querySelectorAll<HTMLButtonElement>('[data-channel]'));
+  const waReady = panel.dataset.waReady === '1';
   let channel: 'email' | 'whatsapp' = 'email';
   let step: 'email' | 'otp' | 'password' = 'email';
   let resetting = false;
@@ -63,23 +87,47 @@ function bind(panel: HTMLElement) {
   let busy = false;
   let cooldown = 0;
   let timer = 0;
+
+  function syncOtpSlots() {
+    const val = code.value.replace(/\D/g, '').slice(0, 6);
+    const focused = document.activeElement === code && !code.disabled;
+    otpSlots.forEach((slot, idx) => {
+      const ch = val[idx] ?? '';
+      slot.textContent = ch;
+      slot.classList.toggle('is-filled', ch !== '');
+      slot.classList.toggle('is-active', focused && (idx === val.length || (val.length === 6 && idx === 5)));
+    });
+  }
+
   const retry = () => {
     const seconds = Math.ceil((cooldown - Date.now()) / 1000);
     resend.disabled = busy || seconds > 0;
-    resend.textContent = a.resend + (seconds > 0 ? ' (' + seconds + ')' : '');
+    resend.textContent = a.resend + (seconds > 0 ? ` (${String(Math.max(0, seconds)).padStart(2, '0')}s)` : '');
     if (seconds <= 0) clearInterval(timer);
   };
+
+  function syncAvailability() {
+    const waBlocked = channel === 'whatsapp' && !waReady && step !== 'password';
+    if (waNotice) waNotice.hidden = !waBlocked;
+    if (phoneField) phoneField.hidden = channel !== 'whatsapp' || waBlocked;
+    if (phone) phone.disabled = channel !== 'whatsapp' || waBlocked;
+    submit.hidden = waBlocked;
+    forgot.hidden = step !== 'password' || (channel === 'whatsapp' && !waReady);
+  }
+
   function setChannel(next: 'email' | 'whatsapp', focus = true) {
     channel = next;
+    resetting = false;
+    clearInterval(timer);
+    cooldown = 0;
     if (channelInput) channelInput.value = next;
     tabs.forEach((t) => t.setAttribute('aria-pressed', t.dataset.channel === next ? 'true' : 'false'));
     if (emailField) emailField.hidden = next !== 'email';
-    if (phoneField) phoneField.hidden = next !== 'whatsapp';
     email.disabled = next !== 'email';
-    if (phone) phone.disabled = next !== 'whatsapp';
     changeBtn.textContent = next === 'whatsapp' ? a.changePhone : a.change;
     show('email', focus);
   }
+
   function show(next: typeof step, focus = true) {
     step = next;
     form.querySelectorAll('[aria-invalid]').forEach((el) => el.removeAttribute('aria-invalid'));
@@ -88,7 +136,6 @@ function bind(panel: HTMLElement) {
     if (phone) phone.readOnly = next === 'otp';
     code.disabled = next !== 'otp';
     pw.disabled = next !== 'password';
-    forgot.hidden = next !== 'password';
     fresh.disabled = !(resetting && next === 'otp');
     fresh.parentElement!.hidden = fresh.disabled;
     fresh.value = '';
@@ -96,7 +143,8 @@ function bind(panel: HTMLElement) {
     form.querySelector<HTMLElement>('[data-password]')!.hidden = pw.disabled;
     panel.querySelector<HTMLElement>('#auth-title span')!.textContent = resetting ? a.reset : a.title;
     panel.toggleAttribute('data-recovering', resetting);
-    mode.textContent = next === 'password' ? a.useCode : a.usePassword;
+    mode.textContent =
+      next === 'password' ? (channel === 'whatsapp' ? a.useCodeWhatsapp : a.useCode) : a.usePassword;
     submit.textContent = resetting
       ? next === 'otp'
         ? a.reset
@@ -107,8 +155,21 @@ function bind(panel: HTMLElement) {
     message.hidden = true;
     pw.value = code.value = preview.textContent = '';
     preview.hidden = true;
-    if (focus) (next === 'otp' ? code : next === 'password' && activeInput.value ? pw : activeInput).focus();
+    syncAvailability();
+    syncOtpSlots();
+    if (focus) {
+      const target =
+        next === 'otp'
+          ? code
+          : next === 'password' && !activeInput.disabled && activeInput.value
+            ? pw
+            : !activeInput.disabled
+              ? activeInput
+              : null;
+      target?.focus();
+    }
   }
+
   function fail(text: string, field?: HTMLInputElement) {
     message.hidden = false;
     message.textContent = text;
@@ -123,10 +184,10 @@ function bind(panel: HTMLElement) {
         { once: true },
       );
     }
-
     field?.focus();
     field?.select();
   }
+
   function remember() {
     try {
       sessionStorage.removeItem(pendingKey);
@@ -136,8 +197,13 @@ function bind(panel: HTMLElement) {
       toast(words.storage, { type: 'warning' });
     }
   }
+
   async function send(again = false) {
     if (busy) return;
+    if (channel === 'whatsapp' && !waReady && step !== 'password') {
+      syncAvailability();
+      return;
+    }
     if (channel === 'whatsapp' && phone) {
       const digits = phone.value.replace(/\D/g, '');
       if (digits.length < 9 || digits.length > 15) return fail(a.invalidPhone, phone);
@@ -145,7 +211,9 @@ function bind(panel: HTMLElement) {
       return fail(a.invalidEmail, email);
     }
     if (step === 'otp' && !again && !code.validity.valid) return fail(a.invalidCode, code);
-    if (step === 'password' && !pw.value) return fail(a.invalidPassword, pw);
+    if (step === 'password' && !pw.value) {
+      return fail(channel === 'whatsapp' ? a.invalidPhonePassword : a.invalidPassword, pw);
+    }
     if (resetting && step === 'otp' && !again && fresh.value.length < 10) return fail(a.newPassword, fresh);
     busy = true;
     message.hidden = true;
@@ -181,12 +249,15 @@ function bind(panel: HTMLElement) {
         if (response.status === 429 || ['limit', 'rate_limit'].includes(result.error)) return fail(words.rate);
         if (result.error === 'unavailable') return fail(action === 'otp-send' ? a.unavailable : words.error);
         if (action === 'otp-verify' || action === 'reset-confirm') return fail(a.invalidCode, code);
-        if (action === 'login') return fail(a.invalidPassword, pw);
+        if (action === 'login') {
+          return fail(channel === 'whatsapp' ? a.invalidPhonePassword : a.invalidPassword, pw);
+        }
         return channel === 'whatsapp' && phone ? fail(a.invalidPhone, phone) : fail(a.invalidEmail, email);
       }
       if (action === 'otp-send' || action === 'reset-send') {
         if (again) {
           code.value = '';
+          syncOtpSlots();
           code.focus();
         } else show('otp');
         cooldown = Date.now() + 60000;
@@ -233,14 +304,28 @@ function bind(panel: HTMLElement) {
       email.readOnly = step === 'otp';
       if (phone) phone.readOnly = step === 'otp';
       code.readOnly = pw.readOnly = fresh.readOnly = false;
+      syncOtpSlots();
       retry();
     }
   }
+
   tabs.forEach((tab) => {
     tab.onclick = () => {
       if (busy) return;
       setChannel(tab.dataset.channel === 'whatsapp' ? 'whatsapp' : 'email');
     };
+  });
+  switchEmailBtn?.addEventListener('click', () => {
+    if (!busy) setChannel('email');
+  });
+  phone?.addEventListener('input', () => {
+    const start = phone.selectionStart ?? phone.value.length;
+    const before = phone.value;
+    const formatted = formatAzPhoneInput(before);
+    if (formatted !== before) {
+      phone.value = formatted;
+      if (start === before.length) phone.setSelectionRange(formatted.length, formatted.length);
+    }
   });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -248,6 +333,24 @@ function bind(panel: HTMLElement) {
   });
   code.addEventListener('input', () => {
     code.value = code.value.replace(/\D/g, '').slice(0, 6);
+    syncOtpSlots();
+    if (code.value.length === 6 && step === 'otp' && !resetting && !busy) {
+      void send();
+    }
+  });
+  code.addEventListener('focus', syncOtpSlots);
+  code.addEventListener('blur', syncOtpSlots);
+  code.addEventListener('paste', (event) => {
+    const pasted = event.clipboardData?.getData('text') ?? '';
+    const digits = pasted.replace(/\D/g, '').slice(0, 6);
+    if (digits) {
+      event.preventDefault();
+      code.value = digits;
+      syncOtpSlots();
+      if (digits.length === 6 && step === 'otp' && !resetting && !busy) {
+        void send();
+      }
+    }
   });
   resend.onclick = () => void send(true);
   mode.onclick = () => {
@@ -259,17 +362,30 @@ function bind(panel: HTMLElement) {
     show('email');
   };
   changeBtn.onclick = () => show('email');
+
   panel.querySelectorAll<HTMLButtonElement>('[data-provider]').forEach((button) => {
     const network = button.form!;
     network.addEventListener('submit', (event) => {
       if (busy) {
         event.preventDefault();
-      } else {
-        remember();
-        network.querySelector<HTMLInputElement>('[name=next]')!.value = destination();
+        return;
       }
+      busy = true;
+      remember();
+      network.querySelector<HTMLInputElement>('[name=next]')!.value = destination();
+      button.setAttribute('aria-busy', 'true');
+      button.classList.add('is-loading');
+      const label = button.querySelector<HTMLElement>('[data-google-label]');
+      if (label && button.dataset.provider === 'google') label.textContent = a.googleLoading;
+      window.setTimeout(() => {
+        busy = false;
+        button.removeAttribute('aria-busy');
+        button.classList.remove('is-loading');
+        if (label && button.dataset.provider === 'google') label.textContent = a.google;
+      }, 12000);
     });
   });
+
   const recovered = new URLSearchParams(location.search).get('recovered');
   if (!modal && (recovered === 'email' || recovered === 'whatsapp')) {
     setChannel(recovered, false);
@@ -293,6 +409,8 @@ function bind(panel: HTMLElement) {
     modal.querySelector<HTMLButtonElement>('[data-auth-close]')!.onclick = () => closeDialog(modal);
     modal.addEventListener('close', () => {
       resetting = false;
+      clearInterval(timer);
+      cooldown = 0;
       form.reset();
       setChannel('email', false);
       delete panel.dataset.pending;

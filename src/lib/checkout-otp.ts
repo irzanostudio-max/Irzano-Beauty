@@ -3,6 +3,7 @@ import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto'
 import { client, ensureReady } from '../db';
 import { generateToken } from './auth';
 import { allowCustomerAttempts } from './customer';
+import { getWhatsappSender } from './whatsapp-provider';
 import type { Lang } from './types';
 
 const COOKIE = 'irzano_checkout_phone_challenge';
@@ -37,13 +38,11 @@ interface SmsPayload {
 
 function getSmsOrWhatsappSender(): { send(msg: SmsPayload): Promise<void> } | null {
   const smsWebhook = env('SMS_OTP_WEBHOOK_URL');
-  const waWebhook = env('WHATSAPP_OTP_WEBHOOK_URL');
-  const targetUrl = smsWebhook.startsWith('https://') ? smsWebhook : waWebhook.startsWith('https://') ? waWebhook : '';
-  if (targetUrl) {
-    const token = targetUrl === smsWebhook ? env('SMS_OTP_WEBHOOK_TOKEN') : env('WHATSAPP_OTP_WEBHOOK_TOKEN');
+  if (smsWebhook.startsWith('https://')) {
+    const token = env('SMS_OTP_WEBHOOK_TOKEN');
     return {
       async send(message) {
-        const res = await fetch(targetUrl, {
+        const res = await fetch(smsWebhook, {
           method: 'POST',
           redirect: 'error',
           signal: AbortSignal.timeout(8000),
@@ -54,40 +53,7 @@ function getSmsOrWhatsappSender(): { send(msg: SmsPayload): Promise<void> } | nu
       },
     };
   }
-  const cloudToken = env('WHATSAPP_CLOUD_TOKEN');
-  const phoneId = env('WHATSAPP_PHONE_NUMBER_ID');
-  if (!cloudToken || !phoneId) return null;
-  const template = env('WHATSAPP_OTP_TEMPLATE');
-  return {
-    async send({ to, code, text, lang }) {
-      const digits = to.replace(/^\+/, '');
-      const payload = template
-        ? {
-            messaging_product: 'whatsapp',
-            to: digits,
-            type: 'template',
-            template: {
-              name: template,
-              language: { code: lang === 'ru' ? 'ru' : lang === 'en' ? 'en_US' : 'az' },
-              components: [{ type: 'body', parameters: [{ type: 'text', text: code }] }],
-            },
-          }
-        : {
-            messaging_product: 'whatsapp',
-            to: digits,
-            type: 'text',
-            text: { body: text },
-          };
-      const res = await fetch(`https://graph.facebook.com/v24.0/${encodeURIComponent(phoneId)}/messages`, {
-        method: 'POST',
-        redirect: 'error',
-        signal: AbortSignal.timeout(8000),
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cloudToken}` },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error('delivery_failed');
-    },
-  };
+  return getWhatsappSender();
 }
 
 export async function sendCheckoutPhoneOtp(

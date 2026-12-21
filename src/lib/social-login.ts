@@ -45,6 +45,21 @@ export const oauthState = (cfg: Config, cookie: string) => mac(cfg, 'state:' + c
 export const safeEqual = (a: string, b: string) => timingSafeEqual(Buffer.from(digest(a)), Buffer.from(digest(b)));
 const nonce = (verifier: string) => digest('nonce:' + verifier);
 
+export function safeAuthNext(raw: string, fallback: string): string {
+  const next = raw.trim();
+  if (
+    next.length <= 512 &&
+    /^\/(?:(?:ru|en)(?:\/|$))?(?:checkout|basket|account(?:\/[\w-]+)?|catalog|brands|brand\/[\w%-]+|guide\/[\w%-]+|product\/[\w%-]+|routine|in-baku|about)?\/?(?:\?[^#\s\\]*)?(?:#reviews)?$/.test(
+      next,
+    ) &&
+    !next.startsWith('//') &&
+    !next.includes('://')
+  ) {
+    return next || fallback;
+  }
+  return fallback;
+}
+
 export function authorization(cfg: Config, state: string, verifier: string) {
   const url = new URL(cfg.authorize);
   url.search = new URLSearchParams({
@@ -53,6 +68,7 @@ export function authorization(cfg: Config, state: string, verifier: string) {
     redirect_uri: cfg.callback,
     response_type: 'code',
     scope: 'openid email profile',
+    prompt: 'select_account',
     nonce: nonce(verifier),
     code_challenge: digest(verifier),
     code_challenge_method: 'S256',
@@ -74,28 +90,48 @@ function profileName(raw: unknown): string {
     .slice(0, 100);
 }
 
+const jwksSchema = z.object({
+  keys: z.array(
+    z.object({
+      kid: z.string(),
+      kty: z.string(),
+      use: z.string().optional(),
+      alg: z.string().optional(),
+      n: z.string().optional(),
+      e: z.string().optional(),
+    }),
+  ),
+});
+type JwkKey = z.infer<typeof jwksSchema>['keys'][number];
+const JWKS_TTL_MS = 60 * 60 * 1000;
+const jwksCache = new Map<string, { keys: JwkKey[]; expiresAt: number }>();
+
+async function findRsaJwk(jwksUrl: string, kid: string): Promise<JwkKey | undefined> {
+  const cached = jwksCache.get(jwksUrl);
+  if (cached && cached.expiresAt > Date.now()) {
+    const hit = cached.keys.find(
+      (k) => k.kid === kid && k.kty === 'RSA' && (!k.use || k.use === 'sig') && (!k.alg || k.alg === 'RS256'),
+    );
+    if (hit) return hit;
+  }
+  // Only fetch the issuer's configured JWKS. Never follow a key URL from the JWT.
+  const parsed = jwksSchema.parse(await json(jwksUrl));
+  jwksCache.set(jwksUrl, { keys: parsed.keys, expiresAt: Date.now() + JWKS_TTL_MS });
+  return parsed.keys.find(
+    (k) => k.kid === kid && k.kty === 'RSA' && (!k.use || k.use === 'sig') && (!k.alg || k.alg === 'RS256'),
+  );
+}
+
+/** Clears cached JWKS keys (useful in unit tests with mocked issuers). */
+export function clearJwksCache(): void {
+  jwksCache.clear();
+}
+
 async function oidcProfile(cfg: Config, raw: string, verifier: string) {
   const parts = raw.split('.');
   if (parts.length !== 3) throw new Error('id_token');
   const head = z.object({ alg: z.literal('RS256'), kid: z.string().min(1) }).parse(decode(parts[0]));
-  // Only fetch the issuer's configured JWKS. Never follow a key URL from the JWT.
-  const keys = z
-    .object({
-      keys: z.array(
-        z.object({
-          kid: z.string(),
-          kty: z.string(),
-          use: z.string().optional(),
-          alg: z.string().optional(),
-          n: z.string().optional(),
-          e: z.string().optional(),
-        }),
-      ),
-    })
-    .parse(await json(cfg.jwks));
-  const key = keys.keys.find(
-    (k) => k.kid === head.kid && k.kty === 'RSA' && (!k.use || k.use === 'sig') && (!k.alg || k.alg === 'RS256'),
-  );
+  const key = await findRsaJwk(cfg.jwks, head.kid);
   if (
     !key?.n ||
     !key.e ||
@@ -120,6 +156,8 @@ async function oidcProfile(cfg: Config, raw: string, verifier: string) {
       email: z.string().optional(),
       email_verified: z.union([z.boolean(), z.string()]).optional(),
       name: z.string().optional(),
+      given_name: z.string().optional(),
+      family_name: z.string().optional(),
     })
     .parse(decode(parts[1]));
   const issuers = ['https://accounts.google.com', 'accounts.google.com'];
@@ -139,6 +177,8 @@ async function oidcProfile(cfg: Config, raw: string, verifier: string) {
   return {
     subject: claims.sub,
     name: profileName(claims.name),
+    firstName: profileName(claims.given_name).slice(0, 60),
+    lastName: profileName(claims.family_name).slice(0, 60),
     email: emailSchema.safeParse(claims.email).data ?? null,
     verified,
   };
@@ -159,8 +199,8 @@ export async function profile(cfg: Config, code: string, verifier: string) {
   return oidcProfile(cfg, z.object({ id_token: z.string().min(1) }).parse(token).id_token, verifier);
 }
 
-type Identity = { provider: Provider; subject: string; name?: string };
-/** A verified OIDC assertion or a freshly consumed email OTP is required for this entry point. */
+type Identity = { provider: Provider; subject: string; name?: string; firstName?: string; lastName?: string };
+/** A verified OIDC assertion or a freshly consumed email/WhatsApp OTP is required for this entry point. */
 export async function verifiedCustomer(email: string, identity?: Identity) {
   await ensureReady();
   const tx = await client.transaction('write');
@@ -168,12 +208,15 @@ export async function verifiedCustomer(email: string, identity?: Identity) {
     const [prior] = (await tx.execute({ sql: 'SELECT id,email_verified FROM customers WHERE email=?', args: [email] }))
       .rows;
     const id = prior ? String(prior.id) : generateToken();
-    const name = profileName(identity?.name);
+    const firstName = profileName(identity?.firstName).slice(0, 60);
+    const lastName = profileName(identity?.lastName).slice(0, 60);
+    const name = profileName(identity?.name) || [firstName, lastName].filter(Boolean).join(' ');
+    const waPhone = email.startsWith('wa:+') ? email.slice(3) : '';
     if (!prior) {
       await tx.execute({
-        sql: `INSERT INTO customers(id,email,password_hash,created_at,email_verified,display_name)
-        VALUES (?,?,'passwordless',?,1,?)`,
-        args: [id, email, Date.now(), name],
+        sql: `INSERT INTO customers(id,email,password_hash,created_at,email_verified,display_name,first_name,last_name,phone)
+        VALUES (?,?,'passwordless',?,1,?,?,?,?)`,
+        args: [id, email, Date.now(), name, firstName, lastName, waPhone],
       });
     } else {
       // Pre-verification passwords, identities and sessions could have been created by a different person.
@@ -189,6 +232,21 @@ export async function verifiedCustomer(email: string, identity?: Identity) {
         await tx.execute({
           sql: "UPDATE customers SET display_name=? WHERE id=? AND display_name=''",
           args: [name, id],
+        });
+      if (firstName)
+        await tx.execute({
+          sql: "UPDATE customers SET first_name=? WHERE id=? AND first_name=''",
+          args: [firstName, id],
+        });
+      if (lastName)
+        await tx.execute({
+          sql: "UPDATE customers SET last_name=? WHERE id=? AND last_name=''",
+          args: [lastName, id],
+        });
+      if (waPhone)
+        await tx.execute({
+          sql: "UPDATE customers SET phone=? WHERE id=? AND phone=''",
+          args: [waPhone, id],
         });
     }
     if (identity && (!prior || prior.email_verified !== 1)) {
@@ -217,6 +275,8 @@ export async function socialCustomer(
   email: string | null,
   verified = false,
   name = '',
+  firstName = '',
+  lastName = '',
 ) {
   await ensureReady();
   const [found] = (
@@ -230,7 +290,28 @@ export async function socialCustomer(
     // A returning subject survives provider email changes. Legacy identities may sign in
     // but do not inherit proof of a mailbox unless the provider attests that exact address.
     if (found.email_verified !== 1 && verified && found.email === email && email) {
-      return verifiedCustomer(email, { provider, subject, name });
+      return verifiedCustomer(email, { provider, subject, name, firstName, lastName });
+    }
+    // Hydrate empty display/first/last names for returning verified Google users without overwriting edits.
+    if (found.email_verified === 1 && (name || firstName || lastName)) {
+      const cleanFirst = profileName(firstName).slice(0, 60);
+      const cleanLast = profileName(lastName).slice(0, 60);
+      const cleanName = profileName(name) || [cleanFirst, cleanLast].filter(Boolean).join(' ');
+      if (cleanName)
+        await client.execute({
+          sql: "UPDATE customers SET display_name=? WHERE id=? AND display_name=''",
+          args: [cleanName, String(found.id)],
+        });
+      if (cleanFirst)
+        await client.execute({
+          sql: "UPDATE customers SET first_name=? WHERE id=? AND first_name=''",
+          args: [cleanFirst, String(found.id)],
+        });
+      if (cleanLast)
+        await client.execute({
+          sql: "UPDATE customers SET last_name=? WHERE id=? AND last_name=''",
+          args: [cleanLast, String(found.id)],
+        });
     }
     return { id: String(found.id), email: String(found.email), registered: false };
   }
@@ -240,7 +321,7 @@ export async function socialCustomer(
       .length
   )
     return null;
-  return verifiedCustomer(email, { provider, subject, name });
+  return verifiedCustomer(email, { provider, subject, name, firstName, lastName });
 }
 
 const pendingKey = 'irzano_pending_identity';

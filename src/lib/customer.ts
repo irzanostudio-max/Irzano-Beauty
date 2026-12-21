@@ -139,10 +139,14 @@ export async function startCustomerSession(
         args: [digest(token), now + SESSION_TTL_MS, now, agent.slice(0, 200), id, email, passwordHash ?? null, passwordHash ?? null],
       },
       {
-        sql: `UPDATE orders SET customer_id=? WHERE claimable=1 AND customer_id IS NULL AND lower(trim(contact))=?
+        sql: `UPDATE orders SET customer_id=? WHERE claimable=1 AND customer_id IS NULL
+            AND (
+              (lower(trim(contact))=? AND substr(?,1,3)<>'wa:')
+              OR (substr(?,1,4)='wa:+' AND phone=substr(?,4))
+            )
             AND EXISTS (SELECT 1 FROM customer_sessions s JOIN customers c ON c.id=s.customer_id
                         WHERE s.digest=? AND c.email_verified=1 AND c.email=?)`,
-        args: [id, email, digest(token), email],
+        args: [id, email, email, email, email, digest(token), email],
       },
     ],
     'write',
