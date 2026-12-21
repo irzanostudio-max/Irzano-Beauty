@@ -93,7 +93,11 @@ export const POST: APIRoute = async (ctx) => {
   if(fields.get('intent')==='link') {
     const user=await customer(cookies);
     const token=cookies.get(CUSTOMER_COOKIE)?.value || '';
-    if(!user || user.email.startsWith('wa:') || !await reauthenticate(user.id,token,String(fields.get('currentPassword')||''))) return redirect(account+'/tehlukesizlik?err=wrong');
+    if(!user || user.email.startsWith('wa:')) return redirect(account+'/tehlukesizlik?err=wrong');
+    // Accounts with a password must re-authenticate with it before linking.
+    // Passwordless accounts prove exact-mailbox ownership via Google's verified OIDC callback
+    // (identity.verified === true && identity.email === active.email && matching session digest).
+    if(user.hasPassword && !await reauthenticate(user.id,token,String(fields.get('currentPassword')||''))) return redirect(account+'/tehlukesizlik?err=wrong');
     link=hashSessionToken(token);
   }
   const verifier = generateToken();

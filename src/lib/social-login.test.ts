@@ -200,6 +200,29 @@ describe('social sign-in', () => {
     expect(await unlinkGoogle(member.id)).toBe(true);
     expect(await hasGoogleIdentity(member.id)).toBe(false);
   });
+  it('allows passwordless accounts with older sessions to link matching verified Google email', async () => {
+    const cookies = jar();
+    const member = await verifiedCustomer(localEmail);
+    await startCustomerSession(cookies, member.id, localEmail);
+    // Simulate a session older than the 5-minute reauth window.
+    await client.execute({
+      sql: 'UPDATE customer_sessions SET created_at=? WHERE customer_id=?',
+      args: [Date.now() - 600_000, member.id],
+    });
+    const url = new URL('/api/social/google', origin);
+    const request = new Request(url, { method: 'POST', body: new URLSearchParams({ intent: 'link', lang: 'az' }) });
+    const ctx = { url, request, cookies, params: { provider: 'google' } };
+    const authURL = new URL((await POST(ctx as never)).headers.get('location')!);
+    expect(authURL.hostname).toBe('accounts.google.com');
+    const mock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ id_token: token(authURL.searchParams.get('nonce')!, localEmail) }))
+      .mockResolvedValueOnce(Response.json({ keys: [key] }));
+    vi.stubGlobal('fetch', mock);
+    url.search = new URLSearchParams({ code: 'mock', state: authURL.searchParams.get('state')! }).toString();
+    expect((await GET(ctx as never)).headers.get('location')).toContain('ok=linked');
+    expect(await hasGoogleIdentity(member.id)).toBe(true);
+  });
 
   it('rejects an invalid nonce even if the issuer signed the token', async () => {
     vi.stubGlobal(
