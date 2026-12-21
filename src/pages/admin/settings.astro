@@ -234,16 +234,16 @@ const authReady = getAuthReadiness(Astro.url.origin);
         </div>
         <div class="field">
           <span>WhatsApp 6-rəqəmli OTP</span>
-          <p class={authReady.whatsapp.configured ? 'saved' : 'auth__error'} style="margin: 6px 0 4px;">
+          <p class={authReady.whatsapp.configured ? 'saved' : ''} style="margin: 6px 0 4px; color: var(--muted);">
             {authReady.whatsapp.mode === 'meta_cloud'
               ? 'Aktivdir (Meta Cloud API)'
               : authReady.whatsapp.mode === 'webhook'
                 ? 'Aktivdir (HTTPS Webhook)'
-                : 'Quraşdırılmayıb (Vercel env gözləyir)'}
+                : 'Gizlədilib · Yeni brend nömrəsi alındıqda avtomatik aktivləşəcək'}
           </p>
           {authReady.whatsapp.missingEnv.length > 0 && (
             <small style="color: var(--muted); display: block;">
-              Əskik env: <code>{authReady.whatsapp.missingEnv.join(', ')}</code>
+              Lazımi env: <code>{authReady.whatsapp.missingEnv.join(', ')}</code>
             </small>
           )}
           {authReady.whatsapp.mode === 'meta_cloud' && (
